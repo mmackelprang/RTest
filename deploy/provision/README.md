@@ -144,8 +144,9 @@ live box the timer is disabled/inactive.
    A live copy may still carry `Devices.Radio.USBPort` (the live `radio` box has
    `AB13X`) from the RF320 USB radio that `AUD-16` removed. Nothing reads it any
    more, and it is harmless to leave in place or delete.
-   **No secrets live in this file** (the Cast `ApplicationId 567E3DBA` is a public
-   receiver id).
+   **No secrets live in this file** (the Cast `ApplicationId CC1AD845` is Google's
+   public Default Media Receiver; the custom DirectChannel receiver `567E3DBA` is
+   not used by the seed — see `deploy/DEPLOYMENT.md`, CastLite note).
 
 4. **Kiosk** — `deploy/debian-x64/kiosk/setup-kiosk.sh` (autologin, gsettings,
    unclutter, refresh helper). See "Kiosk reconciliation" below for the box-only

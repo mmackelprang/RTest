@@ -662,17 +662,28 @@ transport errors as exit 255, which a bare `test -f` cannot tell apart from "fil
 > ⚠ **The Pi's seed is a different file with a much smaller surface.**
 > `deploy/raspberry-pi/appsettings.Production.json` holds a **single** top-level key,
 > `AudioOutput` — Pi-specific device-display patterns plus `Local.PreferredDeviceId:
-> "playback-12"` and `GoogleCast.StreamingMode: "DirectChannel"`. It has no `Devices`,
+> "playback-12"` and `GoogleCast` `StreamingMode: "HttpMp3"` / `ApplicationId: "CC1AD845"`. It has no `Devices`,
 > `Kestrel`, `Logging`, `Fingerprinting`, and **no `RotaryPhone` section**, so nothing seeded
 > from it ever writes an empty `AuthKey`.
 >
 > ⚠ **Since `OPS-8`, a fresh Pi deployed by `deploy-to-pi.sh` gets an `api/` overlay where it
-> previously had none** — and that overlay pins `PreferredDeviceId` to `playback-12` and the
-> Cast mode to `DirectChannel`, where the built-in defaults are `""` (auto-select) and
-> `HttpMp3`. If `playback-12` is not the intended output on that particular Pi, audio will
+> previously had none** — and that overlay pins `PreferredDeviceId` to `playback-12`, where the
+> built-in default is `""` (auto-select). If `playback-12` is not the intended output on that particular Pi, audio will
 > route to the wrong device until the overlay is edited. This is convergent rather than novel:
 > `Deploy-ToPi.ps1` → `Deploy-ToLinux.ps1 -Runtime linux-arm64` already resolves `$configDir`
 > to `raspberry-pi` and seeds the same file. The bash script is catching up to its twin.
+>
+> ⚠ **Both seeds cast in `HttpMp3` through Google's Default Media Receiver (`CC1AD845`), not
+> `DirectChannel` through the custom receiver `567E3DBA`.** Measured 2026-11-28: the house
+> "Office speaker" is a Google Home Mini running **CastLite**, whose receiver runtime has no
+> Web Audio API (`typeof AudioContext === "undefined"`, read over its `:9222` inspector).
+> `docs/receiver-direct-channel.html` plays only through Web Audio, so a DirectChannel cast
+> there is silent while the console reports `Streaming` with 0 % silence and 0 send errors.
+> The app id has to change with the mode: `GoogleCastOutput.StartAsync` launches
+> `ApplicationId` in every mode, so `HttpMp3` + `567E3DBA` would still load the
+> DirectChannel page. **The seeds only reach a box that has no overlay yet** — an installed
+> copy is edited by hand (the live `radio` box was switched the same day). Re-enabling
+> DirectChannel needs a CastLite fallback first (`AUD-112`).
 
 > Before `OPS-7` it was not. A single `test -f` on `api/` gated the copy into **both**
 > directories, so a box with a `web/` overlay and no `api/` one had its web file
