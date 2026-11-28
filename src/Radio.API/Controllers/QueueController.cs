@@ -223,7 +223,13 @@ public class QueueController : ControllerBase
       }
 
       _logger.LogInformation("Queue jump to index {Index} requested", index);
-      await ActivateQueueSourceBeforePlaybackAsync(primarySource!);
+      var refused = await ActivateQueueSourceBeforePlaybackAsync(
+        primarySource!, async () => IsPlayableTarget(await queueSource!.GetQueueAsync(), index), index);
+      if (refused != null)
+      {
+        return refused;
+      }
+
       await queueSource!.JumpToIndexAsync(index);
 
       // Return updated playback state
@@ -292,7 +298,13 @@ public class QueueController : ControllerBase
       }
 
       _logger.LogInformation("Queue jump to full playlist index {Index} requested", index);
-      await ActivateQueueSourceBeforePlaybackAsync(primarySource!);
+      var refused = await ActivateQueueSourceBeforePlaybackAsync(
+        primarySource!, async () => IsPlayableTarget(await queueSource!.GetFullPlaylistAsync(), index), index);
+      if (refused != null)
+      {
+        return refused;
+      }
+
       await queueSource!.JumpToFullPlaylistIndexAsync(index);
 
       var state = BuildPlaybackStateDto(primarySource!);
@@ -453,31 +465,48 @@ public class QueueController : ControllerBase
 
   /// <summary>
   /// Makes the queue source the active source, through the normal source switch, when it is not already
-  /// (AUD-110). The switch stops the outgoing source and removes it from the mixer, exactly as picking
-  /// File Player on the panel does, so the jump that follows is the only thing audible.
+  /// (AUD-110). <c>AudioManager.SwitchSourceAsync</c> stops the outgoing source first, as picking File
+  /// Player on the panel does; that stop is what silences it. It is best-effort: a stop that throws is
+  /// logged as a Warning and the switch carries on.
   /// </summary>
   /// <remarks>
   /// Without this, a jump on the cached File Player while Vinyl (or any non-queue source) was active
-  /// started the File Player in the mixer next to it: <c>AudioManager</c> stops only the source it
-  /// considers active, so the File Player kept playing under every later switch until it ran out.
+  /// started the File Player's playback beside it: <c>AudioManager</c> stops only the source it considers
+  /// active, so the File Player kept playing under every later switch until it ran out.
+  /// <para>
+  /// The target is checked BEFORE switching (review MEDIUM 1): a stale index or a track already marked
+  /// Error would otherwise stop the owner's source and then play nothing. When the File Player is already
+  /// active nothing is switched and nothing is checked here; the jump keeps its own handling as before.
+  /// </para>
   /// <para>
   /// The switch does not start the File Player (<c>AudioManager</c> does not auto-play it); the jump does.
-  /// With no <see cref="IAudioManager"/> there is no cached fallback either, so the source here is
-  /// whatever the engine reports active and nothing needs switching.
+  /// With no <see cref="IAudioManager"/> there is no cached fallback either, so nothing needs switching.
   /// </para>
   /// </remarks>
   /// <param name="queueSource">The source <see cref="TryGetQueueSource(out IPlayQueue?, out IAudioSource?)"/> resolved.</param>
-  private async Task ActivateQueueSourceBeforePlaybackAsync(IAudioSource queueSource)
+  /// <param name="targetIsPlayable">Whether the jump target exists and is not an Error track; read only when a switch is needed.</param>
+  /// <param name="index">The requested index, for the refusal message.</param>
+  /// <returns>A 400 when a switch would be needed for a target that cannot play; otherwise null.</returns>
+  private async Task<ActionResult?> ActivateQueueSourceBeforePlaybackAsync(
+    IAudioSource queueSource, Func<Task<bool>> targetIsPlayable, int index)
   {
     if (_audioManager == null)
     {
-      return;
+      return null;
     }
 
     var active = _audioManager.ActiveSource;
     if (ReferenceEquals(active, queueSource))
     {
-      return;
+      return null;
+    }
+
+    if (!await targetIsPlayable())
+    {
+      _logger.LogWarning(
+        "Queue jump to index {Index} refused: no playable track there; {ActiveSourceType} left playing",
+        index, active?.Type.ToString() ?? "no source");
+      return BadRequest(new { error = $"Invalid index: {index}" });
     }
 
     _logger.LogInformation(
@@ -485,7 +514,12 @@ public class QueueController : ControllerBase
       active?.Type.ToString() ?? "no source",
       queueSource.Type);
     await _audioManager.SwitchSourceAsync(queueSource);
+    return null;
   }
+
+  /// <summary>True when <paramref name="index"/> names a row of <paramref name="items"/> that is not an Error track.</summary>
+  private static bool IsPlayableTarget(IReadOnlyList<Radio.Core.Models.Audio.QueueItem> items, int index) =>
+    index >= 0 && index < items.Count && items[index].State != Radio.Core.Models.Audio.QueueItemState.Error;
 
   /// <summary>
   /// Builds a PlaybackStateDto from the given primary source and current engine state.

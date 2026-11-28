@@ -1517,15 +1517,16 @@ public class FilePlayerAudioSource : PrimaryAudioSourceBase, IPlayQueue
   /// </summary>
   /// <remarks>
   /// A jump on a File Player that is not the active source selects the track and starts nothing. Before
-  /// this guard it set <c>Playing</c> and routed the file into the mixer next to the active source, and
-  /// because <c>AudioManager</c> stops only the source it considers active, nothing stopped it on the next
-  /// switch either: two sources played at once.
+  /// this guard it set <c>Playing</c> and started the file through the playback service beside the active
+  /// source, and because <c>AudioManager</c> stops only the source it considers active, nothing stopped it
+  /// on the next switch either: two sources played at once.
   /// <para>
   /// The API's queue jump switches to the File Player before it jumps, so on that path this check passes.
-  /// It catches what the switch cannot: a second source switch landing between that switch and this jump,
-  /// and any future caller that jumps on the cached File Player directly. It is a check, then an act, with
-  /// no lock shared with <c>AudioManager</c>'s switch, so a switch that starts after the check and before
-  /// playback starts is not caught here.
+  /// It catches a second source switch that has already published its new active source by the time this
+  /// check runs, and any future caller that jumps on the cached File Player directly. It shares no lock
+  /// with <c>AudioManager</c>'s switch, so it misses a switch that has not yet published its new active
+  /// source when the check runs: <c>SwitchSourceAsync</c> stops the outgoing source before it publishes
+  /// the new one, so a jump in that window still reads this File Player as active.
   /// </para>
   /// <para>
   /// With no active-source accessor (direct construction in unit tests) <see cref="PrimaryAudioSourceBase.IsActiveSource"/>

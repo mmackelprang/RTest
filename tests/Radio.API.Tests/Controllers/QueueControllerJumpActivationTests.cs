@@ -24,8 +24,9 @@ namespace Radio.API.Tests.Controllers;
 /// <para>
 /// The <see cref="AudioManager"/> and <see cref="FilePlayerAudioSource"/> here are the real ones, so the
 /// assertions are about the real switch and the real jump. The engine and mixer are mocks; the mixer keeps
-/// a list, so "removed from the mixer" is observed rather than assumed. No playback service is wired, so
-/// the File Player's jump takes its device-free path and nothing here depends on timing.
+/// a list, which is all <c>RemoveSource</c> changes in production too — what silences Vinyl is its
+/// <c>StopAsync</c>, so that is the assertion that matters. No playback service is wired, so the File
+/// Player's jump takes its device-free path and nothing here depends on timing.
 /// </para>
 /// </remarks>
 public sealed class QueueControllerJumpActivationTests : IAsyncDisposable
@@ -155,15 +156,64 @@ public sealed class QueueControllerJumpActivationTests : IAsyncDisposable
   {
     var filePlayer = await ArrangeVinylActiveWithCachedFilePlayerAsync();
     await _manager.SwitchSourceAsync(filePlayer);
-    _vinylPrimary.Invocations.Clear();
-    var controller = CreateController();
+    var manager = CountingManager(out var switches);
+    var controller = new QueueController(NullLogger<QueueController>.Instance, _engine.Object, manager);
 
-    var result = await controller.JumpToIndex(2);
+    var result = await controller.JumpToIndex(1);
 
     Assert.IsType<OkObjectResult>(result.Result);
     Assert.Same(filePlayer, _manager.ActiveSource);
     Assert.Equal(AudioSourceState.Playing, filePlayer.State);
-    _vinylPrimary.Verify(s => s.StopAsync(It.IsAny<CancellationToken>()), Times.Never);
+    Assert.Empty(switches);
+  }
+
+  /// <summary>
+  /// Review MEDIUM 1: a target that cannot play is refused BEFORE the switch, so a stale tap does not stop
+  /// the owner's source and leave silence.
+  /// </summary>
+  [Theory]
+  [InlineData(false, 3)]
+  [InlineData(true, 3)]
+  [InlineData(false, -1)]
+  [InlineData(true, -1)]
+  public async Task Jump_ToAnIndexThatDoesNotExist_WhileVinylIsActive_IsRefused_AndVinylKeepsPlaying(
+    bool fullPlaylist, int index)
+  {
+    var filePlayer = await ArrangeVinylActiveWithCachedFilePlayerAsync();
+    var manager = CountingManager(out var switches);
+    var controller = new QueueController(NullLogger<QueueController>.Instance, _engine.Object, manager);
+
+    var result = fullPlaylist
+      ? await controller.JumpToFullPlaylistIndex(index)
+      : await controller.JumpToIndex(index);
+
+    Assert.IsType<BadRequestObjectResult>(result.Result);
+    Assert.Empty(switches);
+    Assert.Same(_vinyl.Object, _manager.ActiveSource);
+    Assert.Equal(AudioSourceState.Playing, _vinyl.Object.State);
+    Assert.NotEqual(AudioSourceState.Playing, filePlayer.State);
+  }
+
+  /// <summary>
+  /// An <see cref="IAudioManager"/> that forwards to the real one and records every
+  /// <see cref="IAudioSourceManager.SwitchSourceAsync"/> — the only way to see a switch to the source that
+  /// is already active, which changes nothing else observable.
+  /// </summary>
+  private IAudioManager CountingManager(out List<IAudioSource> switches)
+  {
+    var recorded = new List<IAudioSource>();
+    switches = recorded;
+    var mock = new Mock<IAudioManager>();
+    mock.Setup(m => m.ActiveSource).Returns(() => _manager.ActiveSource);
+    mock.Setup(m => m.GetCachedSource(It.IsAny<AudioSourceType>()))
+      .Returns<AudioSourceType>(t => _manager.GetCachedSource(t));
+    mock.Setup(m => m.SwitchSourceAsync(It.IsAny<IAudioSource>(), It.IsAny<CancellationToken>()))
+      .Returns<IAudioSource, CancellationToken>((s, ct) =>
+      {
+        recorded.Add(s);
+        return _manager.SwitchSourceAsync(s, ct);
+      });
+    return mock.Object;
   }
 
   [Fact]
