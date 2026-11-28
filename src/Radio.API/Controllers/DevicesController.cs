@@ -708,7 +708,9 @@ public class DevicesController : ControllerBase
     // short. Cancelling
     // the earlier pick instead was rejected: its connect and start sit in SharpCaster calls that do not
     // observe cancellation, so "latest wins" could not stop it any sooner than letting it finish.
-    var place = await _castOutput.EnterConnectRequestAsync(TimeSpan.Zero, cancellationToken);
+    // The first try never waits, so it takes no token: an already-cancelled request still reaches the
+    // existing steps below, which answer for a cancelled request themselves.
+    var place = await _castOutput.EnterConnectRequestAsync(TimeSpan.Zero);
     if (place == null)
     {
       _logger.LogInformation(
