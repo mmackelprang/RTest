@@ -134,6 +134,14 @@ public class GoogleCastOutput : AudioOutputBase
   // above.
   private readonly SemaphoreSlim _lifecycleLock = new(1, 1);
 
+  // AUD-111. Queues user Cast picks (POST /api/devices/cast/connect), each from its first read of this
+  // output to its response. _lifecycleLock cannot do this: as the comment above says, it is held only
+  // for the field swaps and never across a SharpCaster call, and a pick spans several of those — the
+  // connect, the start and the output gate. Nothing in this class takes it; DevicesController does,
+  // through EnterConnectRequestAsync. Never disposed: a SemaphoreSlim whose wait handle is never read
+  // holds nothing to free, and a pick still running at shutdown must be able to release it.
+  private readonly SemaphoreSlim _connectRequestGate = new(1, 1);
+
   // Bumped by anything that supersedes an in-flight connect: InitializeAsync, a newer
   // connect, a disconnect, disposal, or a handled connection loss (AUD-84). A connect captures this when it starts and
   // re-validates before publishing its result — if it changed, the attempt lost
@@ -898,6 +906,41 @@ public class GoogleCastOutput : AudioOutputBase
 
     state = default;
     return false;
+  }
+
+  /// <summary>
+  /// AUD-111. Waits until no other user Cast pick is in progress on this output, then holds the place
+  /// until the returned handle is disposed. Two picks holding this never interleave.
+  /// </summary>
+  /// <remarks>
+  /// Only <c>DevicesController.ConnectToCastDevice</c> takes it. The startup auto-connect, the
+  /// fire-and-forget connect behind <c>POST /api/devices/output</c> and the reconnect watcher do not, so
+  /// they can still overlap a pick; the controller's existing 409 answers and <c>ConnectAsync</c>'s state
+  /// guard are what handle those.
+  /// </remarks>
+  /// <param name="timeout">How long to wait for the pick ahead to finish; <see cref="TimeSpan.Zero"/> only tries.</param>
+  /// <param name="cancellationToken">Cancels the wait.</param>
+  /// <returns>The handle that releases the place, or null when <paramref name="timeout"/> passed first.</returns>
+  public async Task<IDisposable?> EnterConnectRequestAsync(TimeSpan timeout, CancellationToken cancellationToken = default)
+  {
+    ThrowIfDisposed();
+    return await _connectRequestGate.WaitAsync(timeout, cancellationToken).ConfigureAwait(false)
+      ? new ConnectRequestRelease(_connectRequestGate)
+      : null;
+  }
+
+  /// <summary>Releases a place taken by <see cref="EnterConnectRequestAsync"/>, once however often it is disposed.</summary>
+  private sealed class ConnectRequestRelease(SemaphoreSlim gate) : IDisposable
+  {
+    private int _released;
+
+    public void Dispose()
+    {
+      if (Interlocked.Exchange(ref _released, 1) == 0)
+      {
+        gate.Release();
+      }
+    }
   }
 
   /// <summary>

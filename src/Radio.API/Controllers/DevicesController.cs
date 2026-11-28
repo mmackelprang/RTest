@@ -28,6 +28,13 @@ public class DevicesController : ControllerBase
   private readonly SoundFlowAudioEngine? _audioEngine;
   private readonly LocalAudioOutput? _localOutput;
   private readonly GoogleCastOutput? _castOutput;
+
+  /// <summary>
+  /// AUD-111. How long a Cast pick waits for the pick ahead of it before answering 409. A pick that fails
+  /// slowly has been measured at 30.5 s (box, 2026-11-25), and the panel's API client gives up at 30 s,
+  /// so this is a backstop for other callers, not a limit the panel reaches.
+  /// </summary>
+  private static readonly TimeSpan CastConnectQueueBound = TimeSpan.FromSeconds(60);
   private readonly HttpStreamOutput? _httpOutput;
   private readonly IRadioConfigurationManager _configurationManager;
   private readonly IOptionsMonitor<AudioPreferences> _audioPreferences;
@@ -640,6 +647,9 @@ public class DevicesController : ControllerBase
   /// </summary>
   /// <remarks>
   /// Returns 503 (no Cast output) or 400 (no DeviceId or IpAddress) before anything else.
+  /// Then waits for any other pick on this endpoint to answer (AUD-111): picks run one at a time, so a
+  /// later pick starts only after the earlier one has answered. Returns 409 when the pick ahead has
+  /// not answered within 60 s.
   /// Then waits (up to 15 s) for a running Cast reconnect watcher (AUD-37) to finish; a watcher
   /// reconnecting the requested device keeps its connection for this pick, so the request then
   /// takes the already-streaming path. Returns 409 when the watcher is still running at the bound.
@@ -687,6 +697,33 @@ public class DevicesController : ControllerBase
     {
       return BadRequest(new { error = "DeviceId and IpAddress are required" });
     }
+
+    // AUD-111. One pick at a time, from here to the response. Two picks used to interleave on the one
+    // GoogleCastOutput: on the box (2026-11-25) a second pick arrived while the first was inside its
+    // StartAsync (state Ready, so the Connecting check below let it through). Its connect superseded the
+    // first's connection; the first then found Cast not streaming, answered 502 and switched to local,
+    // and that switch tore down the second's connect, which failed with a 500 — leaving the console on
+    // local with neither speaker. Now the later pick waits for the earlier one to answer and then runs — as a device switch when the
+    // earlier one left Cast streaming — so the later choice is what remains and the earlier one is not cut
+    // short. Cancelling
+    // the earlier pick instead was rejected: its connect and start sit in SharpCaster calls that do not
+    // observe cancellation, so "latest wins" could not stop it any sooner than letting it finish.
+    var place = await _castOutput.EnterConnectRequestAsync(TimeSpan.Zero, cancellationToken);
+    if (place == null)
+    {
+      _logger.LogInformation(
+        "Cast connect to {Name} is waiting for the Cast connect already in progress", request.Name);
+      place = await _castOutput.EnterConnectRequestAsync(CastConnectQueueBound, cancellationToken);
+      if (place == null)
+      {
+        _logger.LogWarning(
+          "Cast connect to {Name} refused: the Cast connect ahead of it did not finish within {Seconds} s",
+          request.Name, CastConnectQueueBound.TotalSeconds);
+        return Conflict(new { error = "Another Cast connect is still in progress; try again shortly" });
+      }
+    }
+
+    using var placeHeld = place;
 
     // AUD-85 (review MEDIUM-1). Before anything reads the Cast output: a reconnect watcher still
     // running owns it, and a read taken while it connects (State Connecting, or a connection about
