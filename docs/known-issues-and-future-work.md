@@ -98,6 +98,13 @@ Full design: [direct-cast-channel.md § Speakers that cannot play DirectChannel]
 6. **The repo's own `appsettings.json` pairs `HttpMp3` with `ApplicationId: 567E3DBA`.** HttpMp3 then
    launches the DirectChannel receiver page and LOADs media onto it. AUD-112 does not change HttpMp3 mode, so
    this default is untouched. PR #824 fixes the seed overlays; the base file still needs an owner decision.
+7. **Auto-reconnect (AUD-37) stands down on a speaker that fell back.** After a drop, the reconnect host
+   counts only the configured `ApplicationId` as ours, so our own `CC1AD845` session reads as another
+   sender's, and the host stands down. That is deliberate. A stranger casting to the same speaker also uses
+   `CC1AD845`, and the receiver-status read carries no session id to tell the two apart. Taking `CC1AD845` as
+   ours would end their session, which AUD-37's review M5 forbids. The cost is that the owner has to pick
+   Cast again after a drop. The fix would be to record our receiver session id at launch and compare it
+   against the device's status.
 
 ---
 

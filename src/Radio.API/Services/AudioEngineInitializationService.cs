@@ -793,17 +793,8 @@ public class AudioEngineInitializationService : IHostedService, ICastReconnectCo
   /// reconnect: nothing running, our own receiver app, or the idle screen.
   /// </summary>
   internal static bool IsCastReceiverFreeForUs(IReadOnlyList<string> runningApplicationIds, string ourApplicationId) =>
-    IsCastReceiverFreeForUs(runningApplicationIds, new[] { ourApplicationId });
-
-  /// <summary>
-  /// <see cref="IsCastReceiverFreeForUs(IReadOnlyList{string}, string)"/> for a speaker that may
-  /// run either of our receivers (AUD-112: the HttpMp3 fallback's, on a speaker known not to play
-  /// DirectChannel — see <see cref="GoogleCastOutput.OurApplicationIdsForConnectedDevice"/>).
-  /// </summary>
-  internal static bool IsCastReceiverFreeForUs(IReadOnlyList<string> runningApplicationIds, IReadOnlyCollection<string> ourApplicationIds) =>
     runningApplicationIds.All(id =>
-      ourApplicationIds.Any(ours => string.Equals(id, ours, StringComparison.OrdinalIgnoreCase)) ||
-      CastIdleApplicationIds.Contains(id));
+      string.Equals(id, ourApplicationId, StringComparison.OrdinalIgnoreCase) || CastIdleApplicationIds.Contains(id));
 
   /// <summary>The production <see cref="ICastReconnectHost"/>: the real engine, Cast and HTTP outputs.</summary>
   private sealed class ServiceCastReconnectHost : ICastReconnectHost
@@ -945,10 +936,12 @@ public class AudioEngineInitializationService : IHostedService, ICastReconnectCo
 
       // Review M5: never take the speaker from someone else. Connecting only opened a channel to
       // the receiver; launching our app (StartAsync) is what would end another sender's session.
-      // AUD-112: on a speaker known not to play DirectChannel our session runs on the fallback
-      // receiver, so that one counts as ours too — for that speaker only, never for every speaker
-      // (a stranger's Default Media Receiver session elsewhere is not ours to take).
-      await StandDownIfReceiverInUseAsync(cast, cast.OurApplicationIdsForConnectedDevice(), ct).ConfigureAwait(false);
+      // AUD-112: deliberately only the configured ApplicationId. On a speaker that fell back to
+      // HttpMp3 our session runs on the Default Media Receiver, which a stranger casting to that
+      // speaker also uses, and this status read carries no session id to tell the two apart. So a
+      // running CC1AD845 there reads as busy and the reconnect stands down — the safe direction (the
+      // owner can pick Cast again). Recorded in known-issues § AUD-112.
+      await StandDownIfReceiverInUseAsync(cast, castOptions.ApplicationId, ct).ConfigureAwait(false);
 
       ThrowUnlessStillOurs(cast, ct);
 
@@ -1064,7 +1057,7 @@ public class AudioEngineInitializationService : IHostedService, ICastReconnectCo
       }
     }
 
-    private async Task StandDownIfReceiverInUseAsync(GoogleCastOutput cast, IReadOnlyCollection<string> ourApplicationIds, CancellationToken ct)
+    private async Task StandDownIfReceiverInUseAsync(GoogleCastOutput cast, string ourApplicationId, CancellationToken ct)
     {
       IReadOnlyList<string> running;
       try
@@ -1094,11 +1087,11 @@ public class AudioEngineInitializationService : IHostedService, ICastReconnectCo
         throw new InvalidOperationException($"its receiver status could not be read: {ex.Message}", ex);
       }
 
-      if (!IsCastReceiverFreeForUs(running, ourApplicationIds))
+      if (!IsCastReceiverFreeForUs(running, ourApplicationId))
       {
         await DisconnectOwnAsync(cast).ConfigureAwait(false);
         throw new CastSpeakerInUseException(
-          $"running {string.Join(", ", running.Where(id => !ourApplicationIds.Any(ours => string.Equals(id, ours, StringComparison.OrdinalIgnoreCase))))}");
+          $"running {string.Join(", ", running.Where(id => !string.Equals(id, ourApplicationId, StringComparison.OrdinalIgnoreCase)))}");
       }
     }
 

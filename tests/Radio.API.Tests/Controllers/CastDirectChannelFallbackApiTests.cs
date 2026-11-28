@@ -107,14 +107,13 @@ public sealed class CastDirectChannelFallbackApiTests : IAsyncDisposable
     Assert.Null(await service.PrepareHttpMp3FallbackStreamAsync(device, CancellationToken.None));
   }
 
-  [Theory]
-  [InlineData(new[] { "CC1AD845" }, new[] { "567E3DBA", "CC1AD845" }, true)]  // our fallback session on a known-incapable speaker
-  [InlineData(new[] { "CC1AD845" }, new[] { "567E3DBA" }, false)]             // someone else's Default Media Receiver session
-  [InlineData(new[] { "E8C28D3C" }, new[] { "567E3DBA" }, true)]              // the idle Backdrop
-  [InlineData(new[] { "567E3DBA", "OTHER001" }, new[] { "567E3DBA", "CC1AD845" }, false)]
-  public void TheReconnectHost_CountsEveryOneOfOurReceiversAsFree(string[] running, string[] ours, bool free)
+  [Fact]
+  public void TheReconnectHost_ReadsADefaultMediaReceiverSessionAsBusy_UnderTheDirectChannelReceiverId()
   {
-    Assert.Equal(free, AudioEngineInitializationService.IsCastReceiverFreeForUs(running, ours));
+    // AUD-112, second review MEDIUM-1: deliberately NOT treated as ours. On a speaker that fell back,
+    // our session runs on CC1AD845, but so does a stranger's cast to it, and the status read carries
+    // no session id to tell them apart — so the reconnect stands down rather than end their session.
+    Assert.False(AudioEngineInitializationService.IsCastReceiverFreeForUs(new[] { "CC1AD845" }, "567E3DBA"));
   }
 
   private DevicesController CreateController()

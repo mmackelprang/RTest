@@ -1802,7 +1802,7 @@ public class GoogleCastOutput : AudioOutputBase
     DirectChannelProbeResult probe;
     try
     {
-      probe = await ProbeDirectChannelCapabilityAsync(channel, streaming, transportId, cancellationToken)
+      probe = await ProbeDirectChannelCapabilityAsync(channel, streaming, transportId, device, cancellationToken)
         .ConfigureAwait(false);
     }
     catch
@@ -1899,7 +1899,7 @@ public class GoogleCastOutput : AudioOutputBase
   /// </remarks>
   private async Task<DirectChannelProbeResult> ProbeDirectChannelCapabilityAsync(
     DirectCastAudioChannel channel, DirectCastStreamingService streaming, string transportId,
-    CancellationToken cancellationToken)
+    ChromecastDeviceInfo? device, CancellationToken cancellationToken)
   {
     var timeoutMs = _options.DirectChannelCapabilityProbeTimeoutMs;
     if (timeoutMs <= 0)
@@ -1934,7 +1934,7 @@ public class GoogleCastOutput : AudioOutputBase
           var result = await report.Task.ConfigureAwait(false);
           _logger.LogInformation(
             "Cast: DirectChannel capability of {Name}: {Capability} (after {Pings} ping(s))",
-            ConnectedDevice?.FriendlyName, result.Capability, pings);
+            device?.FriendlyName, result.Capability, pings);
           return result;
         }
 
@@ -1944,7 +1944,7 @@ public class GoogleCastOutput : AudioOutputBase
           _logger.LogInformation(
             "Cast: {Name}'s receiver did not report whether it can play DirectChannel within {Timeout} ms " +
             "({Pings} ping(s)) — streaming DirectChannel",
-            ConnectedDevice?.FriendlyName, timeoutMs, pings);
+            device?.FriendlyName, timeoutMs, pings);
           return new DirectChannelProbeResult(DirectChannelCapability.UnknownNoReport, null);
         }
       }
@@ -2168,27 +2168,6 @@ public class GoogleCastOutput : AudioOutputBase
   public string? LaunchedApplicationId => _launchedApplicationId;
 
   /// <summary>
-  /// AUD-112. The receiver applications a session of ours on the connected speaker can be running:
-  /// always <c>ApplicationId</c>, plus <c>HttpMp3FallbackApplicationId</c> when DirectChannel is
-  /// configured and this speaker is already known not to play it (listed model, or its receiver
-  /// said so earlier in this process) — i.e. exactly when a start would launch the fallback on it.
-  /// Used by the AUD-37 reconnect host, so it does not mistake our own fallback session for another
-  /// sender's.
-  /// </summary>
-  public IReadOnlyList<string> OurApplicationIdsForConnectedDevice()
-  {
-    var ids = new List<string> { _options.ApplicationId };
-    if (IsDirectChannelConfigured &&
-        KnownDirectChannelIncapability(ConnectedDevice?.Id, ResolveConnectedModel()) != null &&
-        !string.Equals(_options.HttpMp3FallbackApplicationId, _options.ApplicationId, StringComparison.OrdinalIgnoreCase))
-    {
-      ids.Add(_options.HttpMp3FallbackApplicationId);
-    }
-
-    return ids;
-  }
-
-  /// <summary>
   /// Thrown inside <see cref="StartAsync(bool, CancellationToken)"/> when its connection was torn
   /// down or replaced while it was starting; caught there and never escapes it.
   /// </summary>
@@ -2206,10 +2185,11 @@ public class GoogleCastOutput : AudioOutputBase
   /// every teardown's generation bump. False after disposal.
   /// </summary>
   /// <remarks>
-  /// <para><see cref="StartAsync(bool, CancellationToken)"/> checks this three times: after the
-  /// launch (before anything of its own exists), before the DirectChannel send loop's
-  /// <c>Start()</c> (after the start-time mute), and before it sets <c>IsEnabled</c> and
-  /// <c>Streaming</c> on every mode's path. A start that fails a check removes the DirectChannel
+  /// <para><see cref="StartAsync(bool, CancellationToken)"/> checks this after every network wait:
+  /// after the launch (before anything of its own exists); after the AUD-112 capability probe
+  /// (before anything is remembered, warned or muted); before and after the AUD-112 fallback
+  /// relaunch; before the DirectChannel send loop's <c>Start()</c> (after the start-time mute);
+  /// and before it sets <c>IsEnabled</c> and <c>Streaming</c> on every mode's path. A start that fails a check removes the DirectChannel
   /// streaming service and channel it created (<see cref="AbandonSupersededStartAsync"/>) and
   /// returns without touching <c>State</c>.</para>
   /// <para>What it does NOT close: the checks are not held across the steps they precede (the

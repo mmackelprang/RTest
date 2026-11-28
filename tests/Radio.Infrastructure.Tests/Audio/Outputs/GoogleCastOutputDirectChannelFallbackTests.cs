@@ -388,19 +388,44 @@ public class GoogleCastOutputDirectChannelFallbackTests : IDisposable
   }
 
   [Fact]
-  public async Task TheReconnectHostsOwnIds_IncludeTheFallbackReceiver_OnlyForAKnownIncapableSpeaker()
+  public async Task ANewerConnectToAnotherSpeakerWhileTheProbeWaits_AbandonsTheStart_AndRemembersNothingForEither()
   {
-    // Pre-merge review M2: the AUD-37 reconnect host must not read our own fallback session as
-    // another sender's — but must not count CC1AD845 as ours on a speaker that plays DirectChannel.
-    await using var mini = await ConnectedOutputAsync(new RecordingLogger<GoogleCastOutput>(), model: "Google Home Mini");
-    Assert.Equal(new[] { DirectAppId, FallbackAppId }, mini.OurApplicationIdsForConnectedDevice());
+    // Second review MEDIUM-2: unlike a disconnect, a newer connect leaves a device connected — the
+    // wrong one to remember the probe's "cannot play" against. The post-probe generation check must
+    // abandon the start before anything is remembered or warned.
+    var log = new RecordingLogger<GoogleCastOutput>();
+    await using var output = await ConnectedOutputAsync(log, model: "Chromecast Audio");
+    var reply = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+    output.DirectChannelProbeReplyOverrideForTests = _ =>
+    {
+      _pings.Release();
+      return reply.Task;
+    };
 
-    await using var audio = await ConnectedOutputAsync(new RecordingLogger<GoogleCastOutput>(), model: "Chromecast Audio");
-    Assert.Equal(new[] { DirectAppId }, audio.OurApplicationIdsForConnectedDevice());
+    var start = output.StartAsync(automaticAttempt: true, CancellationToken.None);
+    Assert.True(await _pings.WaitAsync(HangGuard));
 
-    await using var httpMp3 = await ConnectedOutputAsync(new RecordingLogger<GoogleCastOutput>(), model: "Google Home Mini",
-      configure: o => o.StreamingMode = "HttpMp3");
-    Assert.Equal(new[] { DirectAppId }, httpMp3.OurApplicationIdsForConnectedDevice());
+    await output.ConnectAsync(new ChromecastDeviceInfo
+    {
+      Id = "cast-kids",
+      FriendlyName = "Kids room speaker",
+      IpAddress = "127.0.0.1",
+      Port = _port,
+      Model = "Google Nest Mini"
+    }).WaitAsync(HangGuard);
+    Assert.Equal("cast-kids", output.ConnectedDevice?.Id);
+
+    reply.SetResult(Pong(webAudio: false));
+    await start.WaitAsync(HangGuard);
+
+    var remembered = (System.Collections.Concurrent.ConcurrentDictionary<string, string>)typeof(GoogleCastOutput)
+      .GetField("_directChannelUnsupportedDevices", BindingFlags.NonPublic | BindingFlags.Instance)!
+      .GetValue(output)!;
+    Assert.Empty(remembered);
+    Assert.Equal(new[] { DirectAppId }, Launches());
+    Assert.Empty(Loaded());
+    Assert.DoesNotContain(log.Inner.Lines(), l => l.Line.Contains("cannot play DirectChannel"));
+    Assert.NotEqual(AudioOutputState.Streaming, output.State);
   }
 
   [Fact]
