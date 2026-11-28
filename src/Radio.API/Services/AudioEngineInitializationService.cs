@@ -106,6 +106,10 @@ public class AudioEngineInitializationService : IHostedService, ICastReconnectCo
     if (_castOutput != null)
     {
       _castOutput.Disconnected += OnCastOutputDisconnected;
+
+      // AUD-112. With DirectChannel configured, no connect path wires the HTTP MP3 stream, so a
+      // speaker that falls back to HttpMp3 asks for it here — one place for all four connect paths.
+      _castOutput.SetHttpMp3FallbackStreamProvider(PrepareHttpMp3FallbackStreamAsync);
     }
 
     // AUD-81. Resolved here only to construct it at startup: it subscribes to the master mixer in
@@ -2121,6 +2125,41 @@ public class AudioEngineInitializationService : IHostedService, ICastReconnectCo
       _logger.LogError(ex, "Failed to fall back to local output after Cast could not be confirmed");
       return false;
     }
+  }
+
+  /// <summary>
+  /// AUD-112. The HTTP MP3 stream for a DirectChannel → HttpMp3 fallback: starts the HTTP stream
+  /// output if it is not serving (as the HttpMp3 connect paths do) and returns its MP3 URL as
+  /// <paramref name="device"/> can reach it, or null when there is no HTTP output or it will not
+  /// start. Stopped again by the same paths that stop it in HttpMp3 mode (the output gate leaving
+  /// Cast, a Cast disconnect).
+  /// </summary>
+  internal async Task<string?> PrepareHttpMp3FallbackStreamAsync(ChromecastDeviceInfo device, CancellationToken ct)
+  {
+    var http = _httpOutput;
+    if (http == null)
+    {
+      return null;
+    }
+
+    if (http.State is AudioOutputState.Error or AudioOutputState.Created)
+    {
+      await http.InitializeAsync(ct).ConfigureAwait(false);
+    }
+
+    if (http.State is AudioOutputState.Ready or AudioOutputState.Stopped)
+    {
+      await http.StartAsync(ct).ConfigureAwait(false);
+    }
+
+    if (http.State != AudioOutputState.Streaming)
+    {
+      _logger.LogWarning("Cast: HTTP stream output is not streaming (state: {State}) — the HttpMp3 fallback will have no audio",
+        http.State);
+      return null;
+    }
+
+    return GetRoutableStreamUrl(http.Mp3StreamUrl, http.Port, device.IpAddress);
   }
 
   /// <summary>

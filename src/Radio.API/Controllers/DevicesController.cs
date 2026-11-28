@@ -391,6 +391,9 @@ public class DevicesController : ControllerBase
     // a NaN reaching System.Text.Json throws, turning this endpoint into a 500.
     float knownSpeakerLevel = _castOutput?.KnownSpeakerLevel ?? float.NaN;
 
+    // AUD-112: read once, like the level above — a start can replace it between two reads.
+    var streamingDecision = _castOutput?.StreamingDecision;
+
     return Ok(new
     {
       fingerprintTap = new
@@ -421,6 +424,18 @@ public class DevicesController : ControllerBase
         speakerLevel = float.IsNaN(knownSpeakerLevel) ? (float?)null : knownSpeakerLevel,
         speakerMuted = _castOutput?.KnownSpeakerMuted,
         speakerMutedByConsole = _castOutput?.IsSpeakerMutedByConsole,
+        // AUD-112: what the latest start decided. fallbackReason is non-null when a configured
+        // DirectChannel was replaced by HttpMp3 because the speaker cannot play it.
+        streamingDecision = streamingDecision != null ? new
+        {
+          device = streamingDecision.DeviceName,
+          model = streamingDecision.DeviceModel,
+          configuredMode = streamingDecision.ConfiguredMode,
+          effectiveMode = streamingDecision.EffectiveMode,
+          applicationId = streamingDecision.ApplicationId,
+          directChannelCapability = streamingDecision.Capability,
+          fallbackReason = streamingDecision.FallbackReason,
+        } : null,
         directChannel = _castOutput?.DirectStreaming != null ? new
         {
           isStreaming = _castOutput.DirectStreaming.IsStreaming,
