@@ -56,6 +56,9 @@ public sealed class DevicesControllerCastConnectOverlapTests : IAsyncDisposable
   {
     var options = new AudioOutputOptions();
     options.GoogleCast.StreamingMode = "DirectChannel";
+    // AUD-112: these tests are about serialising picks, not the capability probe; with it on, each
+    // start would wait out the probe timeout on the real clock (no fake socket answers a ping).
+    options.GoogleCast.DirectChannelCapabilityProbeTimeoutMs = 0;
     options.GoogleCast.CacheFilePath = _cacheFilePath;
     _castOutput = new GoogleCastOutput(NullLogger<GoogleCastOutput>.Instance, Options.Create(options));
 

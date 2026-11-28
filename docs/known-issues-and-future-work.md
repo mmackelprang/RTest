@@ -18,6 +18,9 @@ open. Live work items are tracked in [BUILDER_QUEUE.md](BUILDER_QUEUE.md).
 - **`AUD-37` part (b):** the HttpMp3 Cast path has a stalled-write gap. Auto-reconnect shipped, and the box runs
   DirectChannel, so this is not the production path. It has no queue row.
 - **`TTS-8`:** a fresh install ships the robotic `en-US-Standard-A` voice. The fix is box configuration.
+- **`AUD-112`: Cast speakers without Web Audio cannot play DirectChannel.** A Google Home Mini (CastLite) was
+  silent on every DirectChannel cast. With DirectChannel configured, such a speaker now falls back to HttpMp3,
+  logs a Warning and says so in the diagnostics. Details and remaining limits are in the section below.
 - **Raspberry Pi is an untested build target.** `Deploy-ToPi.ps1` / `deploy-to-pi.sh` build `linux-arm64`, but
   no Pi has run this release. `deploy-to-pi.sh` is also known to destroy both `appsettings.Production.json`
   overlays on every run (§ 25 below, priority high, unexercised on hardware).
@@ -49,6 +52,59 @@ precedence).
 This document catalogs features that have been designed at the interface level but not yet fully implemented. Each entry includes the rationale for the stub, the platform APIs needed to complete it, and any known gotchas.
 
 > **Rule:** When a feature is stubbed rather than implemented, it must be documented here with enough context for a future developer (or LLM) to pick it up without re-researching the problem.
+
+---
+
+## Cast speakers that cannot play DirectChannel: the HttpMp3 fallback and its limits (`AUD-112`)
+
+**What was measured (2026-11-28).** The house "Office speaker" is a Google Home Mini running CastLite
+(`Castlite/1.0 (Google Inc.; Google Home Mini) CrKey/1.68.000001`). It loads our DirectChannel receiver page,
+but `typeof AudioContext` and `typeof webkitAudioContext` are both `"undefined"` there. The page plays PCM
+only through Web Audio, so every DirectChannel cast to it was silent. Meanwhile the console reported
+`Streaming` with 0 % silence and 0 send errors.
+
+**What exists.** With `StreamingMode: DirectChannel`:
+
+- A speaker whose mDNS model is in `GoogleCast:DirectChannelUnsupportedModels` (default `"Google Home
+  Mini"`) is sent HttpMp3 on `HttpMp3FallbackApplicationId` (default `CC1AD845`).
+- Otherwise the receiver is pinged after launch. Receiver v12 reports `webAudio` in its pong, and `false`
+  triggers the same fallback.
+- The fallback logs one Warning naming the device, model and reason. `GET /api/devices/cast/diagnostics`
+  reports it under `cast.streamingDecision`.
+- HttpMp3 mode is unchanged.
+
+Full design: [direct-cast-channel.md § Speakers that cannot play DirectChannel](direct-cast-channel.md#speakers-that-cannot-play-directchannel-aud-112).
+
+**Limits, deliberately not addressed:**
+
+1. **A remembered "cannot play" lasts until the API restarts.** A speaker whose receiver reported no Web
+   Audio skips the probe for the rest of the process. A firmware update that adds Web Audio is noticed only
+   after a restart.
+2. **Only "Google Home Mini" is listed by default.** It is the only model measured. A Google Nest Mini is
+   probably CastLite too (its `cast_build_revision` has the same `1.68.cast_…` shape), but that is unverified.
+   Until the v12 receiver page is published and fetched, an unlisted CastLite model is still silent on
+   DirectChannel. After that the receiver's own report catches it.
+3. **The probe trusts an old receiver page.** A pre-v12 page answers `pong` without `webAudio`, which is
+   "unknown", and DirectChannel is kept. A Cast device that serves a cached copy of the old page therefore
+   relies on the model list.
+4. **The older fallbacks were not changed.** "No audio engine" and "no transport id in the launch status"
+   still start HttpMp3 on the receiver already launched. That is the DirectChannel receiver, which does not
+   play a media LOAD. They are rare and predate AUD-112.
+5. **The reconnect host does not track an HTTP output a fallback started.** When an abandoned automatic
+   reconnect is torn down, `AudioEngineInitializationService`'s reconnect host stops only an HTTP output that
+   it started itself (`_startedHttpOutput`). An HTTP output started by a fallback is left serving with no
+   reader until the output gate next leaves Cast. That is harmless (it is a no-op with no clients), but it is
+   not symmetrical.
+6. **The repo's own `appsettings.json` pairs `HttpMp3` with `ApplicationId: 567E3DBA`.** HttpMp3 then
+   launches the DirectChannel receiver page and LOADs media onto it. AUD-112 does not change HttpMp3 mode, so
+   this default is untouched. PR #824 fixes the seed overlays; the base file still needs an owner decision.
+7. **Auto-reconnect (AUD-37) stands down on a speaker that fell back.** After a drop, the reconnect host
+   counts only the configured `ApplicationId` as ours, so our own `CC1AD845` session reads as another
+   sender's, and the host stands down. That is deliberate. A stranger casting to the same speaker also uses
+   `CC1AD845`, and the receiver-status read carries no session id to tell the two apart. Taking `CC1AD845` as
+   ours would end their session, which AUD-37's review M5 forbids. The cost is that the owner has to pick
+   Cast again after a drop. The fix would be to record our receiver session id at launch and compare it
+   against the device's status.
 
 ---
 
