@@ -793,8 +793,17 @@ public class AudioEngineInitializationService : IHostedService, ICastReconnectCo
   /// reconnect: nothing running, our own receiver app, or the idle screen.
   /// </summary>
   internal static bool IsCastReceiverFreeForUs(IReadOnlyList<string> runningApplicationIds, string ourApplicationId) =>
+    IsCastReceiverFreeForUs(runningApplicationIds, new[] { ourApplicationId });
+
+  /// <summary>
+  /// <see cref="IsCastReceiverFreeForUs(IReadOnlyList{string}, string)"/> for a speaker that may
+  /// run either of our receivers (AUD-112: the HttpMp3 fallback's, on a speaker known not to play
+  /// DirectChannel — see <see cref="GoogleCastOutput.OurApplicationIdsForConnectedDevice"/>).
+  /// </summary>
+  internal static bool IsCastReceiverFreeForUs(IReadOnlyList<string> runningApplicationIds, IReadOnlyCollection<string> ourApplicationIds) =>
     runningApplicationIds.All(id =>
-      string.Equals(id, ourApplicationId, StringComparison.OrdinalIgnoreCase) || CastIdleApplicationIds.Contains(id));
+      ourApplicationIds.Any(ours => string.Equals(id, ours, StringComparison.OrdinalIgnoreCase)) ||
+      CastIdleApplicationIds.Contains(id));
 
   /// <summary>The production <see cref="ICastReconnectHost"/>: the real engine, Cast and HTTP outputs.</summary>
   private sealed class ServiceCastReconnectHost : ICastReconnectHost
@@ -936,7 +945,10 @@ public class AudioEngineInitializationService : IHostedService, ICastReconnectCo
 
       // Review M5: never take the speaker from someone else. Connecting only opened a channel to
       // the receiver; launching our app (StartAsync) is what would end another sender's session.
-      await StandDownIfReceiverInUseAsync(cast, castOptions.ApplicationId, ct).ConfigureAwait(false);
+      // AUD-112: on a speaker known not to play DirectChannel our session runs on the fallback
+      // receiver, so that one counts as ours too — for that speaker only, never for every speaker
+      // (a stranger's Default Media Receiver session elsewhere is not ours to take).
+      await StandDownIfReceiverInUseAsync(cast, cast.OurApplicationIdsForConnectedDevice(), ct).ConfigureAwait(false);
 
       ThrowUnlessStillOurs(cast, ct);
 
@@ -1052,7 +1064,7 @@ public class AudioEngineInitializationService : IHostedService, ICastReconnectCo
       }
     }
 
-    private async Task StandDownIfReceiverInUseAsync(GoogleCastOutput cast, string ourApplicationId, CancellationToken ct)
+    private async Task StandDownIfReceiverInUseAsync(GoogleCastOutput cast, IReadOnlyCollection<string> ourApplicationIds, CancellationToken ct)
     {
       IReadOnlyList<string> running;
       try
@@ -1082,11 +1094,11 @@ public class AudioEngineInitializationService : IHostedService, ICastReconnectCo
         throw new InvalidOperationException($"its receiver status could not be read: {ex.Message}", ex);
       }
 
-      if (!IsCastReceiverFreeForUs(running, ourApplicationId))
+      if (!IsCastReceiverFreeForUs(running, ourApplicationIds))
       {
         await DisconnectOwnAsync(cast).ConfigureAwait(false);
         throw new CastSpeakerInUseException(
-          $"running {string.Join(", ", running.Where(id => !string.Equals(id, ourApplicationId, StringComparison.OrdinalIgnoreCase)))}");
+          $"running {string.Join(", ", running.Where(id => !ourApplicationIds.Any(ours => string.Equals(id, ours, StringComparison.OrdinalIgnoreCase))))}");
       }
     }
 
@@ -2131,8 +2143,9 @@ public class AudioEngineInitializationService : IHostedService, ICastReconnectCo
   /// AUD-112. The HTTP MP3 stream for a DirectChannel → HttpMp3 fallback: starts the HTTP stream
   /// output if it is not serving (as the HttpMp3 connect paths do) and returns its MP3 URL as
   /// <paramref name="device"/> can reach it, or null when there is no HTTP output or it will not
-  /// start. Stopped again by the same paths that stop it in HttpMp3 mode (the output gate leaving
-  /// Cast, a Cast disconnect).
+  /// start. Stopped by the output gate leaving Cast and by <c>POST /api/devices/cast/disconnect</c>,
+  /// as in HttpMp3 mode — but NOT by the reconnect host's tear-down of an abandoned reconnect, which
+  /// stops only an HTTP output it started itself (see known-issues § AUD-112).
   /// </summary>
   internal async Task<string?> PrepareHttpMp3FallbackStreamAsync(ChromecastDeviceInfo device, CancellationToken ct)
   {

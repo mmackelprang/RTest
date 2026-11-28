@@ -81,6 +81,26 @@ public class GoogleCastOutputDirectChannelFallbackTests : IDisposable
   {
     _listener.Stop();
     _pings.Dispose();
+    foreach (var path in _cacheFiles)
+    {
+      try
+      {
+        File.Delete(path);
+      }
+      catch (IOException)
+      {
+        // Best effort: a temp file.
+      }
+    }
+  }
+
+  private readonly List<string> _cacheFiles = new();
+
+  private string NewCachePath()
+  {
+    var path = Path.Combine(Path.GetTempPath(), $"cast-cache-{Guid.NewGuid():N}.json");
+    _cacheFiles.Add(path);
+    return path;
   }
 
   [Fact]
@@ -272,6 +292,118 @@ public class GoogleCastOutputDirectChannelFallbackTests : IDisposable
   }
 
   [Fact]
+  public async Task ATeardownWhileTheProbeWaits_LeavesNothing_AndRemembersNothing()
+  {
+    // Pre-merge review M1/M3: the probe can wait seconds. A teardown that overtakes it must leave no
+    // channel, no streaming service, no fallback launch and no Warning — and the "cannot play"
+    // reply that arrives afterwards must not be remembered against any device.
+    var log = new RecordingLogger<GoogleCastOutput>();
+    await using var output = await ConnectedOutputAsync(log, model: "Chromecast Audio");
+    var client = ClientOf(output);
+    var channelsBefore = ChannelCount(client);
+    var reply = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+    output.DirectChannelProbeReplyOverrideForTests = _ =>
+    {
+      _pings.Release();
+      return reply.Task;
+    };
+
+    var start = output.StartAsync(automaticAttempt: true, CancellationToken.None);
+    Assert.True(await _pings.WaitAsync(HangGuard));
+
+    await output.DisconnectAsync().WaitAsync(HangGuard);
+    reply.SetResult(Pong(webAudio: false, userAgent: CastLiteUserAgent));
+    await start.WaitAsync(HangGuard); // superseded: returns normally
+
+    Assert.Equal(AudioOutputState.Ready, output.State);
+    Assert.False(output.IsEnabled);
+    Assert.Null(output.DirectStreaming);
+    Assert.Equal(new[] { DirectAppId }, Launches());     // no fallback relaunch
+    Assert.Empty(ProviderCalls());
+    Assert.Empty(Loaded());
+    Assert.Equal(0, Volatile.Read(ref _readersCreated));
+    Assert.Equal(channelsBefore, ChannelCount(client));
+    Assert.DoesNotContain(log.Inner.Lines(), l => l.Level >= LogLevel.Warning);
+
+    var remembered = (System.Collections.Concurrent.ConcurrentDictionary<string, string>)typeof(GoogleCastOutput)
+      .GetField("_directChannelUnsupportedDevices", BindingFlags.NonPublic | BindingFlags.Instance)!
+      .GetValue(output)!;
+    Assert.Empty(remembered);
+  }
+
+  [Fact]
+  public async Task ATeardownDuringTheFallbackLaunch_NeverLoadsMedia_AndNeverMarksStreaming()
+  {
+    var log = new RecordingLogger<GoogleCastOutput>();
+    await using var output = await ConnectedOutputAsync(log, model: "Chromecast Audio");
+    Reply(output, _ => Pong(webAudio: false));
+    var original = output.CastLaunchApplicationOverrideForTests!;
+    var secondEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    var secondGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    var launchCount = 0;
+    output.CastLaunchApplicationOverrideForTests = async () =>
+    {
+      var status = await original();
+      if (Interlocked.Increment(ref launchCount) == 2)
+      {
+        secondEntered.TrySetResult();
+        await secondGate.Task;
+      }
+
+      return status;
+    };
+
+    var start = output.StartAsync(automaticAttempt: true, CancellationToken.None);
+    await secondEntered.Task.WaitAsync(HangGuard);
+    await output.DisconnectAsync().WaitAsync(HangGuard);
+    secondGate.SetResult();
+    await start.WaitAsync(HangGuard);
+
+    Assert.Equal(new[] { DirectAppId, FallbackAppId }, Launches());
+    Assert.Equal(AudioOutputState.Ready, output.State);
+    Assert.False(output.IsEnabled);
+    Assert.Empty(ProviderCalls());
+    Assert.Empty(Loaded());
+  }
+
+  [Fact]
+  public async Task CancellationWhileTheProbeWaits_FailsTheStart_AndRemovesWhatItBuilt()
+  {
+    await using var output = await ConnectedOutputAsync(new RecordingLogger<GoogleCastOutput>(), model: "Chromecast Audio");
+    var client = ClientOf(output);
+    var channelsBefore = ChannelCount(client);
+    Reply(output, _ => null);
+    using var cts = new CancellationTokenSource();
+
+    var start = output.StartAsync(automaticAttempt: true, cts.Token);
+    Assert.True(await _pings.WaitAsync(HangGuard));
+    cts.Cancel();
+
+    await Assert.ThrowsAnyAsync<OperationCanceledException>(() => start.WaitAsync(HangGuard));
+    Assert.NotEqual(AudioOutputState.Streaming, output.State);
+    Assert.Null(output.DirectStreaming);
+    Assert.Equal(0, Volatile.Read(ref _readersCreated));
+    Assert.Equal(channelsBefore, ChannelCount(client));
+    Assert.Equal(new[] { DirectAppId }, Launches());
+  }
+
+  [Fact]
+  public async Task TheReconnectHostsOwnIds_IncludeTheFallbackReceiver_OnlyForAKnownIncapableSpeaker()
+  {
+    // Pre-merge review M2: the AUD-37 reconnect host must not read our own fallback session as
+    // another sender's — but must not count CC1AD845 as ours on a speaker that plays DirectChannel.
+    await using var mini = await ConnectedOutputAsync(new RecordingLogger<GoogleCastOutput>(), model: "Google Home Mini");
+    Assert.Equal(new[] { DirectAppId, FallbackAppId }, mini.OurApplicationIdsForConnectedDevice());
+
+    await using var audio = await ConnectedOutputAsync(new RecordingLogger<GoogleCastOutput>(), model: "Chromecast Audio");
+    Assert.Equal(new[] { DirectAppId }, audio.OurApplicationIdsForConnectedDevice());
+
+    await using var httpMp3 = await ConnectedOutputAsync(new RecordingLogger<GoogleCastOutput>(), model: "Google Home Mini",
+      configure: o => o.StreamingMode = "HttpMp3");
+    Assert.Equal(new[] { DirectAppId }, httpMp3.OurApplicationIdsForConnectedDevice());
+  }
+
+  [Fact]
   public async Task WhileStreamingDirectChannel_AMetadataUpdateNeverReloadsMedia_EvenWithAStreamUrlLeftOver()
   {
     var log = new RecordingLogger<GoogleCastOutput>();
@@ -282,7 +414,7 @@ public class GoogleCastOutputDirectChannelFallbackTests : IDisposable
 
     await output.UpdateNowPlayingMetadataAsync("Title", "Artist", null, null);
 
-    Assert.Contains(log.Inner.Lines(), l => l.Line == "Cast not streaming, metadata stored for next load");
+    Assert.Contains(log.Inner.Lines(), l => l.Line == "Cast streaming DirectChannel — metadata stored, not sent as a media reload");
     Assert.DoesNotContain(log.Inner.Lines(), l => l.Line.StartsWith("Cast metadata update debounced"));
   }
 
@@ -321,7 +453,7 @@ public class GoogleCastOutputDirectChannelFallbackTests : IDisposable
     var options = new AudioOutputOptions();
     options.GoogleCast.StreamingMode = "DirectChannel";
     options.GoogleCast.ApplicationId = DirectAppId;
-    options.GoogleCast.CacheFilePath = Path.Combine(Path.GetTempPath(), $"cast-cache-{Guid.NewGuid():N}.json");
+    options.GoogleCast.CacheFilePath = NewCachePath();
     await using var output = new GoogleCastOutput(new RecordingLogger<GoogleCastOutput>(), Options.Create(options), timeProvider: _time);
     await output.InitializeAsync();
     var client = ClientOf(output);
@@ -343,7 +475,7 @@ public class GoogleCastOutputDirectChannelFallbackTests : IDisposable
     var options = new AudioOutputOptions();
     options.GoogleCast.StreamingMode = "DirectChannel";
     options.GoogleCast.ApplicationId = DirectAppId;
-    options.GoogleCast.CacheFilePath = Path.Combine(Path.GetTempPath(), $"cast-cache-{Guid.NewGuid():N}.json");
+    options.GoogleCast.CacheFilePath = NewCachePath();
     await using var output = new GoogleCastOutput(new RecordingLogger<GoogleCastOutput>(), Options.Create(options), timeProvider: _time);
     SetLaunched(output, FallbackAppId);
     var unmuted = false;
@@ -407,7 +539,7 @@ public class GoogleCastOutputDirectChannelFallbackTests : IDisposable
     var options = new AudioOutputOptions();
     options.GoogleCast.StreamingMode = "DirectChannel";
     options.GoogleCast.ApplicationId = DirectAppId;
-    options.GoogleCast.CacheFilePath = Path.Combine(Path.GetTempPath(), $"cast-cache-{Guid.NewGuid():N}.json");
+    options.GoogleCast.CacheFilePath = NewCachePath();
     configure?.Invoke(options.GoogleCast);
 
     var output = new GoogleCastOutput(logger, Options.Create(options), timeProvider: _time);

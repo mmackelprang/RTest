@@ -411,7 +411,7 @@ The `DirectCastStreamingService` logs:
 
 | Value | Meaning |
 |---|---|
-| `not-checked` | HttpMp3 is configured, so nothing was checked |
+| `not-checked` | Nothing was checked. Either HttpMp3 is configured, or DirectChannel could not start for an older reason (no audio engine, or no transport id). In the second case `fallbackReason` says which |
 | `supported` | The receiver reported Web Audio |
 | `unsupported-reported` | The receiver reported no Web Audio on this start. Fallback taken |
 | `unsupported-remembered` | The receiver reported no Web Audio on an earlier start. Fallback taken without launching it |

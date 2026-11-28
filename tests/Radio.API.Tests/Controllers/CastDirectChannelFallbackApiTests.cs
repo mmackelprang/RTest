@@ -107,6 +107,16 @@ public sealed class CastDirectChannelFallbackApiTests : IAsyncDisposable
     Assert.Null(await service.PrepareHttpMp3FallbackStreamAsync(device, CancellationToken.None));
   }
 
+  [Theory]
+  [InlineData(new[] { "CC1AD845" }, new[] { "567E3DBA", "CC1AD845" }, true)]  // our fallback session on a known-incapable speaker
+  [InlineData(new[] { "CC1AD845" }, new[] { "567E3DBA" }, false)]             // someone else's Default Media Receiver session
+  [InlineData(new[] { "E8C28D3C" }, new[] { "567E3DBA" }, true)]              // the idle Backdrop
+  [InlineData(new[] { "567E3DBA", "OTHER001" }, new[] { "567E3DBA", "CC1AD845" }, false)]
+  public void TheReconnectHost_CountsEveryOneOfOurReceiversAsFree(string[] running, string[] ours, bool free)
+  {
+    Assert.Equal(free, AudioEngineInitializationService.IsCastReceiverFreeForUs(running, ours));
+  }
+
   private DevicesController CreateController()
   {
     var prefs = new Mock<IOptionsMonitor<AudioPreferences>>();
