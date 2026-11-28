@@ -310,6 +310,60 @@ public class GoogleCastOutputDirectChannelFallbackTests : IDisposable
     Assert.Same(after, MessageTypes(client)); // idempotent: nothing to add, nothing replaced
   }
 
+  [Fact]
+  public async Task AtTeardown_TheFallbacksReceiver_CountsAsOurs_SoAConsoleMutedSpeakerIsNotUnmutedUnderIt()
+  {
+    // AUD-81's guarantee: the teardown unmutes a console-muted speaker only when no application of
+    // ours is running. After a fallback "ours" is CC1AD845, not the configured 567E3DBA. Here the
+    // device's held status lists CC1AD845 behind another application, which SharpCaster's stop
+    // cannot close — so the answer must be "cannot confirm stopped" (false), never "nothing of
+    // ours is running" (true, which would unmute the speaker while our MP3 plays).
+    var options = new AudioOutputOptions();
+    options.GoogleCast.StreamingMode = "DirectChannel";
+    options.GoogleCast.ApplicationId = DirectAppId;
+    options.GoogleCast.CacheFilePath = Path.Combine(Path.GetTempPath(), $"cast-cache-{Guid.NewGuid():N}.json");
+    await using var output = new GoogleCastOutput(new RecordingLogger<GoogleCastOutput>(), Options.Create(options), timeProvider: _time);
+    await output.InitializeAsync();
+    var client = ClientOf(output);
+    client.GetChannel<Sharpcaster.Channels.ReceiverChannel>()!.OnMessageReceived(
+      """{"type":"RECEIVER_STATUS","status":{"applications":[{"appId":"OTHER0001","sessionId":"s1","transportId":"t1"},{"appId":"CC1AD845","sessionId":"s2","transportId":"t2"}],"volume":{"level":0.5,"muted":true}}}""",
+      "RECEIVER_STATUS");
+    SetLaunched(output, FallbackAppId);
+
+    var stopped = await InvokePrivate<Task<bool>>(output, "StopReceiverApplicationAsync", client);
+
+    Assert.False(stopped);
+  }
+
+  [Fact]
+  public async Task AFreshConnectionUnmute_TreatsTheFallbacksReceiverAsOurs()
+  {
+    // The D2 fresh-connection unmute decides on the device's own status: our application running
+    // means "leave muted". After a fallback, CC1AD845 is ours.
+    var options = new AudioOutputOptions();
+    options.GoogleCast.StreamingMode = "DirectChannel";
+    options.GoogleCast.ApplicationId = DirectAppId;
+    options.GoogleCast.CacheFilePath = Path.Combine(Path.GetTempPath(), $"cast-cache-{Guid.NewGuid():N}.json");
+    await using var output = new GoogleCastOutput(new RecordingLogger<GoogleCastOutput>(), Options.Create(options), timeProvider: _time);
+    SetLaunched(output, FallbackAppId);
+    var unmuted = false;
+    var status = new ChromecastStatus
+    {
+      Applications = new System.Collections.ObjectModel.Collection<ChromecastApplication>
+      {
+        new() { AppId = FallbackAppId, TransportId = "t2" }
+      },
+      Volume = new Sharpcaster.Models.Volume { Level = 0.5, Muted = true }
+    };
+
+    var task = InvokePrivate<Task>(output, "DecideFreshUnmuteAsync",
+      status, (Func<Task>)(() => { unmuted = true; return Task.CompletedTask; }), "cast-office", CancellationToken.None);
+    await task;
+
+    Assert.Equal("OurApplicationRunning", task.GetType().GetProperty("Result")!.GetValue(task)!.ToString());
+    Assert.False(unmuted);
+  }
+
   [Theory]
   [InlineData("""{"type":"pong","webAudio":true}""", DirectChannelCapability.Supported)]
   [InlineData("""{"type":"pong","webAudio":false}""", DirectChannelCapability.UnsupportedReported)]
@@ -446,6 +500,16 @@ public class GoogleCastOutputDirectChannelFallbackTests : IDisposable
       return _providerCalls.ToArray();
     }
   }
+
+  private static void SetLaunched(GoogleCastOutput output, string applicationId) =>
+    typeof(GoogleCastOutput)
+      .GetField("_launchedApplicationId", BindingFlags.NonPublic | BindingFlags.Instance)!
+      .SetValue(output, applicationId);
+
+  private static T InvokePrivate<T>(GoogleCastOutput output, string method, params object[] args) =>
+    (T)typeof(GoogleCastOutput)
+      .GetMethod(method, BindingFlags.NonPublic | BindingFlags.Instance)!
+      .Invoke(output, args)!;
 
   private static Dictionary<string, Type> MessageTypes(ChromecastClient client) =>
     (Dictionary<string, Type>)client.GetType()
