@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Radio.Core.Configuration;
@@ -13,6 +14,7 @@ using Radio.Configuration.Models;
 using Radio.Metrics;
 using Radio.Fingerprinting.Services;
 using RTLSDRCore;
+using RTLSDRCore.Bands;
 using RTLSDRCore.Enums;
 
 namespace Radio.Infrastructure.Audio.Sources.Primary;
@@ -104,6 +106,12 @@ public class SDRRadioAudioSource : PrimaryAudioSourceBase, Radio.Core.Interfaces
     var options = _radioOptions.CurrentValue;
     _frequencyStep = Frequency.FromMegahertz(options.DefaultFMStepMHz);
     _deviceVolume = options.DefaultDeviceVolume;
+
+    // The receiver applies these to the device when it starts. They are read once, so a change on
+    // the panel lasts until the next restart.
+    _radioReceiver.Gain = options.TunerGainDb;
+    _radioReceiver.AutoGainEnabled = options.AutoGain;
+    _radioReceiver.SquelchThreshold = options.SquelchThreshold;
 
     // Subscribe to RTLSDRCore events and translate to Radio.Core events
     _radioReceiver.FrequencyChanged += OnRTLSDRFrequencyChanged;
@@ -457,7 +465,9 @@ public class SDRRadioAudioSource : PrimaryAudioSourceBase, Radio.Core.Interfaces
   public ScanDirection? ScanDirection => _scanDirection;
 
   /// <inheritdoc/>
-  public int ScanStopThreshold => _radioOptions.CurrentValue.ScanStopThreshold;
+  public int ScanStopThreshold => HfBands.Requires(_radioReceiver.CurrentBand.Type)
+    ? _radioOptions.CurrentValue.HfScanStopThreshold
+    : _radioOptions.CurrentValue.ScanStopThreshold;
 
   /// <inheritdoc/>
   public Task StartScanAsync(ScanDirection direction, CancellationToken cancellationToken = default)
@@ -500,7 +510,7 @@ public class SDRRadioAudioSource : PrimaryAudioSourceBase, Radio.Core.Interfaces
           ascending ? "up" : "down", _radioReceiver.CurrentFrequency, band, whyNot);
 
         // Convert ScanStopThreshold (0-100 UI scale) to 0.0-1.0 for RadioReceiver
-        var threshold = _radioOptions.CurrentValue.ScanStopThreshold / 100.0f;
+        var threshold = ScanStopThreshold / 100.0f;
         if (ascending)
         {
           _radioReceiver.ScanFrequencyUp(_frequencyStep.Hertz, threshold);
@@ -1155,6 +1165,40 @@ public class SDRRadioAudioSource : PrimaryAudioSourceBase, Radio.Core.Interfaces
     }
   }
 
+  /// <summary>
+  /// Saves the band and frequency this source is leaving. PreferencesPersistenceService does this
+  /// every 30 s, but only while radio is the active source, so a station tuned in the seconds before
+  /// a switch would otherwise be lost, and a restart with no phone comes back to this station.
+  /// </summary>
+  /// <remarks>
+  /// Written as PreferencesPersistenceService writes them, in Hz. Skipped during a scan or a band
+  /// sweep, when the receiver is not on a station. A failed write costs the last few seconds of
+  /// tuning, not the stop.
+  /// </remarks>
+  private async Task SaveLastStationAsync()
+  {
+    if (_configurationManager == null || _isScanning || _radioReceiver.IsSweeping)
+    {
+      return;
+    }
+
+    try
+    {
+      var storeId = _configurationManager.CurrentStoreType == ConfigurationStoreType.Sqlite ? "sqlite" : "config";
+      var store = await _configurationManager.GetStoreAsync(storeId);
+      await store.SetEntriesAsync(
+        [
+          new ConfigurationEntry { Key = "Radio:LastBand", Value = CurrentBand.ToString() },
+          new ConfigurationEntry { Key = "Radio:LastFrequency", Value = CurrentFrequency.Hertz.ToString(CultureInfo.InvariantCulture) },
+        ]);
+      await store.SaveAsync();
+    }
+    catch (Exception ex)
+    {
+      Logger.LogWarning(ex, "📻 SDR RADIO: Failed to save the last station");
+    }
+  }
+
   #endregion
 
   #region Helper Methods
@@ -1351,6 +1395,8 @@ public class SDRRadioAudioSource : PrimaryAudioSourceBase, Radio.Core.Interfaces
       "📻 SDR RADIO AUDIO FLOW STOPPED: Stopping playback " +
       "(Frequency: {Frequency}, Band: {Band}, TotalSamplesProcessed: {Samples})",
       CurrentFrequency.ToDisplayString(), CurrentBand, _totalSamplesReceived);
+
+    await SaveLastStationAsync();
 
     // Stop diagnostic timer
     _diagnosticTimer?.Dispose();

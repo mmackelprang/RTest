@@ -409,7 +409,9 @@ Configuration options are static settings that define application behavior. They
 | `RequirePairing` | `bool` | `false` | Require pairing before connecting |
 | `Enabled` | `bool` | `true` | Master enable/disable switch for Bluetooth |
 | `EnableOnStartup` | `bool` | `true` | Enable Bluetooth on application startup |
-| `AutoSwitchOnConnect` | `bool` | `true` | Switch to the Bluetooth source when a connected device has audio, however long after the connect. Once per connection. Replaces whatever is playing, including a source picked by hand. A phone that connects with nothing playing changes nothing until it plays. |
+| `AutoSwitchOnConnect` | `bool` | `true` | Switch to the Bluetooth source when a phone connects, with or without audio playing. Once per connection. Replaces whatever is playing, including a source picked by hand. A device not known to send audio switches only if audio arrives from it. |
+| `AutoSwitchConnectSettleMs` | `int` | `1500` | How long a connect must hold before it switches, so a link that drops at once does not stop the radio |
+| `AutoSwitchSameConnectionWindowMs` | `int` | `60000` | How long after its takeover or last disconnect the same phone counts as the same connection, and does not switch again. A disconnect made on the console or on the phone ends the connection at once |
 | `AudioQuality` | `BluetoothAudioQuality` | `High` | Audio quality setting (`Standard` = 44.1kHz, `High` = 48kHz) |
 | `EnableA2dpSink` | `bool` | `true` | Enable A2DP sink to receive audio from phone (Windows: requires 10 2004+ and MSIX identity) |
 | `EnableMediaSessionMonitoring` | `bool` | `true` | Enable SMTC monitoring for AVRCP-equivalent metadata (Windows only) |
@@ -761,9 +763,13 @@ policy behaves: [fingerprinting.md § Call policy](fingerprinting.md#call-policy
 | `DefaultFMStepMHz` | `double` | `0.1` | Default FM frequency step in MHz (typical: 0.1 or 0.2) |
 | `MinFMFrequencyMHz` | `double` | `87.5` | Minimum FM frequency in MHz |
 | `MaxFMFrequencyMHz` | `double` | `108.0` | Maximum FM frequency in MHz |
-| `ScanStopThreshold` | `int` | `50` | Signal strength threshold for scan stop (0-100) |
+| `ScanStopThreshold` | `int` | `14` | Signal strength (0-100, linear) at which a live seek pauses on FM, Weather, VHF and Aircraft. Set for a 30 dB `TunerGainDb`: automatic gain or a higher gain can lift empty channels over it. A fresh band map bypasses it |
+| `HfScanStopThreshold` | `int` | `50` | The same on AM and Shortwave, on their dB scale: `−60 + 0.6 × value` dBFS. These bands bypass the tuner, and 14 (−51.6 dBFS) would be under the −49 to −51.5 dBFS floor measured on AM. At 50 a live seek here passes every signal measured so far |
 | `ScanStepDelayMs` | `int` | `100` | Time to wait between frequency steps during scanning (milliseconds) |
 | `DefaultDeviceVolume` | `int` | `50` | Default device volume (0-100) |
+| `AutoGain` | `bool` | `false` | Whether the SDR tuner starts on automatic gain. Off because automatic gain overloaded the device on strong FM stations. Applies to every tuner band, not AM or Shortwave. The panel's switch lasts until the next restart |
+| `TunerGainDb` | `float` | `30` | SDR tuner gain in dB when `AutoGain` is false. Signal readings on the tuner bands scale with it, so a change moves their stations against `ScanStopThreshold` and `SquelchThreshold` |
+| `SquelchThreshold` | `float` | `0` | Squelch threshold (0-1), on the tuner bands' linear signal strength scale; AM and Shortwave never apply one. 0 leaves it open. A closed squelch is exact digital silence, and at a fixed gain weak stations read low |
 
 ---
 
