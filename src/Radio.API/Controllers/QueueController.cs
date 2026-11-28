@@ -222,8 +222,9 @@ public class QueueController : ControllerBase
         return result;
       }
 
+      _logger.LogInformation("Queue jump to index {Index} requested", index);
+      await ActivateQueueSourceBeforePlaybackAsync(primarySource!);
       await queueSource!.JumpToIndexAsync(index);
-      _logger.LogDebug("Jumped to queue index: {Index}", index);
 
       // Return updated playback state
       var state = BuildPlaybackStateDto(primarySource!);
@@ -290,8 +291,9 @@ public class QueueController : ControllerBase
         return result;
       }
 
+      _logger.LogInformation("Queue jump to full playlist index {Index} requested", index);
+      await ActivateQueueSourceBeforePlaybackAsync(primarySource!);
       await queueSource!.JumpToFullPlaylistIndexAsync(index);
-      _logger.LogDebug("Jumped to full playlist index: {Index}", index);
 
       var state = BuildPlaybackStateDto(primarySource!);
       return Ok(state);
@@ -398,8 +400,14 @@ public class QueueController : ControllerBase
   /// <summary>
   /// Tries to get the active queue source and validates it supports queue management.
   /// Falls back to the cached FilePlayer source if the active source doesn't support queue,
-  /// allowing playlist state to be read even when FilePlayer is not the active source.
+  /// so the queue can be read and edited even when FilePlayer is not the active source.
   /// </summary>
+  /// <remarks>
+  /// ⚠ The source this returns may NOT be the active source. That is fine for reads and edits, which
+  /// never start playback on their own. An endpoint that starts playback must call
+  /// <see cref="ActivateQueueSourceBeforePlaybackAsync"/> first (AUD-110): before it did, a queue tap
+  /// while Vinyl was active started the cached File Player behind it, and both played at once.
+  /// </remarks>
   /// <param name="queueSource">The queue source if found and valid, otherwise null.</param>
   /// <param name="primarySource">The primary source if found, otherwise null.</param>
   /// <returns>An error ActionResult if validation fails, otherwise null.</returns>
@@ -441,6 +449,42 @@ public class QueueController : ControllerBase
   private ActionResult? TryGetQueueSource(out IPlayQueue? queueSource)
   {
     return TryGetQueueSource(out queueSource, out _);
+  }
+
+  /// <summary>
+  /// Makes the queue source the active source, through the normal source switch, when it is not already
+  /// (AUD-110). The switch stops the outgoing source and removes it from the mixer, exactly as picking
+  /// File Player on the panel does, so the jump that follows is the only thing audible.
+  /// </summary>
+  /// <remarks>
+  /// Without this, a jump on the cached File Player while Vinyl (or any non-queue source) was active
+  /// started the File Player in the mixer next to it: <c>AudioManager</c> stops only the source it
+  /// considers active, so the File Player kept playing under every later switch until it ran out.
+  /// <para>
+  /// The switch does not start the File Player (<c>AudioManager</c> does not auto-play it); the jump does.
+  /// With no <see cref="IAudioManager"/> there is no cached fallback either, so the source here is
+  /// whatever the engine reports active and nothing needs switching.
+  /// </para>
+  /// </remarks>
+  /// <param name="queueSource">The source <see cref="TryGetQueueSource(out IPlayQueue?, out IAudioSource?)"/> resolved.</param>
+  private async Task ActivateQueueSourceBeforePlaybackAsync(IAudioSource queueSource)
+  {
+    if (_audioManager == null)
+    {
+      return;
+    }
+
+    var active = _audioManager.ActiveSource;
+    if (ReferenceEquals(active, queueSource))
+    {
+      return;
+    }
+
+    _logger.LogInformation(
+      "Queue playback requested while {ActiveSourceType} is the active source; switching to {QueueSourceType} first",
+      active?.Type.ToString() ?? "no source",
+      queueSource.Type);
+    await _audioManager.SwitchSourceAsync(queueSource);
   }
 
   /// <summary>

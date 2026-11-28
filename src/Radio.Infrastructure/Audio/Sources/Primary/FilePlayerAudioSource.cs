@@ -1502,12 +1502,7 @@ public class FilePlayerAudioSource : PrimaryAudioSourceBase, IPlayQueue
 
     UpdateMetadataFromFile(_currentFile);
 
-    // Start playback
-    if (State != AudioSourceState.Playing)
-    {
-      State = AudioSourceState.Playing;
-    }
-    await PlayCoreAsync(cancellationToken);
+    await StartJumpedTrackAsync(cancellationToken);
 
     // Raise QueueChanged event
     OnQueueChanged(new QueueChangedEventArgs
@@ -1515,6 +1510,42 @@ public class FilePlayerAudioSource : PrimaryAudioSourceBase, IPlayQueue
       ChangeType = QueueChangeType.CurrentChanged,
       AffectedIndex = index
     });
+  }
+
+  /// <summary>
+  /// Starts the track a queue jump just selected — but only while this is the active source (AUD-110).
+  /// </summary>
+  /// <remarks>
+  /// A jump on a File Player that is not the active source selects the track and starts nothing. Before
+  /// this guard it set <c>Playing</c> and routed the file into the mixer next to the active source, and
+  /// because <c>AudioManager</c> stops only the source it considers active, nothing stopped it on the next
+  /// switch either: two sources played at once.
+  /// <para>
+  /// The API's queue jump switches to the File Player before it jumps, so on that path this check passes.
+  /// It catches what the switch cannot: a second source switch landing between that switch and this jump,
+  /// and any future caller that jumps on the cached File Player directly. It is a check, then an act, with
+  /// no lock shared with <c>AudioManager</c>'s switch, so a switch that starts after the check and before
+  /// playback starts is not caught here.
+  /// </para>
+  /// <para>
+  /// With no active-source accessor (direct construction in unit tests) <see cref="PrimaryAudioSourceBase.IsActiveSource"/>
+  /// reads true, so the jump plays as before.
+  /// </para>
+  /// </remarks>
+  private async Task StartJumpedTrackAsync(CancellationToken cancellationToken)
+  {
+    if (!IsActiveSource)
+    {
+      Logger.LogWarning(
+        "🎵 FILE PLAYER: queue jump selected a track while File Player is not the active source; playback not started");
+      return;
+    }
+
+    if (State != AudioSourceState.Playing)
+    {
+      State = AudioSourceState.Playing;
+    }
+    await PlayCoreAsync(cancellationToken);
   }
 
   /// <inheritdoc/>
@@ -1804,12 +1835,7 @@ public class FilePlayerAudioSource : PrimaryAudioSourceBase, IPlayQueue
 
     UpdateMetadataFromFile(_currentFile);
 
-    // Start playback
-    if (State != AudioSourceState.Playing)
-    {
-      State = AudioSourceState.Playing;
-    }
-    await PlayCoreAsync(cancellationToken);
+    await StartJumpedTrackAsync(cancellationToken);
 
     // Raise QueueChanged event
     OnQueueChanged(new QueueChangedEventArgs
