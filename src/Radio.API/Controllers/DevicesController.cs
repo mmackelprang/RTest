@@ -22,19 +22,19 @@ namespace Radio.API.Controllers;
 [Produces("application/json")]
 public class DevicesController : ControllerBase
 {
-  private readonly ILogger<DevicesController> _logger;
-  private readonly IAudioDeviceManager _deviceManager;
-  private readonly IAudioManager? _audioManager;
-  private readonly SoundFlowAudioEngine? _audioEngine;
-  private readonly LocalAudioOutput? _localOutput;
-  private readonly GoogleCastOutput? _castOutput;
-
   /// <summary>
   /// AUD-111. How long a Cast pick waits for the pick ahead of it before answering 409. A pick that fails
   /// slowly has been measured at 30.5 s (box, 2026-11-25), and the panel's API client gives up at 30 s,
   /// so this is a backstop for other callers, not a limit the panel reaches.
   /// </summary>
   private static readonly TimeSpan CastConnectQueueBound = TimeSpan.FromSeconds(60);
+
+  private readonly ILogger<DevicesController> _logger;
+  private readonly IAudioDeviceManager _deviceManager;
+  private readonly IAudioManager? _audioManager;
+  private readonly SoundFlowAudioEngine? _audioEngine;
+  private readonly LocalAudioOutput? _localOutput;
+  private readonly GoogleCastOutput? _castOutput;
   private readonly HttpStreamOutput? _httpOutput;
   private readonly IRadioConfigurationManager _configurationManager;
   private readonly IOptionsMonitor<AudioPreferences> _audioPreferences;
@@ -703,19 +703,31 @@ public class DevicesController : ControllerBase
     // StartAsync (state Ready, so the Connecting check below let it through). Its connect superseded the
     // first's connection; the first then found Cast not streaming, answered 502 and switched to local,
     // and that switch tore down the second's connect, which failed with a 500 — leaving the console on
-    // local with neither speaker. Now the later pick waits for the earlier one to answer and then runs — as a device switch when the
-    // earlier one left Cast streaming — so the later choice is what remains and the earlier one is not cut
-    // short. Cancelling
-    // the earlier pick instead was rejected: its connect and start sit in SharpCaster calls that do not
-    // observe cancellation, so "latest wins" could not stop it any sooner than letting it finish.
-    // The first try never waits, so it takes no token: an already-cancelled request still reaches the
-    // existing steps below, which answer for a cancelled request themselves.
+    // local with neither speaker. Now the later pick waits for the earlier one to answer and then runs
+    // (as a device switch when the earlier one left Cast streaming), so the later choice is what remains
+    // and the earlier one is not cut short. Cancelling the earlier pick instead was rejected: its connect
+    // and start sit in SharpCaster calls that do not observe cancellation, so "latest wins" could not
+    // stop it any sooner than letting it finish.
+    //
+    // The first try never waits, so it takes no token: an already-cancelled request is not refused here
+    // and goes on to the steps below exactly as it did before AUD-111.
     var place = await _castOutput.EnterConnectRequestAsync(TimeSpan.Zero);
     if (place == null)
     {
       _logger.LogInformation(
         "Cast connect to {Name} is waiting for the Cast connect already in progress", request.Name);
-      place = await _castOutput.EnterConnectRequestAsync(CastConnectQueueBound, cancellationToken);
+      try
+      {
+        place = await _castOutput.EnterConnectRequestAsync(CastConnectQueueBound, cancellationToken);
+      }
+      catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+      {
+        // The client gave up while queued. Nothing has touched the outputs, so there is nothing to undo
+        // and nobody to answer; 499 is nginx's "client closed request", as PlaylistsController uses.
+        _logger.LogInformation("Cast connect to {Name} abandoned by its client while queued", request.Name);
+        return StatusCode(499);
+      }
+
       if (place == null)
       {
         _logger.LogWarning(
@@ -723,6 +735,14 @@ public class DevicesController : ControllerBase
           request.Name, CastConnectQueueBound.TotalSeconds);
         return Conflict(new { error = "Another Cast connect is still in progress; try again shortly" });
       }
+
+      // Review MEDIUM-1. The time this pick spent queued came out of its client's budget (the panel's API
+      // client gives up at 30 s), not out of the device's. If the client's abort then cancelled the
+      // connect, start or output gate, this pick would fail into the 500 path and drop the console to
+      // local — the symptom AUD-111 exists to remove, caused by the queue itself. So a pick that had to
+      // wait runs to its end whether or not anyone is still listening: the owner did choose that speaker.
+      // A pick that did not wait keeps the request's token, and its old behaviour, unchanged.
+      cancellationToken = CancellationToken.None;
     }
 
     using var placeHeld = place;
