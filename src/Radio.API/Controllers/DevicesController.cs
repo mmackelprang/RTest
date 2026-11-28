@@ -25,7 +25,8 @@ public class DevicesController : ControllerBase
   /// <summary>
   /// AUD-111. How long a Cast pick waits for the pick ahead of it before answering 409. A pick that fails
   /// slowly has been measured at 30.5 s (box, 2026-11-25), and the panel's API client gives up at 30 s,
-  /// so this is a backstop for other callers, not a limit the panel reaches.
+  /// so this is a backstop for other callers, not a limit the panel reaches. The panel can still give up
+  /// while its pick is queued; a pick that waited ignores that abort (see ConnectToCastDevice).
   /// </summary>
   private static readonly TimeSpan CastConnectQueueBound = TimeSpan.FromSeconds(60);
 
@@ -701,9 +702,10 @@ public class DevicesController : ControllerBase
     // AUD-111. One pick at a time, from here to the response. Two picks used to interleave on the one
     // GoogleCastOutput: on the box (2026-11-25) a second pick arrived while the first was inside its
     // StartAsync (state Ready, so the Connecting check below let it through). Its connect superseded the
-    // first's connection; the first then found Cast not streaming, answered 502 and switched to local,
-    // and that switch tore down the second's connect, which failed with a 500 — leaving the console on
-    // local with neither speaker. Now the later pick waits for the earlier one to answer and then runs
+    // first's connection; the first then found Cast not streaming, answered 502 and switched to local.
+    // The second then failed with a 500, leaving the console on local with neither speaker — either
+    // because that switch tore down its connect, or because the panel gave up at 30 s and cancelled it
+    // (the log does not say which; see docs/queue/AUD-111.md). Now the later pick waits for the earlier one to answer and then runs
     // (as a device switch when the earlier one left Cast streaming), so the later choice is what remains
     // and the earlier one is not cut short. Cancelling the earlier pick instead was rejected: its connect
     // and start sit in SharpCaster calls that do not observe cancellation, so "latest wins" could not
