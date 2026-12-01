@@ -106,6 +106,10 @@ public class AudioEngineInitializationService : IHostedService, ICastReconnectCo
     if (_castOutput != null)
     {
       _castOutput.Disconnected += OnCastOutputDisconnected;
+
+      // AUD-112. With DirectChannel configured, no connect path wires the HTTP MP3 stream, so a
+      // speaker that falls back to HttpMp3 asks for it here — one place for all four connect paths.
+      _castOutput.SetHttpMp3FallbackStreamProvider(PrepareHttpMp3FallbackStreamAsync);
     }
 
     // AUD-81. Resolved here only to construct it at startup: it subscribes to the master mixer in
@@ -932,6 +936,11 @@ public class AudioEngineInitializationService : IHostedService, ICastReconnectCo
 
       // Review M5: never take the speaker from someone else. Connecting only opened a channel to
       // the receiver; launching our app (StartAsync) is what would end another sender's session.
+      // AUD-112: deliberately only the configured ApplicationId. On a speaker that fell back to
+      // HttpMp3 our session runs on the Default Media Receiver, which a stranger casting to that
+      // speaker also uses, and this status read carries no session id to tell the two apart. So a
+      // running CC1AD845 there reads as busy and the reconnect stands down — the safe direction (the
+      // owner can pick Cast again). Recorded in known-issues § AUD-112.
       await StandDownIfReceiverInUseAsync(cast, castOptions.ApplicationId, ct).ConfigureAwait(false);
 
       ThrowUnlessStillOurs(cast, ct);
@@ -2121,6 +2130,42 @@ public class AudioEngineInitializationService : IHostedService, ICastReconnectCo
       _logger.LogError(ex, "Failed to fall back to local output after Cast could not be confirmed");
       return false;
     }
+  }
+
+  /// <summary>
+  /// AUD-112. The HTTP MP3 stream for a DirectChannel → HttpMp3 fallback: starts the HTTP stream
+  /// output if it is not serving (as the HttpMp3 connect paths do) and returns its MP3 URL as
+  /// <paramref name="device"/> can reach it, or null when there is no HTTP output or it will not
+  /// start. Stopped by the output gate leaving Cast and by <c>POST /api/devices/cast/disconnect</c>,
+  /// as in HttpMp3 mode — but NOT by the reconnect host's tear-down of an abandoned reconnect, which
+  /// stops only an HTTP output it started itself (see known-issues § AUD-112).
+  /// </summary>
+  internal async Task<string?> PrepareHttpMp3FallbackStreamAsync(ChromecastDeviceInfo device, CancellationToken ct)
+  {
+    var http = _httpOutput;
+    if (http == null)
+    {
+      return null;
+    }
+
+    if (http.State is AudioOutputState.Error or AudioOutputState.Created)
+    {
+      await http.InitializeAsync(ct).ConfigureAwait(false);
+    }
+
+    if (http.State is AudioOutputState.Ready or AudioOutputState.Stopped)
+    {
+      await http.StartAsync(ct).ConfigureAwait(false);
+    }
+
+    if (http.State != AudioOutputState.Streaming)
+    {
+      _logger.LogWarning("Cast: HTTP stream output is not streaming (state: {State}) — the HttpMp3 fallback will have no audio",
+        http.State);
+      return null;
+    }
+
+    return GetRoutableStreamUrl(http.Mp3StreamUrl, http.Port, device.IpAddress);
   }
 
   /// <summary>

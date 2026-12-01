@@ -253,6 +253,46 @@ public class GoogleCastOutputOptions
   /// Default: 1.0. Valid range: 0.1-2.0.
   /// </summary>
   public float DirectChannelReaderLagSeconds { get; set; } = 1.0f;
+
+  /// <summary>
+  /// AUD-112. The receiver application launched when a speaker that cannot play DirectChannel
+  /// falls back to HttpMp3. Default: "CC1AD845" (Google's Default Media Receiver). Used only when
+  /// <see cref="StreamingMode"/> is "DirectChannel" and the fallback is taken; HttpMp3 mode keeps
+  /// launching <see cref="ApplicationId"/>, exactly as before AUD-112.
+  /// </summary>
+  /// <remarks>
+  /// A separate key because the two modes need different receivers: the DirectChannel receiver
+  /// (<see cref="ApplicationId"/>, e.g. 567E3DBA) plays only PCM sent over the custom namespace, so
+  /// loading an MP3 URL onto it plays nothing. <see cref="ApplicationId"/> is deliberately not
+  /// renamed or reinterpreted: installed overlays and the SQLite config store already hold it.
+  /// </remarks>
+  public string HttpMp3FallbackApplicationId { get; set; } = "CC1AD845";
+
+  /// <summary>
+  /// AUD-112. Comma-separated Cast model names (the mDNS <c>md</c> record, compared ignoring
+  /// case) known to be unable to play DirectChannel. With DirectChannel configured, a speaker of
+  /// one of these models is sent HttpMp3 via <see cref="HttpMp3FallbackApplicationId"/> without
+  /// launching the DirectChannel receiver at all. Empty disables this check.
+  /// Default: "Google Home Mini" — measured 2026-11-28: it runs CastLite, whose receiver runtime
+  /// has no <c>AudioContext</c>, so every DirectChannel cast to it was silent.
+  /// </summary>
+  /// <remarks>
+  /// A string rather than a list on purpose: the configuration binder appends to a list that
+  /// already holds defaults, so a list default could never be removed by an overlay. An empty
+  /// string here is an override that sticks.
+  /// </remarks>
+  public string DirectChannelUnsupportedModels { get; set; } = "Google Home Mini";
+
+  /// <summary>
+  /// AUD-112. How long, after launching the DirectChannel receiver, the console waits for the
+  /// receiver to report whether it can play DirectChannel (its <c>pong</c> carries
+  /// <c>webAudio</c> since receiver v12) before streaming anyway. A receiver that reports
+  /// <c>webAudio: false</c> is switched to HttpMp3 via <see cref="HttpMp3FallbackApplicationId"/>.
+  /// A receiver page that predates the report answers without the field and is treated as
+  /// unknown at once; no answer at all is unknown after this timeout. Unknown keeps DirectChannel.
+  /// 0 disables the check. Default: 2500 ms.
+  /// </summary>
+  public int DirectChannelCapabilityProbeTimeoutMs { get; set; } = 2500;
 }
 
 /// <summary>

@@ -84,21 +84,31 @@ Audio chunks are sent as JSON on a custom namespace:
 
 ### Status Response (Receiver → Sender)
 
+Abridged; `docs/receiver-direct-channel.html` is the authority.
+
 ```json
 {
   "type": "pong",
+  "version": 12,
+  "webAudio": true,
+  "userAgent": "Mozilla/5.0 ... CrKey/1.56.500000",
   "chunksReceived": 1000,
-  "chunksPlayed": 998,
-  "currentTime": 45.123,
-  "nextPlayTime": 45.223,
-  "state": "running"
+  "chunksScheduled": 998,
+  "isPlaying": true,
+  "audioCtxState": "running",
+  "pingTs": 1764340000000,
+  "pongTs": 1764340000042
 }
 ```
 
-Note: In SharpCaster v3.0.0, `RegisterChannel()` is not available, so the sender
-cannot receive messages back from the receiver. The receiver-side status is primarily
-for debugging via Chrome DevTools on the Cast device. If bidirectional communication
-is needed, a newer version of SharpCaster or a custom transport layer would be required.
+`webAudio` and `userAgent` were added in receiver v12 (AUD-112): `webAudio` is whether the
+receiver runtime has `AudioContext` or `webkitAudioContext` at all. The console's capability
+probe reads it; see [Speakers that cannot play DirectChannel](#speakers-that-cannot-play-directchannel-aud-112).
+
+The sender does receive this reply since AUD-112. SharpCaster 3.0.0 drops any inbound message
+whose `type` is not in its private, case-sensitive `MessageTypes` dictionary (AUD-92), and its
+own heartbeat type is `PONG`, not `pong`; `GoogleCastOutput.RegisterCustomChannel` now adds
+`pong` to that dictionary. A side effect: `lastRttMs` in the diagnostics is no longer always 0.
 
 ## Architecture
 
@@ -205,6 +215,58 @@ In `appsettings.json` under `AudioOutput.GoogleCast`:
 | `DirectChannelChunkSizeMs` | `100` | Chunk size (50-200ms). Lower = less latency, more overhead |
 | `DirectChannelNamespace` | `"urn:x-cast:com.radioconsole.audio"` | Must match the receiver |
 | `ApplicationId` | `"CC1AD845"` | Must be a custom receiver app ID for DirectChannel |
+| `HttpMp3FallbackApplicationId` | `"CC1AD845"` | AUD-112. Receiver launched when a speaker cannot play DirectChannel and falls back to HttpMp3 |
+| `DirectChannelUnsupportedModels` | `"Google Home Mini"` | AUD-112. Comma-separated mDNS model names sent straight to the fallback. Empty disables |
+| `DirectChannelCapabilityProbeTimeoutMs` | `2500` | AUD-112. How long to wait for the receiver's capability report after launch. 0 disables |
+
+### Speakers that cannot play DirectChannel (AUD-112)
+
+The receiver plays PCM only through Web Audio. Some Cast speakers load the page but have no
+Web Audio at all. Measured 2026-11-28 on the house "Office speaker":
+
+- It is a Google Home Mini running **CastLite**. Its user agent is
+  `Castlite/1.0 (Google Inc.; Google Home Mini) CrKey/1.68.000001`.
+- Its V8 inspector (`http://<ip>:9222/json`, context 1) evaluated `typeof AudioContext` and
+  `typeof webkitAudioContext` as `"undefined"`. `window`, `document` and `cast.framework`
+  existed, and `location.href` was our receiver page.
+- Every DirectChannel cast to it was silent. Meanwhile the console reported `Streaming`, 0 %
+  silence and 0 send errors, and the speaker still obeyed volume commands.
+
+With `StreamingMode: DirectChannel`, the console now detects this in two ways:
+
+1. **By model, before launch.** If the speaker's mDNS model (`md`) is listed in
+   `DirectChannelUnsupportedModels`, the console launches `HttpMp3FallbackApplicationId` (the
+   Default Media Receiver) and streams HttpMp3. It never launches the DirectChannel receiver.
+2. **By the receiver's own report, after launch.** Before any audio is sent, the console pings
+   the receiver every 500 ms. It waits up to `DirectChannelCapabilityProbeTimeoutMs` for a
+   `pong` from it:
+   - `webAudio: false`: the console launches the fallback receiver and streams HttpMp3. It
+     remembers the speaker until the API restarts, so later casts to it skip the probe.
+   - `webAudio: true`: DirectChannel.
+   - A `pong` without `webAudio`: the receiver page predates v12. Unknown, decided at once.
+     DirectChannel is kept.
+   - No `pong` before the timeout: unknown. DirectChannel is kept.
+
+The model list covers the time before GitHub Pages republishes the receiver, and a speaker
+that is still running a cached copy of the old page. The receiver's report is the ground
+truth for every other model. Only "Google Home Mini" is listed by default, because it is the
+only model measured. A Google Nest Mini is probably also CastLite, but nobody has checked, so
+the receiver's report is what catches it.
+
+A fallback logs one Warning that names the device, its model and the reason:
+
+```
+Cast: Office speaker (Google Home Mini) cannot play DirectChannel — its model 'Google Home Mini'
+is listed in GoogleCast:DirectChannelUnsupportedModels; falling back to HttpMp3 via receiver CC1AD845
+```
+
+`GET /api/devices/cast/diagnostics` reports the decision as `cast.streamingDecision`. See
+[API Diagnostics Endpoint](#api-diagnostics-endpoint).
+
+The HTTP MP3 stream for a fallback is prepared by the API host
+(`AudioEngineInitializationService.PrepareHttpMp3FallbackStreamAsync`). The reason is that no
+DirectChannel connect path wires the stream itself. An `HttpMp3` configuration does none of
+this: it launches `ApplicationId` and streams HttpMp3, exactly as before.
 
 ### Setting Up the Custom Receiver
 
@@ -259,14 +321,21 @@ await channel.SendMessageAsync(jsonPayload, transportId);
 
 ### Important: `RegisterChannel()` is Not Available
 
-SharpCaster v3.0.0's README documents `client.RegisterChannel()` but the method
-doesn't exist in the actual NuGet package. Setting `channel.Client = client` directly
-enables sending. However, **receiving messages is not supported** without channel
-registration — the client doesn't know to route incoming messages on our namespace
-to our channel's `OnMessageReceived()`.
+SharpCaster v3.0.0's README documents `client.RegisterChannel()`, but the method does not
+exist in the actual NuGet package. Setting `channel.Client = client` directly is enough to
+send. Receiving takes two more steps, and both use reflection on private SharpCaster state
+(`GoogleCastOutput.RegisterCustomChannel`):
 
-For this use case, unidirectional sending (audio chunks from sender to receiver) is
-sufficient. Diagnostics are handled via API logs and the Cast device's Chrome DevTools.
+1. **Routing.** The channel replaces any earlier one for its namespace in the private
+   `Channels` list. The receive loop picks the first channel whose namespace matches.
+2. **Delivery** (AUD-92, fixed by AUD-112). The receive loop only dispatches a message whose
+   `type` is a key of the private `MessageTypes` dictionary. The value is never read, and the
+   lookup is case-sensitive. Any other type is dropped, after a `Debugger.Break()`. So `pong`
+   is added to that dictionary. The dictionary is replaced with a copy as one reference
+   assignment, never changed in place.
+
+Both steps were checked against the decompiled `lib/net9.0/Sharpcaster.dll`. Re-check them
+before any SharpCaster upgrade.
 
 ## Receiver Design (Web Audio API)
 
@@ -316,17 +385,43 @@ The `DirectCastStreamingService` logs:
 
 ### API Diagnostics Endpoint
 
-`GET /api/devices/cast/diagnostics` returns:
+`GET /api/devices/cast/diagnostics` returns (abridged):
 ```json
 {
   "cast": {
     "state": "Streaming",
-    "connectedDevice": "Living Room Speaker"
+    "connectedDevice": "Office speaker",
+    "streamingDecision": {
+      "device": "Office speaker",
+      "model": "Google Home Mini",
+      "configuredMode": "DirectChannel",
+      "effectiveMode": "HttpMp3",
+      "applicationId": "CC1AD845",
+      "directChannelCapability": "unsupported-model",
+      "fallbackReason": "its model 'Google Home Mini' is listed in GoogleCast:DirectChannelUnsupportedModels"
+    },
+    "directChannel": null
   }
 }
 ```
 
-Future enhancement: add DirectChannel-specific stats (chunks/sec, latency, errors).
+`streamingDecision` (AUD-112) describes the latest start, and is null before the first one.
+`fallbackReason` is non-null only when HttpMp3 replaced a configured DirectChannel.
+`directChannelCapability` is one of:
+
+| Value | Meaning |
+|---|---|
+| `not-checked` | Nothing was checked. Either HttpMp3 is configured, or DirectChannel could not start for an older reason (no audio engine, or no transport id). In the second case `fallbackReason` says which |
+| `supported` | The receiver reported Web Audio |
+| `unsupported-reported` | The receiver reported no Web Audio on this start. Fallback taken |
+| `unsupported-remembered` | The receiver reported no Web Audio on an earlier start. Fallback taken without launching it |
+| `unsupported-model` | The model is listed in `DirectChannelUnsupportedModels`. Fallback taken without launching it |
+| `unknown-receiver-predates-report` | A pre-v12 receiver page answered. DirectChannel kept |
+| `unknown-no-report` | No answer within the timeout. DirectChannel kept |
+| `probe-disabled` | `DirectChannelCapabilityProbeTimeoutMs` is 0. DirectChannel kept |
+
+`directChannel` holds the send-loop statistics (chunks, bytes, errors, `lastRttMs`,
+`lastPongJson`) while DirectChannel is streaming.
 
 ### Receiver-Side Debugging
 
@@ -341,8 +436,8 @@ Connect to the Cast device's debug port via Chrome:
 |------|----------|------------|
 | Cast protocol can't handle 10-20 msgs/sec of ~25KB | High | Configurable chunk size; default HTTP mode as fallback |
 | `decodeAudioData()` latency per chunk | Medium | WAV is trivial to decode; monitor via receiver logs |
-| Smart speakers: limited Web Audio API | Medium | Test on target devices; HTTP mode as fallback |
-| No bidirectional communication | Low | Sufficient for audio; use API logs for diagnostics |
+| Smart speakers with no Web Audio at all (CastLite: Google Home Mini, measured) | High | AUD-112 falls back to HttpMp3 for that speaker, by model or by the receiver's report |
+| Receiver replies depend on reflection into SharpCaster's private `MessageTypes` | Low | Re-check against the decompiled package on any SharpCaster upgrade |
 | Wi-Fi congestion at 2 Mbps sustained | Low | Well within typical bandwidth; Cast already uses Wi-Fi |
 
 ## Testing

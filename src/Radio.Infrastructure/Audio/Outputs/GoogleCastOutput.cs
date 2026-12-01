@@ -134,6 +134,14 @@ public class GoogleCastOutput : AudioOutputBase
   // above.
   private readonly SemaphoreSlim _lifecycleLock = new(1, 1);
 
+  // AUD-111. Queues user Cast picks (POST /api/devices/cast/connect), each from its first read of this
+  // output to its response. _lifecycleLock cannot do this: as the comment above says, it is held only
+  // for the field swaps and never across a SharpCaster call, and a pick spans several of those — the
+  // connect, the start and the output gate. Nothing in this class takes it; DevicesController does,
+  // through EnterConnectRequestAsync. Never disposed: a SemaphoreSlim whose wait handle is never read
+  // holds nothing to free, and a pick still running at shutdown must be able to release it.
+  private readonly SemaphoreSlim _connectRequestGate = new(1, 1);
+
   // Bumped by anything that supersedes an in-flight connect: InitializeAsync, a newer
   // connect, a disconnect, disposal, or a handled connection loss (AUD-84). A connect captures this when it starts and
   // re-validates before publishing its result — if it changed, the attempt lost
@@ -264,6 +272,60 @@ public class GoogleCastOutput : AudioOutputBase
   private IAudioEngine? _audioEngine;
   private DirectCastStreamingService? _directStreaming;
   private DirectCastAudioChannel? _directChannel;
+
+  // AUD-112: the DirectChannel → HttpMp3 fallback for speakers that cannot play DirectChannel.
+  //
+  // _httpMp3StreamProvider prepares the HTTP MP3 stream for a fallback and returns its routable
+  // URL. Set once at startup by the API host (SetHttpMp3FallbackStreamProvider); null in a host
+  // that never sets it, and then a fallback uses whatever stream URL was set, if any.
+  private Func<ChromecastDeviceInfo, CancellationToken, Task<string?>>? _httpMp3StreamProvider;
+
+  // Device id → why it cannot play DirectChannel, for speakers whose RECEIVER said so. In memory
+  // only: a restart probes again. Later starts on the device skip the DirectChannel receiver.
+  private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _directChannelUnsupportedDevices = new();
+
+  // The receiver application this connection's latest start asked the device to launch, or null
+  // before any start on it (reset per connection). Read by the teardown paths that must know which
+  // application is "ours" (StopReceiverApplicationAsync, DecideFreshUnmuteAsync) and by the
+  // HttpMp3 session recovery. Assigned before the LAUNCH is sent, so it names what was requested,
+  // not what the device confirmed.
+  private volatile string? _launchedApplicationId;
+
+  // What the latest start decided (mode, receiver, why). Diagnostics only.
+  private volatile CastStreamingDecision? _streamingDecision;
+
+  // True while the latest start is streaming DirectChannel (not HttpMp3, fallback included).
+  private volatile bool _effectiveDirectChannel;
+
+  /// <summary>
+  /// <b>Test seam (kind C — substitution).</b> Substitutes the network leg of the AUD-112
+  /// DirectChannel capability probe (<see cref="ProbeDirectChannelCapabilityAsync"/>): receives
+  /// each probe <c>ping</c> payload and returns the receiver's reply JSON, which is then delivered
+  /// to the registered <see cref="DirectCastAudioChannel"/> exactly as SharpCaster's receive loop
+  /// delivers it (<c>OnMessageReceived</c>) — or null for no reply. Set by
+  /// <c>GoogleCastOutputDirectChannelFallbackTests</c>.
+  /// <b>Why the real path is unreachable:</b> no fake socket speaks the Cast protocol, so a ping is
+  /// never answered.
+  /// <b>NOT covered by this seam:</b> SharpCaster's receive loop and its <c>MessageTypes</c>
+  /// filter, which drops unknown types before they reach a channel (AUD-92). That the filter admits
+  /// <c>pong</c> after <see cref="RegisterCustomChannel"/> is tested separately against a real
+  /// <see cref="ChromecastClient"/>. The ping cadence, the timeout on the injected clock, the
+  /// parsing and the decision are real.
+  /// Null (and therefore free) in production.
+  /// </summary>
+  internal Func<string, Task<string?>>? DirectChannelProbeReplyOverrideForTests { get; set; }
+
+  /// <summary>
+  /// <b>Test seam (kind C — substitution).</b> Substitutes the HttpMp3 media LOAD (and its retry)
+  /// inside <c>LoadMediaOnCastAsync</c>, receiving the stream URL that would be loaded. Set by
+  /// <c>GoogleCastOutputDirectChannelFallbackTests</c> (AUD-112).
+  /// <b>Why the real path is unreachable:</b> no fake socket answers a LOAD, so offline it waits out
+  /// its 5 s and 10 s timeouts.
+  /// <b>NOT covered by this seam:</b> the media payload SharpCaster sends and the device's answer.
+  /// Which URL is loaded, after which receiver launch, and the mutes and volume sync either side are
+  /// real. Null (and therefore free) in production.
+  /// </summary>
+  internal Func<string, Task>? CastMediaLoadOverrideForTests { get; set; }
 
   // Cache discovered receivers to use the original objects for connection
   // Indexed by device ID (DeviceUri.ToString()) and also by IP address for fallback matching.
@@ -901,6 +963,41 @@ public class GoogleCastOutput : AudioOutputBase
   }
 
   /// <summary>
+  /// AUD-111. Waits until no other user Cast pick is in progress on this output, then holds the place
+  /// until the returned handle is disposed. Two picks holding this never interleave.
+  /// </summary>
+  /// <remarks>
+  /// Only <c>DevicesController.ConnectToCastDevice</c> takes it. The startup auto-connect, the
+  /// fire-and-forget connect behind <c>POST /api/devices/output</c> and the reconnect watcher do not, so
+  /// they can still overlap a pick; the controller's existing 409 answers and <c>ConnectAsync</c>'s state
+  /// guard are what handle those.
+  /// </remarks>
+  /// <param name="timeout">How long to wait for the pick ahead to finish; <see cref="TimeSpan.Zero"/> only tries.</param>
+  /// <param name="cancellationToken">Cancels the wait.</param>
+  /// <returns>The handle that releases the place, or null when <paramref name="timeout"/> passed first.</returns>
+  public async Task<IDisposable?> EnterConnectRequestAsync(TimeSpan timeout, CancellationToken cancellationToken = default)
+  {
+    ThrowIfDisposed();
+    return await _connectRequestGate.WaitAsync(timeout, cancellationToken).ConfigureAwait(false)
+      ? new ConnectRequestRelease(_connectRequestGate)
+      : null;
+  }
+
+  /// <summary>Releases a place taken by <see cref="EnterConnectRequestAsync"/>, once however often it is disposed.</summary>
+  private sealed class ConnectRequestRelease(SemaphoreSlim gate) : IDisposable
+  {
+    private int _released;
+
+    public void Dispose()
+    {
+      if (Interlocked.Exchange(ref _released, 1) == 0)
+      {
+        gate.Release();
+      }
+    }
+  }
+
+  /// <summary>
   /// Connects to a specific Chromecast device.
   /// </summary>
   /// <param name="device">The device to connect to.</param>
@@ -1333,6 +1430,8 @@ public class GoogleCastOutput : AudioOutputBase
   {
     _lastSetVolume = -1f;
     _lastSetMute = false;
+    // AUD-112: nothing has been launched on the new connection yet.
+    _launchedApplicationId = null;
     Volatile.Write(ref _speakerMuteObserved, false);
     Volatile.Write(ref _speakerStepInterval, float.NaN);
     Interlocked.Exchange(ref _consoleMutedGeneration, -1);
@@ -1499,29 +1598,70 @@ public class GoogleCastOutput : AudioOutputBase
       var startTimer = System.Diagnostics.Stopwatch.StartNew();
       _logger.LogInformation("Starting Google Cast output (mode: {Mode})", _options.StreamingMode);
 
+      var configuredDirect = IsDirectChannelConfigured;
+      var device = ConnectedDevice;
+      var model = ResolveConnectedModel();
+      CastStreamingDecision? decision = null;
+
       if (_client != null)
       {
-        // Launch the receiver application (default CC1AD845 or custom receiver)
-        var launchStatus = CastLaunchApplicationOverrideForTests != null
-          ? await CastLaunchApplicationOverrideForTests().ConfigureAwait(false)
-          : await _client.LaunchApplicationAsync(_options.ApplicationId);
-        _logger.LogInformation("Cast: Receiver launched on {Device} ({LaunchMs}ms)",
-          ConnectedDevice?.FriendlyName, startTimer.ElapsedMilliseconds);
+        // AUD-112: a speaker already known to be unable to play DirectChannel (by its model, or
+        // because its receiver said so on an earlier start) is sent HttpMp3 via the fallback
+        // receiver straight away — the DirectChannel receiver is never launched on it.
+        var known = configuredDirect ? KnownDirectChannelIncapability(device?.Id, model) : null;
+        var useDirect = configuredDirect && known == null;
+        var applicationId = configuredDirect && !useDirect
+          ? _options.HttpMp3FallbackApplicationId
+          : _options.ApplicationId;
 
-        // Allow receiver to start initializing before sending commands
-        await Task.Delay(250, cancellationToken);
+        if (known != null)
+        {
+          LogDirectChannelFallback(device, model, known.Value.Reason);
+        }
+
+        var launchStatus = await LaunchReceiverApplicationAsync(applicationId, startTimer, cancellationToken)
+          .ConfigureAwait(false);
 
         // The launch is the long network wait; nothing of this start's own exists yet.
         await ThrowIfStartSupersededAsync(startGeneration).ConfigureAwait(false);
 
         // Branch on streaming mode
-        if (string.Equals(_options.StreamingMode, "DirectChannel", StringComparison.OrdinalIgnoreCase))
+        if (useDirect)
         {
-          directStart = await StartDirectChannelAsync(launchStatus, startGeneration, cancellationToken);
+          var outcome = await StartDirectChannelAsync(launchStatus, device, startGeneration, cancellationToken);
+          directStart = outcome.Created;
+          if (outcome.NeedsFallbackReceiver)
+          {
+            // The DirectChannel receiver said it cannot play. What this start created for it is
+            // already removed; launch the fallback receiver (it replaces ours on the device) and
+            // stream HttpMp3 to it. Re-checked first: do not relaunch on a connection that a
+            // teardown took while the probe waited.
+            await ThrowIfStartSupersededAsync(startGeneration).ConfigureAwait(false);
+            LogDirectChannelFallback(device, model, outcome.FallbackReason!);
+            applicationId = _options.HttpMp3FallbackApplicationId;
+            await LaunchReceiverApplicationAsync(applicationId, startTimer, cancellationToken).ConfigureAwait(false);
+            await ThrowIfStartSupersededAsync(startGeneration).ConfigureAwait(false);
+            await StartHttpMp3FallbackAsync(device, cancellationToken).ConfigureAwait(false);
+          }
+
+          decision = new CastStreamingDecision(
+            device?.FriendlyName, model, _options.StreamingMode,
+            directStart != null ? "DirectChannel" : "HttpMp3", applicationId,
+            outcome.Capability, outcome.FallbackReason);
+        }
+        else if (configuredDirect)
+        {
+          await StartHttpMp3FallbackAsync(device, cancellationToken).ConfigureAwait(false);
+          decision = new CastStreamingDecision(
+            device?.FriendlyName, model, _options.StreamingMode, "HttpMp3", applicationId,
+            known!.Value.Capability, known.Value.Reason);
         }
         else
         {
           await StartHttpMp3Async(cancellationToken);
+          decision = new CastStreamingDecision(
+            device?.FriendlyName, model, _options.StreamingMode, "HttpMp3", applicationId,
+            DirectChannelCapability.NotChecked, null);
         }
       }
 
@@ -1529,13 +1669,19 @@ public class GoogleCastOutput : AudioOutputBase
       // connection that was torn down or replaced while this start was on the network.
       await ThrowIfStartSupersededAsync(startGeneration).ConfigureAwait(false);
 
+      _effectiveDirectChannel = directStart != null;
+      if (decision != null)
+      {
+        _streamingDecision = decision;
+      }
+
       IsEnabledInternal = true;
       State = AudioOutputState.Streaming;
 
       await OnReachedStreamingAsync().ConfigureAwait(false);
 
       _logger.LogInformation("Google Cast output started streaming to {Name} (mode: {Mode}, setupMs: {SetupMs})",
-        ConnectedDevice?.FriendlyName, _options.StreamingMode, startTimer.ElapsedMilliseconds);
+        ConnectedDevice?.FriendlyName, decision?.EffectiveMode ?? _options.StreamingMode, startTimer.ElapsedMilliseconds);
     }
     catch (CastStartSupersededException)
     {
@@ -1589,20 +1735,26 @@ public class GoogleCastOutput : AudioOutputBase
   /// directly over a custom Cast message bus, bypassing HTTP entirely.
   /// </summary>
   /// <returns>
-  /// What this start created and published in <c>_directStreaming</c>/<c>_directChannel</c>, so a
-  /// start found superseded after this returns can remove exactly that; null on the HttpMp3
-  /// fallbacks.
+  /// <see cref="DirectChannelOutcome.Created"/>: what this start created and published in
+  /// <c>_directStreaming</c>/<c>_directChannel</c>, so a start found superseded after this returns
+  /// can remove exactly that; null on the HttpMp3 fallbacks. When
+  /// <see cref="DirectChannelOutcome.NeedsFallbackReceiver"/> is set (AUD-112: the receiver
+  /// reported it cannot play DirectChannel), nothing of this start's is left and nothing has been
+  /// started: the caller launches the fallback receiver and streams HttpMp3.
   /// </returns>
-  private async Task<DirectChannelStart?> StartDirectChannelAsync(
+  private async Task<DirectChannelOutcome> StartDirectChannelAsync(
     Sharpcaster.Models.ChromecastStatus.ChromecastStatus? launchStatus,
+    ChromecastDeviceInfo? device,
     int startGeneration,
     CancellationToken cancellationToken)
   {
     if (_audioEngine == null)
     {
+      // Pre-AUD-112 fallback, unchanged: HttpMp3 on the receiver already launched (see the
+      // known-issues entry — on the DirectChannel receiver that loads media it does not play).
       _logger.LogWarning("Cast: DirectChannel mode requires audio engine — call SetAudioEngine() first. Falling back to HttpMp3.");
       await StartHttpMp3Async(cancellationToken);
-      return null;
+      return new DirectChannelOutcome(null, DirectChannelCapability.NotChecked, "no audio engine for DirectChannel", false);
     }
 
     // Extract the transport ID from the launched application status.
@@ -1612,7 +1764,7 @@ public class GoogleCastOutput : AudioOutputBase
     {
       _logger.LogWarning("Cast: Could not get transport ID from launch status — falling back to HttpMp3");
       await StartHttpMp3Async(cancellationToken);
-      return null;
+      return new DirectChannelOutcome(null, DirectChannelCapability.NotChecked, "no transport id in the launch status", false);
     }
 
     _logger.LogInformation(
@@ -1627,8 +1779,8 @@ public class GoogleCastOutput : AudioOutputBase
     // Register the channel with SharpCaster's internal channel list (replacing any earlier
     // one for this namespace) so SharpCaster routes our namespace to it. SharpCaster v3.0.0
     // has no public RegisterChannel API, so we inject via reflection. Routing to the channel
-    // is not delivery: SharpCaster drops the receiver's `pong` before OnMessageReceived —
-    // see the remarks on RegisterCustomChannel.
+    // is not delivery by itself: SharpCaster drops message types it does not know, so this also
+    // registers the receiver's `pong` (AUD-92) — see the remarks on RegisterCustomChannel.
     RegisterCustomChannel(_client!, channel);
 
     // Create the streaming service. Its loss report is armed with the generation this start
@@ -1643,6 +1795,47 @@ public class GoogleCastOutput : AudioOutputBase
     streaming.SetTransportId(transportId);
     _directStreaming = streaming;
     var created = new DirectChannelStart(streaming, channel);
+
+    // AUD-112: ask the receiver whether it can play DirectChannel at all, before any audio is
+    // sent. Bounded by DirectChannelCapabilityProbeTimeoutMs on the injected clock; anything but a
+    // definite "no" keeps DirectChannel, so an old or silent receiver page behaves as before.
+    DirectChannelProbeResult probe;
+    try
+    {
+      probe = await ProbeDirectChannelCapabilityAsync(channel, streaming, transportId, device, cancellationToken)
+        .ConfigureAwait(false);
+    }
+    catch
+    {
+      // Cancelled (or anything unexpected): remove what this start built, as any failed start must.
+      await AbandonSupersededStartAsync(created).ConfigureAwait(false);
+      throw;
+    }
+
+    // The probe can wait seconds. A teardown or a newer connect that overtook it must find nothing
+    // of this start's left — and its result must not be remembered against, or logged for, a
+    // device it was not about (pre-merge review M1).
+    if (!await StartIsStillCurrentAsync(startGeneration).ConfigureAwait(false))
+    {
+      await AbandonSupersededStartAsync(created).ConfigureAwait(false);
+      throw new CastStartSupersededException();
+    }
+
+    if (probe.Capability == DirectChannelCapability.UnsupportedReported)
+    {
+      // The device this start was for (captured by StartAsync before the launch), never whatever
+      // is connected now.
+      var deviceId = device?.Id;
+      if (deviceId != null)
+      {
+        _directChannelUnsupportedDevices[deviceId] = probe.Reason!;
+      }
+
+      // Nothing has been streamed: remove the service (never started) and the channel, exactly as
+      // an abandoned start does, then let the caller launch the fallback receiver.
+      await AbandonSupersededStartAsync(created).ConfigureAwait(false);
+      return new DirectChannelOutcome(null, probe.Capability, probe.Reason, true);
+    }
 
     // AUD-81: mute for a muted console BEFORE the first chunk is sent. Repeated (as a no-op,
     // the speaker then being muted) by SyncVolumeAfterStartAsync below.
@@ -1660,11 +1853,319 @@ public class GoogleCastOutput : AudioOutputBase
 
     // Sync volume to Cast device
     await SyncVolumeAfterStartAsync();
-    return created;
+    return new DirectChannelOutcome(created, probe.Capability, null, false);
   }
 
   /// <summary>What one DirectChannel start created (AUD-37, final review M-1).</summary>
   private sealed record DirectChannelStart(DirectCastStreamingService Streaming, DirectCastAudioChannel Channel);
+
+  /// <summary>
+  /// The result of <see cref="StartDirectChannelAsync"/> (AUD-112). <paramref name="Created"/> is
+  /// null on every HttpMp3 path. <paramref name="NeedsFallbackReceiver"/>: the receiver reported it
+  /// cannot play DirectChannel and the caller must launch the fallback receiver and stream HttpMp3.
+  /// </summary>
+  private sealed record DirectChannelOutcome(
+    DirectChannelStart? Created, string Capability, string? FallbackReason, bool NeedsFallbackReceiver);
+
+  /// <summary>What the AUD-112 capability probe found.</summary>
+  internal readonly record struct DirectChannelProbeResult(string Capability, string? Reason);
+
+  /// <summary>How often the capability probe re-sends its ping while it waits (AUD-112).</summary>
+  internal static readonly TimeSpan DirectChannelProbePingInterval = TimeSpan.FromMilliseconds(500);
+
+  /// <summary>
+  /// AUD-112. Sends a <c>ping</c> to the just-launched DirectChannel receiver, again every
+  /// <see cref="DirectChannelProbePingInterval"/>, and waits — up to
+  /// <c>DirectChannelCapabilityProbeTimeoutMs</c> on the injected <see cref="TimeProvider"/> — for a
+  /// <c>pong</c> that says whether the receiver can play DirectChannel.
+  /// </summary>
+  /// <remarks>
+  /// <para>Receiver v12 (<c>docs/receiver-direct-channel.html</c>) adds <c>webAudio</c> (whether
+  /// <c>AudioContext</c> or <c>webkitAudioContext</c> exists) and <c>userAgent</c> to its pong.
+  /// <c>webAudio: false</c> is the only answer that triggers the fallback. A pong without the field
+  /// comes from a receiver page that predates v12 and ends the probe at once as unknown; no pong
+  /// within the timeout is unknown too. Unknown keeps DirectChannel, as before AUD-112.</para>
+  /// <para>Re-sent because the receiver can still be loading when the first ping arrives (the
+  /// launch reply comes before the page has registered its message listener), and a message to a
+  /// page that is not yet listening is lost. Every timer is created BEFORE the ping it guards is
+  /// sent, so a test that observes a ping can advance a fake clock without racing timer creation.</para>
+  /// <para>The pong reaches the channel only because <see cref="RegisterCustomChannel"/> adds
+  /// <c>pong</c> to SharpCaster's private <c>MessageTypes</c> (AUD-92). The pong also feeds
+  /// <see cref="DirectCastStreamingService.LastRttMs"/> through the service's own handler.</para>
+  /// <para>Sends are not awaited before waiting: a stalled socket must not hold the probe past its
+  /// timeout. In production a failed send is logged by <see cref="DirectCastStreamingService.SendPingAsync"/>
+  /// itself, at Warning (it catches and returns false); the Debug continuation here only sees a
+  /// fault from the test seam.</para>
+  /// </remarks>
+  private async Task<DirectChannelProbeResult> ProbeDirectChannelCapabilityAsync(
+    DirectCastAudioChannel channel, DirectCastStreamingService streaming, string transportId,
+    ChromecastDeviceInfo? device, CancellationToken cancellationToken)
+  {
+    var timeoutMs = _options.DirectChannelCapabilityProbeTimeoutMs;
+    if (timeoutMs <= 0)
+    {
+      return new DirectChannelProbeResult(DirectChannelCapability.ProbeDisabled, null);
+    }
+
+    var report = new TaskCompletionSource<DirectChannelProbeResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+    void OnMessage(object? sender, string payload)
+    {
+      if (TryReadCapabilityReport(payload, out var result))
+      {
+        report.TrySetResult(result);
+      }
+    }
+
+    channel.MessageReceived += OnMessage;
+    using var timers = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+    try
+    {
+      var deadline = Task.Delay(TimeSpan.FromMilliseconds(timeoutMs), _timeProvider, timers.Token);
+      var pings = 0;
+      while (true)
+      {
+        var retry = Task.Delay(DirectChannelProbePingInterval, _timeProvider, timers.Token);
+        pings++;
+        SendProbePing(channel, streaming, transportId);
+
+        var first = await Task.WhenAny(report.Task, deadline, retry).ConfigureAwait(false);
+        if (report.Task.IsCompleted)
+        {
+          var result = await report.Task.ConfigureAwait(false);
+          _logger.LogInformation(
+            "Cast: DirectChannel capability of {Name}: {Capability} (after {Pings} ping(s))",
+            device?.FriendlyName, result.Capability, pings);
+          return result;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        if (first == deadline)
+        {
+          _logger.LogInformation(
+            "Cast: {Name}'s receiver did not report whether it can play DirectChannel within {Timeout} ms " +
+            "({Pings} ping(s)) — streaming DirectChannel",
+            device?.FriendlyName, timeoutMs, pings);
+          return new DirectChannelProbeResult(DirectChannelCapability.UnknownNoReport, null);
+        }
+      }
+    }
+    finally
+    {
+      channel.MessageReceived -= OnMessage;
+      timers.Cancel();
+    }
+  }
+
+  /// <summary>Sends one probe ping, without waiting for it. Never throws.</summary>
+  private void SendProbePing(DirectCastAudioChannel channel, DirectCastStreamingService streaming, string transportId)
+  {
+    var seam = DirectChannelProbeReplyOverrideForTests;
+    Task send;
+    if (seam != null)
+    {
+      var payload = JsonSerializer.Serialize(new { type = "ping", ts = _timeProvider.GetUtcNow().ToUnixTimeMilliseconds() });
+      send = DeliverTestReplyAsync(seam, payload, channel);
+    }
+    else
+    {
+      // The streaming service's ping, so the pong also records the round-trip time (AUD-92).
+      send = streaming.SendPingAsync();
+    }
+
+    _ = send.ContinueWith(
+      t => _logger.LogDebug(t.Exception, "Cast: a DirectChannel capability probe ping failed (transport {Transport})", transportId),
+      CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+      TaskScheduler.Default);
+  }
+
+  private static async Task DeliverTestReplyAsync(
+    Func<string, Task<string?>> seam, string payload, DirectCastAudioChannel channel)
+  {
+    var reply = await seam(payload).ConfigureAwait(false);
+    if (reply != null)
+    {
+      using var doc = JsonDocument.Parse(reply);
+      var type = doc.RootElement.TryGetProperty("type", out var t) ? t.GetString() ?? "" : "";
+      channel.OnMessageReceived(reply, type);
+    }
+  }
+
+  /// <summary>
+  /// Reads a receiver message as an AUD-112 capability report. True for any <c>pong</c>: with a
+  /// boolean <c>webAudio</c> it is a definite answer, without one the receiver page predates the
+  /// report (unknown). False for anything else, or for a message that is not JSON.
+  /// </summary>
+  internal static bool TryReadCapabilityReport(string payload, out DirectChannelProbeResult result)
+  {
+    result = default;
+    try
+    {
+      using var doc = JsonDocument.Parse(payload);
+      var root = doc.RootElement;
+      if (root.ValueKind != JsonValueKind.Object ||
+          !root.TryGetProperty("type", out var type) || type.ValueKind != JsonValueKind.String ||
+          !string.Equals(type.GetString(), "pong", StringComparison.Ordinal))
+      {
+        return false;
+      }
+
+      if (!root.TryGetProperty("webAudio", out var webAudio) ||
+          webAudio.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+      {
+        result = new DirectChannelProbeResult(DirectChannelCapability.UnknownReceiverPredatesReport, null);
+        return true;
+      }
+
+      if (webAudio.GetBoolean())
+      {
+        result = new DirectChannelProbeResult(DirectChannelCapability.Supported, null);
+        return true;
+      }
+
+      var userAgent = root.TryGetProperty("userAgent", out var ua) && ua.ValueKind == JsonValueKind.String
+        ? ua.GetString()
+        : null;
+      // Bounded: it goes into a Warning line and the diagnostics endpoint.
+      if (userAgent is { Length: > 160 })
+      {
+        userAgent = userAgent[..160];
+      }
+
+      result = new DirectChannelProbeResult(
+        DirectChannelCapability.UnsupportedReported,
+        "its receiver reports no Web Audio (AudioContext)" +
+        (string.IsNullOrEmpty(userAgent) ? "" : $" — {userAgent}"));
+      return true;
+    }
+    catch (JsonException)
+    {
+      return false;
+    }
+  }
+
+  /// <summary>
+  /// AUD-112. Why the connected speaker is already known to be unable to play DirectChannel, or
+  /// null: its receiver said so on an earlier start (remembered for this process), or its model is
+  /// listed in <c>DirectChannelUnsupportedModels</c>.
+  /// </summary>
+  private (string Capability, string Reason)? KnownDirectChannelIncapability(string? deviceId, string? model)
+  {
+    if (deviceId != null && _directChannelUnsupportedDevices.TryGetValue(deviceId, out var remembered))
+    {
+      return (DirectChannelCapability.UnsupportedRemembered, remembered + " (reported on an earlier start)");
+    }
+
+    if (!string.IsNullOrWhiteSpace(model) && IsUnsupportedModel(model, _options.DirectChannelUnsupportedModels))
+    {
+      return (DirectChannelCapability.UnsupportedModel,
+        $"its model '{model}' is listed in GoogleCast:DirectChannelUnsupportedModels");
+    }
+
+    return null;
+  }
+
+  /// <summary>True when <paramref name="model"/> is one of the comma-separated <paramref name="list"/> (trimmed, any case).</summary>
+  internal static bool IsUnsupportedModel(string model, string? list) =>
+    !string.IsNullOrWhiteSpace(list) &&
+    list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+      .Any(m => string.Equals(m, model.Trim(), StringComparison.OrdinalIgnoreCase));
+
+  /// <summary>
+  /// The connected speaker's model: the live receiver's mDNS <c>md</c> record when it has one,
+  /// else the model the connect request carried. Null when neither is known.
+  /// </summary>
+  private string? ResolveConnectedModel()
+  {
+    static bool Known(string? m) => !string.IsNullOrWhiteSpace(m) && !string.Equals(m, "Unknown", StringComparison.OrdinalIgnoreCase);
+    var live = _connectedReceiver?.Model;
+    if (Known(live))
+    {
+      return live;
+    }
+
+    var requested = ConnectedDevice?.Model;
+    return Known(requested) ? requested : null;
+  }
+
+  private bool IsDirectChannelConfigured =>
+    string.Equals(_options.StreamingMode, "DirectChannel", StringComparison.OrdinalIgnoreCase);
+
+  /// <summary>The single Warning a fallback logs, naming the device and the reason (AUD-112).</summary>
+  private void LogDirectChannelFallback(ChromecastDeviceInfo? device, string? model, string reason) =>
+    _logger.LogWarning(
+      "Cast: {Name} ({Model}) cannot play DirectChannel — {Reason}; falling back to HttpMp3 via receiver {ApplicationId}",
+      device?.FriendlyName ?? "<unknown device>", model ?? "unknown model", reason, _options.HttpMp3FallbackApplicationId);
+
+  /// <summary>
+  /// Launches <paramref name="applicationId"/> on the connected device (or the test seam), records
+  /// it as this connection's application, logs, and gives the receiver its 250 ms to initialise.
+  /// </summary>
+  private async Task<ChromecastStatus?> LaunchReceiverApplicationAsync(
+    string applicationId, System.Diagnostics.Stopwatch startTimer, CancellationToken cancellationToken)
+  {
+    _launchedApplicationId = applicationId;
+    var launchStatus = CastLaunchApplicationOverrideForTests != null
+      ? await CastLaunchApplicationOverrideForTests().ConfigureAwait(false)
+      : await _client!.LaunchApplicationAsync(applicationId);
+    _logger.LogInformation("Cast: Receiver {ApplicationId} launched on {Device} ({LaunchMs}ms)",
+      applicationId, ConnectedDevice?.FriendlyName, startTimer.ElapsedMilliseconds);
+
+    // Allow receiver to start initializing before sending commands
+    await Task.Delay(250, cancellationToken);
+    return launchStatus;
+  }
+
+  /// <summary>
+  /// AUD-112. HttpMp3 for a DirectChannel-configured speaker that cannot play DirectChannel: asks
+  /// the host to prepare the HTTP MP3 stream for <paramref name="device"/> (DirectChannel callers
+  /// never wire it), then starts HttpMp3 exactly as HttpMp3 mode does.
+  /// </summary>
+  private async Task StartHttpMp3FallbackAsync(ChromecastDeviceInfo? device, CancellationToken cancellationToken)
+  {
+    var provider = _httpMp3StreamProvider;
+    if (provider != null && device != null)
+    {
+      try
+      {
+        var url = await provider(device, cancellationToken).ConfigureAwait(false);
+        if (!string.IsNullOrEmpty(url))
+        {
+          SetStreamUrl(url);
+        }
+      }
+      catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+      {
+        throw;
+      }
+      catch (Exception ex)
+      {
+        _logger.LogWarning(ex, "Cast: could not prepare the HTTP MP3 stream for the HttpMp3 fallback");
+      }
+    }
+
+    await StartHttpMp3Async(cancellationToken).ConfigureAwait(false);
+  }
+
+  /// <summary>
+  /// AUD-112. Sets how a DirectChannel → HttpMp3 fallback gets its stream: given the device, the
+  /// delegate makes sure the HTTP MP3 stream is serving and returns a URL that device can reach
+  /// (or null). Set once at startup by the API host.
+  /// </summary>
+  public void SetHttpMp3FallbackStreamProvider(Func<ChromecastDeviceInfo, CancellationToken, Task<string?>> provider) =>
+    _httpMp3StreamProvider = provider;
+
+  /// <summary>
+  /// AUD-112. What the latest start decided: configured and effective mode, the receiver launched,
+  /// whether the speaker can play DirectChannel and why a fallback was taken. Null before the first
+  /// start. Read by <c>GET /api/devices/cast/diagnostics</c>.
+  /// </summary>
+  public CastStreamingDecision? StreamingDecision => _streamingDecision;
+
+  /// <summary>
+  /// The receiver application this connection's latest start launched (AUD-112), or null before
+  /// any start on the current connection.
+  /// </summary>
+  public string? LaunchedApplicationId => _launchedApplicationId;
 
   /// <summary>
   /// Thrown inside <see cref="StartAsync(bool, CancellationToken)"/> when its connection was torn
@@ -1684,10 +2185,11 @@ public class GoogleCastOutput : AudioOutputBase
   /// every teardown's generation bump. False after disposal.
   /// </summary>
   /// <remarks>
-  /// <para><see cref="StartAsync(bool, CancellationToken)"/> checks this three times: after the
-  /// launch (before anything of its own exists), before the DirectChannel send loop's
-  /// <c>Start()</c> (after the start-time mute), and before it sets <c>IsEnabled</c> and
-  /// <c>Streaming</c> on every mode's path. A start that fails a check removes the DirectChannel
+  /// <para><see cref="StartAsync(bool, CancellationToken)"/> checks this after every network wait:
+  /// after the launch (before anything of its own exists); after the AUD-112 capability probe
+  /// (before anything is remembered, warned or muted); before and after the AUD-112 fallback
+  /// relaunch; before the DirectChannel send loop's <c>Start()</c> (after the start-time mute);
+  /// and before it sets <c>IsEnabled</c> and <c>Streaming</c> on every mode's path. A start that fails a check removes the DirectChannel
   /// streaming service and channel it created (<see cref="AbandonSupersededStartAsync"/>) and
   /// returns without touching <c>State</c>.</para>
   /// <para>What it does NOT close: the checks are not held across the steps they precede (the
@@ -1895,17 +2397,18 @@ public class GoogleCastOutput : AudioOutputBase
   /// <c>total channels</c> count in the log line stays constant across Stop/Start.
   /// </para>
   /// <para>
-  /// What this does NOT fix (verified by decompiling SharpCaster 3.0.0, <c>lib/net9.0</c>):
-  /// even the first channel never receives the receiver's <c>pong</c>. In
-  /// <c>ChromecastClient.Receive</c>, after choosing the channel, a message is dispatched to
+  /// Routing alone is not delivery (verified by decompiling SharpCaster 3.0.0, <c>lib/net9.0</c>).
+  /// In <c>ChromecastClient.Receive</c>, after choosing the channel, a message is dispatched to
   /// <c>OnMessageReceived</c> only if its <c>type</c> is a key of the private
   /// <c>MessageTypes</c> dictionary, built with the default (case-sensitive) comparer from the
   /// <c>Type</c> of SharpCaster's own registered messages (<c>PongMessage</c>'s is
-  /// <c>"PONG"</c>). Our receiver sends <c>type: 'pong'</c>, which is not a key, so the loop
-  /// takes its else branch — a log call when the client has a logger (ours has none) and
-  /// <c>Debugger.Break()</c> — and the message is never delivered. It does still restart the
-  /// heartbeat timeout, which runs for any non-heartbeat channel's message before the type check.
-  /// So <c>DirectCastStreamingService.LastRttMs</c> stays 0 regardless of this method.
+  /// <c>"PONG"</c>). Our receiver sends <c>type: 'pong'</c>, which is not one of them; a miss
+  /// takes the else branch — a log call when the client has a logger (ours has none) and
+  /// <c>Debugger.Break()</c> — and the message is never delivered. Until AUD-112 that is what
+  /// happened to every pong (AUD-92: <c>DirectCastStreamingService.LastRttMs</c> stayed 0). This
+  /// method now ends by adding the receiver's types to that dictionary
+  /// (<see cref="EnsureReceiverMessageTypesDeliverable"/>), which the AUD-112 capability probe
+  /// depends on.
   /// </para>
   /// <para>
   /// The swap is a single reference assignment, so the receive loop enumerates either the old
@@ -1935,6 +2438,67 @@ public class GoogleCastOutput : AudioOutputBase
     catch (Exception ex)
     {
       _logger.LogWarning(ex, "Cast: Failed to register custom channel via reflection");
+    }
+
+    EnsureReceiverMessageTypesDeliverable(client);
+  }
+
+  /// <summary>
+  /// The message types our receiver sends back on the DirectChannel namespace, which SharpCaster
+  /// must know or it drops them (AUD-92). Lower case, as the receiver sends them; SharpCaster's
+  /// own heartbeat <c>PONG</c> is upper case and a different key.
+  /// </summary>
+  internal static readonly IReadOnlyList<string> ReceiverMessageTypes = new[] { "pong" };
+
+  /// <summary>
+  /// AUD-92 / AUD-112. Adds <see cref="ReceiverMessageTypes"/> to SharpCaster 3.0.0's private
+  /// <c>MessageTypes</c> dictionary on <paramref name="client"/>, so the receive loop delivers our
+  /// receiver's replies to <see cref="DirectCastAudioChannel.OnMessageReceived"/> instead of dropping
+  /// them. Idempotent; never throws (a failure is a Warning, and the probe then sees no reply).
+  /// </summary>
+  /// <remarks>
+  /// <para>Checked against the decompiled <c>lib/net9.0/Sharpcaster.dll</c>:
+  /// <c>ChromecastClient.Receive</c> dispatches a message only if
+  /// <c>MessageTypes.TryGetValue(message.Type, out _)</c> succeeds, and discards the value — so the
+  /// value stored here is never read; the existing <c>PONG</c> entry's type is reused for
+  /// tidiness. <c>MessageTypes</c> is built once, in the client's constructor
+  /// (<c>InitializeClient</c>), and nothing rebuilds it, so the addition survives reconnects of the
+  /// same client. On a miss the loop calls <c>Debugger.Break()</c>.</para>
+  /// <para>Replaced as one reference assignment with a new dictionary (same comparer), never
+  /// mutated in place: the receive loop reads it on its own thread without a lock, and a
+  /// <c>Dictionary</c> is safe for concurrent readers only while nobody writes to it.</para>
+  /// </remarks>
+  internal void EnsureReceiverMessageTypesDeliverable(ChromecastClient client)
+  {
+    try
+    {
+      var prop = client.GetType().GetProperty("MessageTypes",
+        System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+      if (prop?.GetValue(client) is not Dictionary<string, Type> existing)
+      {
+        _logger.LogWarning("Cast: Could not find SharpCaster's MessageTypes — receiver replies will be dropped");
+        return;
+      }
+
+      if (ReceiverMessageTypes.All(existing.ContainsKey))
+      {
+        return;
+      }
+
+      var value = existing.TryGetValue("PONG", out var pongType) ? pongType : typeof(object);
+      var extended = new Dictionary<string, Type>(existing, existing.Comparer);
+      foreach (var type in ReceiverMessageTypes)
+      {
+        extended.TryAdd(type, value);
+      }
+
+      prop.SetValue(client, extended);
+      _logger.LogDebug("Cast: SharpCaster now delivers receiver message types [{Types}]",
+        string.Join(",", ReceiverMessageTypes));
+    }
+    catch (Exception ex)
+    {
+      _logger.LogWarning(ex, "Cast: Failed to register receiver message types via reflection");
     }
   }
 
@@ -2290,6 +2854,15 @@ public class GoogleCastOutput : AudioOutputBase
   {
     _nowPlayingMetadata = new CastNowPlayingMetadata(title, artist, album, albumArtUrl);
 
+    // AUD-112: never reload media while streaming DirectChannel. A stream URL can be left over from
+    // an earlier HttpMp3 fallback, and loading it onto the DirectChannel receiver would play the
+    // MP3 alongside the PCM it is already playing.
+    if (_effectiveDirectChannel && State == AudioOutputState.Streaming)
+    {
+      _logger.LogDebug("Cast streaming DirectChannel — metadata stored, not sent as a media reload");
+      return;
+    }
+
     if (State != AudioOutputState.Streaming || _client == null || string.IsNullOrEmpty(_streamUrl))
     {
       _logger.LogDebug("Cast not streaming, metadata stored for next load");
@@ -2433,7 +3006,10 @@ public class GoogleCastOutput : AudioOutputBase
   {
     try
     {
-      await _client!.LaunchApplicationAsync(_options.ApplicationId);
+      // AUD-112: the receiver this session runs on — the fallback's after a DirectChannel → HttpMp3
+      // fallback. Relaunching the configured DirectChannel receiver here would load the MP3 onto a
+      // page that does not play it.
+      await _client!.LaunchApplicationAsync(_launchedApplicationId ?? _options.ApplicationId);
       await Task.Delay(500, cancellationToken);
       _logger.LogInformation("Cast: Media receiver relaunched after idle recovery");
     }
@@ -2495,6 +3071,12 @@ public class GoogleCastOutput : AudioOutputBase
   /// </summary>
   private async Task LoadMediaOnCastAsync(MediaChannel? mediaChannel, CancellationToken cancellationToken)
   {
+    if (CastMediaLoadOverrideForTests != null)
+    {
+      await CastMediaLoadOverrideForTests(_streamUrl ?? "").ConfigureAwait(false);
+      return;
+    }
+
     if (mediaChannel == null)
     {
       _logger.LogWarning("Cast: MediaChannel is null — cannot load media");
@@ -4473,7 +5055,8 @@ public class GoogleCastOutput : AudioOutputBase
   /// <remarks>
   /// <para><b>What is guaranteed</b> (pre-merge review H1): an unmute is sent only when the
   /// device's most recent receiver status — the one SharpCaster holds for the channel, or the
-  /// answer to the stop sent here — lists no receiver application with our <c>ApplicationId</c>, so
+  /// answer to the stop sent here — lists no receiver application of ours (the one this connection
+  /// launched, else <c>ApplicationId</c>; see <see cref="StopReceiverApplicationAsync"/>), so
   /// neither the live HttpMp3 stream nor DirectChannel audio the receiver had buffered can play out
   /// loud after it. When that held status already lists none, no stop is sent and the unmute
   /// follows without a new round-trip; the status is then as current as the device last made it.
@@ -4627,7 +5210,8 @@ public class GoogleCastOutput : AudioOutputBase
   /// <summary>
   /// AUD-81 follow-up (D2): after a deliberate teardown whose unmute could not be sent on the closing
   /// connection, opens a FRESH connection to the same device that launches nothing, reads its receiver
-  /// status, and — only if that status lists no application with our <c>ApplicationId</c> and shows
+  /// status, and — only if that status lists neither <c>ApplicationId</c> nor the application this
+  /// connection launched (AUD-112: the HttpMp3 fallback's receiver), and shows
   /// the speaker muted — sends SET_MUTE false; then closes it. Bounded as a whole by
   /// <see cref="FreshConnectionUnmuteTimeout"/> on the injected clock. One Information line with the
   /// outcome. Never throws.
@@ -4784,8 +5368,12 @@ public class GoogleCastOutput : AudioOutputBase
       return FreshUnmuteOutcome.StatusUnreadable;
     }
 
-    var applicationId = _options.ApplicationId;
-    if (status.Applications?.Any(a => a.AppId == applicationId) == true)
+    // AUD-112: either receiver may be ours — the configured one, or the one this connection
+    // launched (the HttpMp3 fallback's). Treating both as ours can only leave the speaker muted
+    // more often, which is the safe direction here.
+    var configuredId = _options.ApplicationId;
+    var launchedId = _launchedApplicationId;
+    if (status.Applications?.Any(a => a.AppId == configuredId || (launchedId != null && a.AppId == launchedId)) == true)
     {
       return FreshUnmuteOutcome.OurApplicationRunning;
     }
@@ -4814,7 +5402,8 @@ public class GoogleCastOutput : AudioOutputBase
   }
 
   /// <summary>
-  /// Stops our receiver application (<c>ApplicationId</c>) on the device behind
+  /// Stops our receiver application (the one this connection launched, else <c>ApplicationId</c>;
+  /// AUD-112) on the device behind
   /// <paramref name="client"/>. True when the channel's most recent receiver status lists no
   /// application of ours (none was running, or the stop sent here removed it); false when the held
   /// status has no applications list (never received, or not reported), or that cannot otherwise
@@ -4833,7 +5422,10 @@ public class GoogleCastOutput : AudioOutputBase
       return false;
     }
 
-    var applicationId = _options.ApplicationId;
+    // AUD-112: the application this connection launched (the HttpMp3 fallback's receiver when the
+    // fallback was taken), else the configured one — so a fallback session is stopped, and a
+    // stranger's session of the other receiver is not.
+    var applicationId = _launchedApplicationId ?? _options.ApplicationId;
     var status = receiverChannel.ReceiverStatus;
     if (status?.Applications == null)
     {
@@ -5166,6 +5758,58 @@ public class GoogleCastOutput : AudioOutputBase
     _lifecycleLock.Dispose();
     DisposeBase();
   }
+}
+
+/// <summary>
+/// AUD-112. What one Cast start decided, for diagnostics.
+/// </summary>
+/// <param name="DeviceName">The speaker's friendly name.</param>
+/// <param name="DeviceModel">Its model (mDNS <c>md</c>, else the connect request's), or null.</param>
+/// <param name="ConfiguredMode"><c>GoogleCast:StreamingMode</c> as configured.</param>
+/// <param name="EffectiveMode">"DirectChannel" or "HttpMp3": what is actually streaming.</param>
+/// <param name="ApplicationId">The receiver application launched last.</param>
+/// <param name="Capability">One of the <see cref="DirectChannelCapability"/> values.</param>
+/// <param name="FallbackReason">Why HttpMp3 replaced a configured DirectChannel; null when it did not.</param>
+public sealed record CastStreamingDecision(
+  string? DeviceName,
+  string? DeviceModel,
+  string ConfiguredMode,
+  string EffectiveMode,
+  string ApplicationId,
+  string Capability,
+  string? FallbackReason);
+
+/// <summary>
+/// AUD-112. Whether a speaker can play DirectChannel, as far as one start found out.
+/// </summary>
+public static class DirectChannelCapability
+{
+  /// <summary>
+  /// Nothing was checked: HttpMp3 is configured, or DirectChannel could not start for a pre-AUD-112
+  /// reason (no audio engine, no transport id), in which case the decision's fallback reason says which.
+  /// </summary>
+  public const string NotChecked = "not-checked";
+
+  /// <summary>The receiver reported Web Audio: DirectChannel plays.</summary>
+  public const string Supported = "supported";
+
+  /// <summary>The receiver reported no Web Audio on this start: fallback taken.</summary>
+  public const string UnsupportedReported = "unsupported-reported";
+
+  /// <summary>The receiver reported no Web Audio on an earlier start in this process: fallback taken without launching it.</summary>
+  public const string UnsupportedRemembered = "unsupported-remembered";
+
+  /// <summary>The model is listed in <c>DirectChannelUnsupportedModels</c>: fallback taken without launching the DirectChannel receiver.</summary>
+  public const string UnsupportedModel = "unsupported-model";
+
+  /// <summary>The receiver answered with a pong that has no capability field (a page older than receiver v12): DirectChannel kept.</summary>
+  public const string UnknownReceiverPredatesReport = "unknown-receiver-predates-report";
+
+  /// <summary>No pong within the probe timeout: DirectChannel kept.</summary>
+  public const string UnknownNoReport = "unknown-no-report";
+
+  /// <summary><c>DirectChannelCapabilityProbeTimeoutMs</c> is 0: not asked, DirectChannel kept.</summary>
+  public const string ProbeDisabled = "probe-disabled";
 }
 
 /// <summary>

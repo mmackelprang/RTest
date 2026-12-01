@@ -1718,6 +1718,51 @@ public class FilePlayerAudioSourceTests : IDisposable
       () => source.JumpToIndexAsync(10));
   }
 
+  /// <summary>
+  /// AUD-110: a jump on a File Player that is not the active source selects the track and starts nothing.
+  /// Before the guard it set Playing and routed the file into the mixer beside the active source.
+  /// </summary>
+  [Theory]
+  [InlineData(false)]
+  [InlineData(true)]
+  public async Task Jump_WhileNotTheActiveSource_SelectsTheTrack_ButDoesNotStartPlayback(bool fullPlaylist)
+  {
+    var foreignSource = new Mock<IAudioSource>().Object;
+    var source = CreateSourceForIdentification(getActiveSource: () => foreignSource);
+    CreateTestFile("song1.mp3");
+    CreateTestFile("song2.mp3");
+    CreateTestFile("song3.mp3");
+    await source.LoadDirectoryAsync("");
+    QueueChangedEventArgs? eventArgs = null;
+    source.QueueChanged += (_, args) => eventArgs = args;
+
+    await (fullPlaylist ? source.JumpToFullPlaylistIndexAsync(1) : source.JumpToIndexAsync(1));
+
+    Assert.NotEqual(AudioSourceState.Playing, source.State);
+    Assert.Contains("song2.mp3", source.CurrentFile);
+    Assert.Equal(QueueChangeType.CurrentChanged, eventArgs?.ChangeType);
+  }
+
+  /// <summary>
+  /// AUD-110's guard keys on the active source, not on a flag: the same jump plays once this is the active source.
+  /// </summary>
+  [Theory]
+  [InlineData(false)]
+  [InlineData(true)]
+  public async Task Jump_WhileTheActiveSource_StartsPlayback(bool fullPlaylist)
+  {
+    FilePlayerAudioSource? source = null;
+    source = CreateSourceForIdentification(getActiveSource: () => source);
+    CreateTestFile("song1.mp3");
+    CreateTestFile("song2.mp3");
+    await source.LoadDirectoryAsync("");
+
+    await (fullPlaylist ? source.JumpToFullPlaylistIndexAsync(1) : source.JumpToIndexAsync(1));
+
+    Assert.Equal(AudioSourceState.Playing, source.State);
+    Assert.Contains("song2.mp3", source.CurrentFile);
+  }
+
   [Fact]
   public void QueueItems_ReturnsCurrentQueue()
   {

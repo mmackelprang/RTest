@@ -270,6 +270,9 @@ public class GoogleCastOutputStartSupersededTests : IDisposable
   {
     var options = new AudioOutputOptions();
     options.GoogleCast.StreamingMode = "DirectChannel";
+    // AUD-112: these tests are about the start guard, not the capability probe; with it on, each
+    // start would wait out the probe timeout on the real clock (no fake socket answers a ping).
+    options.GoogleCast.DirectChannelCapabilityProbeTimeoutMs = 0;
     options.GoogleCast.CacheFilePath =
       Path.Combine(Path.GetTempPath(), $"cast-cache-{Guid.NewGuid():N}.json");
     var output = new GoogleCastOutput(

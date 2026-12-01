@@ -227,6 +227,14 @@ Edit `src/Radio.API/appsettings.json` (or the deployed copy at
 | `StreamingMode` | `"DirectChannel"` | **Required change** — enables the new pipeline |
 | `DirectChannelChunkSizeMs` | `100` | Optional. Range: 50-200ms. Lower = less latency, more messages/sec |
 | `DirectChannelNamespace` | `"urn:x-cast:com.radioconsole.audio"` | Only change if you modified the receiver HTML to use a different namespace |
+| `HttpMp3FallbackApplicationId` | `"CC1AD845"` | Optional (AUD-112). Receiver used when a speaker cannot play DirectChannel. Leave `ApplicationId` as your custom app ID: the fallback needs both |
+| `DirectChannelUnsupportedModels` | `"Google Home Mini"` | Optional (AUD-112). Comma-separated models sent straight to HttpMp3. `""` disables |
+| `DirectChannelCapabilityProbeTimeoutMs` | `2500` | Optional (AUD-112). How long to wait for the receiver's capability report. `0` disables |
+
+> **Not every Cast speaker can play DirectChannel.** A Google Home Mini runs CastLite, which has
+> no Web Audio, so the receiver loads but plays nothing (measured 2026-11-28). With DirectChannel
+> configured, such a speaker falls back to HttpMp3 on its own and logs a Warning. See
+> [direct-cast-channel.md § Speakers that cannot play DirectChannel](direct-cast-channel.md#speakers-that-cannot-play-directchannel-aud-112).
 
 ### Chunk Size Tuning
 
@@ -360,6 +368,7 @@ device with significantly less latency than the HTTP MP3 path.
 | Cause | Fix |
 |-------|-----|
 | Default Media Receiver in use | Make sure `ApplicationId` is your custom app ID, not `CC1AD845` |
+| The speaker has no Web Audio (CastLite: Google Home Mini) | It cannot play DirectChannel at all. Since AUD-112 it falls back to HttpMp3: look for `cannot play DirectChannel` in the log and `cast.streamingDecision` in `GET /api/devices/cast/diagnostics`. If a model of yours is silent and not caught, add it to `DirectChannelUnsupportedModels` |
 | Namespace mismatch | Verify `DirectChannelNamespace` in appsettings.json matches the `NAMESPACE` constant in receiver-direct-channel.html |
 | AudioContext suspended | The receiver auto-resumes; check Chrome DevTools on the Cast device (see below) |
 | No audio source active | Start playing a file or other audio source in Radio Console |
