@@ -227,8 +227,8 @@
   /// <summary>
   /// The step dropdown's options: the current band's allowed steps from the band list, as the control
   /// panel's step chip cycles them (AUD-102). Empty until the band list has loaded, or when it has no
-  /// entry for the band. A step the band does not list (one kept across a frequency-only band change,
-  /// AUD-95) matches no option, so the dropdown shows its placeholder while the "Step:" line above it
+  /// entry for the band. A step the band does not list (e.g. a custom band's, which the API reports
+  /// as FM) matches no option, so the dropdown shows its placeholder while the "Step:" line above it
   /// still shows the step in use.
   /// </summary>
   private IReadOnlyList<StepSizeOption> StepSizeOptions =>

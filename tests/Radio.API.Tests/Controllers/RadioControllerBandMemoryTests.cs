@@ -160,8 +160,8 @@ public class RadioControllerBandMemoryTests
   [Fact]
   public async Task ReselectingABand_WhoseStepCameFromAnotherBand_RestoresTheBandsStep()
   {
-    // AUD-105 re-review: a frequency-only tune from FM to 121.5 MHz lands on AIR with FM's 100 kHz
-    // step (AUD-95). Tapping AIR used to reset the step (SetBandAsync); the in-band tune must too.
+    // AUD-105 re-review: a frequency-only tune from FM to 121.5 MHz landed on AIR with FM's 100 kHz
+    // step until AUD-95; it now takes AIR's. Tapping AIR afterwards must leave AIR's step in place.
     await Tune(97_745_000);
     await Tune(121_500_000);
 

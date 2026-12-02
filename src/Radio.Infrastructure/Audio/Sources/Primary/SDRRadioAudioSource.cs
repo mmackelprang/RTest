@@ -391,9 +391,19 @@ public class SDRRadioAudioSource : PrimaryAudioSourceBase, Radio.Core.Interfaces
   /// The device refused the HF switch, the sample rate or the frequency (AUD-99): a hardware fault,
   /// not a bad argument.
   /// </exception>
+  /// <remarks>
+  /// AUD-95: the receiver infers the band from the frequency, so this tune can change band. The step
+  /// follows the receiver's band as <see cref="TuneInBandAsync"/> does (see <see cref="FollowBandStep"/>),
+  /// so a tune into another band takes that band's default step and a tune inside the current band
+  /// keeps the user's step. The step is checked before any exception is thrown: a refused tune can
+  /// still leave the receiver on the new band, because the receiver records the band before it sets
+  /// the sample rate and the frequency.
+  /// </remarks>
   public async Task SetFrequencyAsync(Frequency frequency, CancellationToken cancellationToken = default)
   {
+    RTLSDRCore.Enums.BandType bandBefore = _radioReceiver.CurrentBand.Type;
     TuneResult result = await Task.Run(() => _radioReceiver.TrySetFrequency(frequency.Hertz), cancellationToken);
+    FollowBandStep(bandBefore);
     switch (result)
     {
       case TuneResult.OutOfRange:
@@ -453,6 +463,31 @@ public class SDRRadioAudioSource : PrimaryAudioSourceBase, Radio.Core.Interfaces
   /// </summary>
   internal static bool IsAllowedStep(RTLSDRCore.Models.RadioBand band, long stepHz) =>
     band.AllowedStepSizes.Length == 0 || Array.IndexOf(band.AllowedStepSizes, stepHz) >= 0;
+
+  /// <summary>
+  /// Sets the step to the receiver's current band's default when the band type differs from
+  /// <paramref name="bandBefore"/> (AUD-95) or the step is not one that band allows (AUD-105);
+  /// otherwise leaves it alone, so a tune inside the band keeps a step the user chose.
+  /// </summary>
+  /// <remarks>
+  /// Compares band types, so a tune from one custom band to another (each frequency outside every
+  /// preset gets a new custom band) keeps the step. Only the in-memory step changes; nothing here
+  /// writes the store. <c>PreferencesPersistenceService</c>'s periodic save reads
+  /// <see cref="FrequencyStep"/> while radio is the active source, which is also how the step
+  /// <see cref="SetBandAsync"/> sets reaches the store.
+  /// </remarks>
+  /// <param name="bandBefore">The receiver's band type before the tune.</param>
+  /// <returns>True when the band type changed.</returns>
+  private bool FollowBandStep(RTLSDRCore.Enums.BandType bandBefore)
+  {
+    RTLSDRCore.Models.RadioBand band = _radioReceiver.CurrentBand;
+    bool bandChanged = band.Type != bandBefore;
+    if (bandChanged || !IsAllowedStep(band, _frequencyStep.Hertz))
+    {
+      _frequencyStep = new Frequency(band.DefaultStepHz);
+    }
+    return bandChanged;
+  }
 
   #endregion
 
@@ -629,7 +664,7 @@ public class SDRRadioAudioSource : PrimaryAudioSourceBase, Radio.Core.Interfaces
         $"{frequency.ToDisplayString()} is outside the {band} band");
     }
 
-    bool bandChanged = _radioReceiver.CurrentBand.Type != rtlBandType;
+    RTLSDRCore.Enums.BandType bandBefore = _radioReceiver.CurrentBand.Type;
     TuneResult result = await Task.Run(() => _radioReceiver.TrySetBand(rtlBandType, frequency.Hertz), cancellationToken);
     if (result == TuneResult.Unsupported)
     {
@@ -642,15 +677,9 @@ public class SDRRadioAudioSource : PrimaryAudioSourceBase, Radio.Core.Interfaces
         $"The receiver failed to switch to the {band} band at {frequency.ToDisplayString()}");
     }
 
-    // AUD-105 review: also when the step is not one the band allows. A frequency-only tune into
-    // another band keeps the old band's step (AUD-95), and re-selecting the band, which goes through
-    // here since AUD-105, is how a user gets the band's own step back.
-    if (bandChanged || !IsAllowedStep(_radioReceiver.CurrentBand, _frequencyStep.Hertz))
-    {
-      _frequencyStep = new Frequency(_radioReceiver.CurrentBand.DefaultStepHz);
-    }
-
-    if (bandChanged)
+    // The band's default step when the band changed, or (AUD-105 review) when the step is not one
+    // the band allows; the same rule as a frequency-only tune (AUD-95).
+    if (FollowBandStep(bandBefore))
     {
       MetricsCollector?.Increment("radio.band_changes", 1.0, new Dictionary<string, string>
       {
@@ -1145,10 +1174,10 @@ public class SDRRadioAudioSource : PrimaryAudioSourceBase, Radio.Core.Interfaces
           && double.TryParse(stepEntry.Value, out var savedStepHz) && savedStepHz > 0)
       {
         // AUD-102: the saved step must be one of the restored band's allowed steps, as a step set
-        // through SetFrequencyStepAsync must be. A step saved before a band change (AUD-95 keeps the
-        // old band's step across a frequency-only tune, and that is what the preferences loop
-        // saves) falls back to the band's default instead of failing the restore. Logged once per
-        // restore. While the radio is the active source the preferences loop saves the step in use,
+        // through SetFrequencyStepAsync must be. A step the band does not allow (e.g. one saved
+        // before AUD-95, when a frequency-only tune into another band kept the old band's step and
+        // the preferences loop saved it) falls back to the band's default instead of failing the
+        // restore. Logged once per restore. While the radio is the active source the preferences loop saves the step in use,
         // so the default replaces the stale value at its next save.
         RTLSDRCore.Models.RadioBand restoredBand = _radioReceiver.CurrentBand;
         if (IsAllowedStep(restoredBand, (long)savedStepHz))
