@@ -41,7 +41,7 @@ the skeleton shimmer is for), `AUD-75` (the file player's media root on the box)
 precedence).
 
 **Waiting on owner UAT:** `PHN-13` checks 2 and 3, `PHN-14` (name resolution with no phone connected),
-`UI-37` (the House Audio tab, held; not merged), and the three radio tuning fixes shipped and deployed together
+`AUD-110`, `AUD-111` and `AUD-112` (the Cast fixes; `AUD-112` steps 2–4 deferred by the owner), and the three radio tuning fixes shipped and deployed together
 on 2026-12-02 (box on `583483d`): `AUD-108` (preset recall and startup restore stay in the saved band, #829),
 `AUD-109` (stereo is a pilot-lock verdict, #830) and `AUD-95` (a tune into another band takes that band's step,
 #831). Their UAT steps are in each dossier's Outcome section.
