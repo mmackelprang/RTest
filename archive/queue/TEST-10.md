@@ -1,6 +1,6 @@
 # `TEST-10` — `NodeArrivesAfterProbe_SwitchesViaEvent` races a wall clock against a wall clock
 
-[← Builder Queue index](../BUILDER_QUEUE.md)
+[← Builder Queue index](../../docs/BUILDER_QUEUE.md)
 
 ✅ **Fixed 2026-11-05 on `fix/bt-autoswitch-probe-and-race`: the tests rendezvous on the service's deferred and abandoned metrics and on the last unsubscribe. 200/200 under CPU saturation (32 cores, Linux). Bounded negative checks remain, and starvation can only weaken them.**
 

@@ -1,6 +1,6 @@
 # `PHN-14` — a caller's name is looked up in both contact sources
 
-[← Builder Queue index](../BUILDER_QUEUE.md)
+[← Builder Queue index](../../docs/BUILDER_QUEUE.md)
 
 ✅🔬 **SHIPPED** in [#779](https://github.com/mmackelprang/RTest/pull/779) (squash `57bc371`, with [`PHN-13`](PHN-13.md)). **Deployed** (box verified at `22363aa`,
 2026-10-04). Not yet recorded: the owner's check that a caller's name resolves from the synced phone book with no

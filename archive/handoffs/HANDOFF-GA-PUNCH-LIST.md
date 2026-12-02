@@ -37,7 +37,7 @@ Owner results recorded today: `AUD-81`, `AUD-100`, `AUD-73`, `AUD-76`, `AUD-78`,
 - `TEST-11` part 2: whether production should map `pipewire-0.3` to `.so.0`. Part 1 shipped in #681.
 - `UX-2`: what the skeleton shimmer is for.
 - `AUD-75`: the box's file-player media root is a dev checkout path. The fix is box configuration.
-- `PHN-13` M3: caller-name precedence, source first or match tier first. See [`queue/PHN-13.md`](../../docs/queue/PHN-13.md).
+- `PHN-13` M3: caller-name precedence, source first or match tier first. See [`queue/PHN-13.md`](../queue/PHN-13.md).
 - `PHN-4`: ratify the adopted id (§9 note). This is cosmetic.
 
 **Owner UAT.** These are two held rows that the earlier audit missed:
@@ -1279,7 +1279,7 @@ box is `x86_64`, so **the literally documented invocation ships ARM binaries to 
 > two positions could not both be acted on, and nobody had ever put the choice to the owner.**
 > ⭐ **`AUD-1` was confirmed firing in production the same day** — *"Shazam metadata replaced AVRCP for
 > BT: 'Heart and Soul'"*, captured live on the box. See [`queue/AUD-1.md`](../queue/AUD-1.md) and
-> [`queue/AUD-19.md`](../../docs/queue/AUD-19.md).
+> [`queue/AUD-19.md`](../queue/AUD-19.md).
 > ⚠ **The dependency is unchanged: `AUD-1` still ships before `AUD-19`.** Pre-GA changes **when**, not **what**.
 
 > ⭐ **2026-09-27 — `AUD-42` … `AUD-62` at the foot of this table were filed from the same BT / Cast / FM-SDR code review as §4.2's `AUD-37` … `AUD-41`: code-read, not measured; every anchor re-read at `e46fa68`. ⚠ The box runs Cast in `DirectChannel` mode (`deploy/debian-x64/appsettings.Production.json:20`); rows that only reach the shipped `HttpMp3` default say so in their first line.**

@@ -34,7 +34,7 @@ and verified at `22363aa` on 2026-10-04.
 On the owner's real call that day, tapping **Ignore** stopped the rotary phone ringing, **but the cell kept
 ringing**. The request asks RotaryPhone to send the HFP reject (on `hci1`) for a ringing call on decline. It also
 asks them to say what `declined: true` means once that is done. **Open until they reply. The cell behaviour is
-not fixed.** The tracking row is [`PHN-13`](PHN-13.md), which stays ✅🔬 in the queue.
+not fixed.** The tracking row is [`PHN-13`](../../archive/queue/PHN-13.md), which stays ✅🔬 (archived 2026-12-01, owner checks still outstanding).
 
 ---
 
