@@ -1,4 +1,3 @@
-#if !WINDOWS_TARGET
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Radio.Infrastructure.Audio.SoundFlow;
@@ -156,4 +155,3 @@ public class SrcVariableResamplerTests
     }
   }
 }
-#endif

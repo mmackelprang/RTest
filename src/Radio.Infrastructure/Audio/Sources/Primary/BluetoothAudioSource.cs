@@ -550,9 +550,9 @@ public class BluetoothAudioSource : USBAudioSourceBase
     if (_playbackId != null && _playbackService != null)
     {
       // Stop loopback capture first, then remove from mixer
-      if (_bluetoothService is WindowsBluetoothService winBt)
+      if (_bluetoothService is IBluetoothLoopbackCapture loopback)
       {
-        winBt.StopLoopbackCapture();
+        loopback.StopLoopbackCapture();
       }
 
       // This disposes the generator — clear our references so PlayCoreAsync re-acquires
@@ -643,9 +643,9 @@ public class BluetoothAudioSource : USBAudioSourceBase
 
     if (_playbackId != null && _playbackService != null)
     {
-      if (_bluetoothService is WindowsBluetoothService winBt)
+      if (_bluetoothService is IBluetoothLoopbackCapture loopback)
       {
-        winBt.StopLoopbackCapture();
+        loopback.StopLoopbackCapture();
       }
       await _playbackService.StopAsync(_playbackId);
       _playbackId = null;
@@ -1103,9 +1103,9 @@ public class BluetoothAudioSource : USBAudioSourceBase
             generator.GeneratorId, _playbackId);
 
           // Start loopback capture on Windows (Linux pw-record is already running)
-          if (_bluetoothService is WindowsBluetoothService winBt)
+          if (_bluetoothService is IBluetoothLoopbackCapture loopback)
           {
-            winBt.StartLoopbackCapture();
+            loopback.StartLoopbackCapture();
           }
         }
         else

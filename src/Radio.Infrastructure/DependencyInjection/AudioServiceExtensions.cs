@@ -165,7 +165,6 @@ public static class AudioServiceExtensions
     services.AddSingleton<Platform.Bluetooth.BluetoothMgmtMonitor>();
     services.AddHostedService(sp => sp.GetRequiredService<Platform.Bluetooth.BluetoothMgmtMonitor>());
 
-#if !WINDOWS_TARGET
     // On Linux, register LinuxBluetoothService as the concrete type so the
     // BluetoothCaptureWatchdog (FM-BT-3) can resolve it to read the native
     // PipeWire OnProcess timestamp. The IBluetoothService below resolves the
@@ -187,19 +186,20 @@ public static class AudioServiceExtensions
           options, deviceManager, metricsCollector, playbackService, mgmtMonitor);
       });
     }
-#endif
 
-    // Register Bluetooth service. On Linux + enabled, reuse the LinuxBluetoothService
-    // concrete singleton registered above; otherwise fall back to the factory.
+    // Register Bluetooth service. On Linux this is always the LinuxBluetoothService
+    // singleton registered above (whatever Bluetooth:Enabled says; that registration is
+    // unconditional on Linux, so the factory below is never reached there). Elsewhere
+    // BluetoothServiceFactory.Create decides: Null when disabled, else the platform
+    // implementation the host registered as IPlatformBluetoothServiceFactory (Radio.API
+    // registers Radio.Bluetooth.Windows' on its Windows TFM), else Null (ARCH-2).
     services.AddSingleton<IBluetoothService>(sp =>
     {
-#if !WINDOWS_TARGET
       var linuxService = sp.GetService<Platform.Bluetooth.LinuxBluetoothService>();
       if (linuxService != null)
       {
         return linuxService;
       }
-#endif
       var logger = sp.GetRequiredService<ILoggerFactory>();
       var options = sp.GetRequiredService<IOptions<BluetoothOptions>>();
       var deviceManager = sp.GetRequiredService<IAudioDeviceManager>() as SoundFlowDeviceManager;
@@ -208,17 +208,15 @@ public static class AudioServiceExtensions
     });
 
     // FM-BT-3 watchdog snapshot source. On Linux this resolves to the
-    // LinuxBluetoothService singleton; on Windows / Mock / BT-disabled, the
+    // LinuxBluetoothService singleton (BT enabled or not); on any other OS the
     // null fallback keeps the watchdog idle.
     services.AddSingleton<ICaptureStreamSnapshotSource>(sp =>
     {
-#if !WINDOWS_TARGET
       var linuxService = sp.GetService<Platform.Bluetooth.LinuxBluetoothService>();
       if (linuxService != null)
       {
         return linuxService;
       }
-#endif
       return NullCaptureStreamSnapshotSource.Instance;
     });
 

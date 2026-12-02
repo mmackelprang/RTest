@@ -8,7 +8,7 @@ using Radio.Metrics;
 using SoundFlow.Abstracts;
 using SoundFlow.Structs;
 
-namespace Radio.Infrastructure.Platform.Bluetooth.Windows;
+namespace Radio.Bluetooth.Windows;
 
 /// <summary>
 /// Bridges NAudio WASAPI loopback capture → SoundFlow BufferedSoundGenerator.

@@ -1,4 +1,3 @@
-#if !WINDOWS_TARGET
 using System;
 using System.Runtime.InteropServices;
 
@@ -354,8 +353,9 @@ internal static class PipeWireNative
   // Header: <samplerate.h>. Documentation: http://libsndfile.github.io/libsamplerate/
   //
   // Conceptually distinct from PipeWire, but kept in this Linux-only native
-  // interop file for build-time consistency — both libraries are gated behind
-  // the same `#if !WINDOWS_TARGET` and consumed by the same BT capture path.
+  // interop file because both libraries are consumed by the same BT capture path.
+  // Compiled on every host since ARCH-2 removed the `#if !WINDOWS_TARGET` gate;
+  // the bindings below are called only by SrcVariableResampler, on that path.
 
   /// <summary>
   /// libsamplerate converter-quality identifiers (from &lt;samplerate.h&gt;).
@@ -425,4 +425,3 @@ internal static class PipeWireNative
       : Marshal.PtrToStringAnsi(ptr) ?? "unknown";
   }
 }
-#endif

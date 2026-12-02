@@ -3,6 +3,9 @@ using Radio.API.Logging;
 using Radio.API.Middleware;
 using Radio.API.Services;
 using Radio.API.Streaming;
+#if WINDOWS
+using Radio.Bluetooth.Windows;
+#endif
 using Radio.Core.Constants;
 using Radio.Core.Interfaces;
 using Radio.Configuration.Bridge;
@@ -112,6 +115,14 @@ builder.Services.AddMetrics(builder.Configuration);
 builder.Services.AddHostedService<Radio.API.Services.ApiMetricDescriptorRegistration>();
 builder.Services.AddFingerprinting(builder.Configuration);
 builder.Services.AddSoundFlowAudio(builder.Configuration);
+#if WINDOWS
+// ARCH-2: on the Windows TFM only, supply the Windows Bluetooth implementation, which lives in
+// Radio.Bluetooth.Windows now that Radio.Infrastructure is net10.0 only. BluetoothServiceFactory
+// takes it on a non-Linux OS with Bluetooth enabled. A net10.0 build (Linux, and the deploy's
+// -f net10.0 publish) compiles this out and registers nothing extra; BluetoothPlatformRegistrationTests
+// asserts both directions.
+builder.Services.AddWindowsBluetooth();
+#endif
 builder.Services.AddRadioServices();
 // Weather (NWS) service backing the sleep-screen 3-day forecast. Registers
 // IWeatherService + IMemoryCache + named HttpClients ("nws", "weather-zippopotam")

@@ -14,14 +14,15 @@ using Radio.Core.Interfaces;
 using Radio.Core.Interfaces.Audio;
 using Radio.Infrastructure.Audio;
 using Radio.Infrastructure.Audio.SoundFlow;
+using Radio.Infrastructure.Platform.Bluetooth;
 using Radio.Metrics;
 using SoundFlow.Backends.MiniAudio;
 using SoundFlow.Enums;
 using SoundFlow.Structs;
 
-namespace Radio.Infrastructure.Platform.Bluetooth;
+namespace Radio.Bluetooth.Windows;
 
-internal sealed class WindowsBluetoothService : IBluetoothService
+internal sealed class WindowsBluetoothService : IBluetoothService, IBluetoothLoopbackCapture
 {
     private readonly ILogger _logger;
     private readonly BluetoothOptions _options;
@@ -37,12 +38,10 @@ internal sealed class WindowsBluetoothService : IBluetoothService
     private IntPtr _authCallbackHandle;
     private PfnAuthenticationCallbackEx? _authCallbackDelegate; // prevent GC collection
 
-#if WINDOWS_TARGET
-    private Windows.WindowsA2dpSinkManager? _a2dpSinkManager;
-    private Windows.WindowsMediaSessionWatcher? _mediaSessionWatcher;
-    private Windows.WasapiLoopbackCaptureSource? _loopbackCapture;
+    private WindowsA2dpSinkManager? _a2dpSinkManager;
+    private WindowsMediaSessionWatcher? _mediaSessionWatcher;
+    private WasapiLoopbackCaptureSource? _loopbackCapture;
     private BufferedSoundGenerator<float>? _loopbackGenerator;
-#endif
 
     // Connection stability: require device to be connected for 2 consecutive polls
     // before firing DeviceConnected. Prevents spurious events from transient connections.
@@ -208,22 +207,17 @@ internal sealed class WindowsBluetoothService : IBluetoothService
 
     public Radio.Core.Interfaces.Audio.BluetoothDeviceInfo? ConnectedDevice { get; private set; }
 
-#if WINDOWS_TARGET
     // Platform manages audio ONLY when A2DP sink is active but loopback capture is disabled.
     // When loopback capture is enabled, audio goes through SoundFlow (we capture it via WASAPI).
     public bool IsAudioManagedByPlatform =>
       _a2dpSinkManager != null && !_options.EnableLoopbackCapture;
-#else
-    public bool IsAudioManagedByPlatform => false;
-#endif
 
     public event EventHandler<BluetoothAdapterStateChangedEventArgs>? StateChanged;
     public event EventHandler<BluetoothDeviceConnectedEventArgs>? DeviceConnected;
     public event EventHandler<BluetoothDeviceDisconnectedEventArgs>? DeviceDisconnected;
     public event EventHandler<BluetoothDeviceDiscoveredEventArgs>? DeviceDiscovered;
 
-#if WINDOWS_TARGET
-    // Under WINDOWS_TARGET, these events are wired from WindowsMediaSessionWatcher.
+    // These events are wired from WindowsMediaSessionWatcher.
     public event EventHandler<BluetoothPlaybackMetadata>? MetadataChanged;
     public event EventHandler<BluetoothPlaybackStatus>? PlaybackStatusChanged;
     public event EventHandler<TimeSpan>? PositionChanged;
@@ -231,14 +225,6 @@ internal sealed class WindowsBluetoothService : IBluetoothService
     public event EventHandler<BluetoothVolumeChangedEventArgs>? VolumeChanged;
 #pragma warning restore CS0067
     public float? DeviceVolume { get; private set; }
-#else
-    // Under net8.0 (no WinRT), suppress CS0067 — events are never raised on this TFM.
-    public event EventHandler<BluetoothPlaybackMetadata>? MetadataChanged { add { } remove { } }
-    public event EventHandler<BluetoothPlaybackStatus>? PlaybackStatusChanged { add { } remove { } }
-    public event EventHandler<TimeSpan>? PositionChanged { add { } remove { } }
-    public event EventHandler<BluetoothVolumeChangedEventArgs>? VolumeChanged { add { } remove { } }
-    public float? DeviceVolume => null;
-#endif
 
     public event EventHandler? CaptureStreamRecovered { add { } remove { } }
     public event EventHandler<CaptureStreamStalledEventArgs>? CaptureStreamStalled { add { } remove { } }
@@ -285,7 +271,7 @@ internal sealed class WindowsBluetoothService : IBluetoothService
 
     // A2DP codec observability — Windows path uses AudioPlaybackConnection (WinRT),
     // which does NOT surface a codec ID. Stub returns null; the event is declared
-    // for interface conformance but never raised under WINDOWS_TARGET.
+    // for interface conformance but never raised.
 #pragma warning disable CS0067
     public event EventHandler<A2dpCodecChangedEventArgs>? A2dpCodecChanged;
 #pragma warning restore CS0067
@@ -360,7 +346,6 @@ internal sealed class WindowsBluetoothService : IBluetoothService
                     _pendingConnectionAddress = address;
                     _pendingConnectionPolls = 1;
 
-#if WINDOWS_TARGET
                     // On FIRST detection (before stability confirmed), immediately try
                     // A2DP connection using DIRECT address resolution. The phone may
                     // disconnect within 2-4 seconds if A2DP isn't established quickly.
@@ -384,7 +369,6 @@ internal sealed class WindowsBluetoothService : IBluetoothService
                             }
                         });
                     }
-#endif
                 }
 
                 if (_pendingConnectionPolls < RequiredStablePolls)
@@ -403,7 +387,6 @@ internal sealed class WindowsBluetoothService : IBluetoothService
                 _metricsCollector?.Increment("bluetooth.devices_connected_total");
                 _metricsCollector?.Gauge("bluetooth.active_connections", 1);
                 DeviceConnected?.Invoke(this, new BluetoothDeviceConnectedEventArgs { Device = device });
-#if WINDOWS_TARGET
                 // After stability confirmed, try A2DP again if first-poll attempt didn't succeed.
                 // Uses direct address resolution (bypasses DeviceWatcher which may return 0 devices).
                 if (_a2dpSinkManager != null && !_a2dpSinkManager.IsConnected)
@@ -421,7 +404,6 @@ internal sealed class WindowsBluetoothService : IBluetoothService
                         }
                     });
                 }
-#endif
             }
             else if (connectedNow == null && ConnectedDevice != null)
             {
@@ -519,13 +501,12 @@ internal sealed class WindowsBluetoothService : IBluetoothService
             RegisterAuthenticationCallback();
         }
 
-#if WINDOWS_TARGET
         // Initialize A2DP sink manager (AudioPlaybackConnection)
         if (_options.EnableA2dpSink)
         {
             try
             {
-                _a2dpSinkManager = new Windows.WindowsA2dpSinkManager(_logger);
+                _a2dpSinkManager = new WindowsA2dpSinkManager(_logger);
                 _a2dpSinkManager.A2dpConnected += (_, id) =>
                     _logger.LogInformation("A2DP sink connected: {DeviceId}", id);
                 _a2dpSinkManager.A2dpDisconnected += (_, id) =>
@@ -544,7 +525,7 @@ internal sealed class WindowsBluetoothService : IBluetoothService
         {
             try
             {
-                _mediaSessionWatcher = new Windows.WindowsMediaSessionWatcher(_logger, _albumArtCache);
+                _mediaSessionWatcher = new WindowsMediaSessionWatcher(_logger, _albumArtCache);
                 _mediaSessionWatcher.MetadataChanged += (s, e) => MetadataChanged?.Invoke(this, e);
                 _mediaSessionWatcher.PlaybackStatusChanged += (s, e) => PlaybackStatusChanged?.Invoke(this, e);
                 _mediaSessionWatcher.PositionChanged += (s, e) => PositionChanged?.Invoke(this, e);
@@ -556,7 +537,6 @@ internal sealed class WindowsBluetoothService : IBluetoothService
                 _logger.LogWarning(ex, "Failed to initialize SMTC media session watcher — metadata will use fingerprinting fallback");
             }
         }
-#endif
 
         return true;
     }
@@ -806,7 +786,6 @@ internal sealed class WindowsBluetoothService : IBluetoothService
 
     public Task<object?> GetAudioCaptureDeviceAsync(CancellationToken cancellationToken = default)
     {
-#if WINDOWS_TARGET
         // When A2DP sink + loopback capture are both enabled, return a BufferedSoundGenerator
         // that will receive audio from WASAPI loopback capture
         if (_a2dpSinkManager != null && _options.EnableLoopbackCapture && _playbackService != null)
@@ -821,7 +800,7 @@ internal sealed class WindowsBluetoothService : IBluetoothService
                 }
 
                 var format = _playbackService.GetAudioFormat();
-                _loopbackCapture = new Windows.WasapiLoopbackCaptureSource(_logger);
+                _loopbackCapture = new WasapiLoopbackCaptureSource(_logger);
                 _loopbackGenerator = _loopbackCapture.CreateGenerator(engine, format, _logger, _metricsCollector);
 
                 _logger.LogInformation(
@@ -843,7 +822,6 @@ internal sealed class WindowsBluetoothService : IBluetoothService
             _logger.LogInformation("A2DP sink manager active (loopback disabled) — audio managed by platform");
             return Task.FromResult<object?>(null);
         }
-#endif
 
         // Cleanup previous capture engine if any
         _captureEngine?.Dispose();
@@ -938,9 +916,8 @@ internal sealed class WindowsBluetoothService : IBluetoothService
     /// <summary>
     /// Starts WASAPI loopback capture. Call after registering the generator with the mixer.
     /// </summary>
-    internal void StartLoopbackCapture()
+    public void StartLoopbackCapture()
     {
-#if WINDOWS_TARGET
         if (_loopbackCapture == null || _loopbackGenerator == null)
         {
             _logger.LogDebug("StartLoopbackCapture: no loopback capture/generator available");
@@ -966,17 +943,14 @@ internal sealed class WindowsBluetoothService : IBluetoothService
         }
 
         _loopbackCapture.StartCapture(_loopbackGenerator, shouldMute);
-#endif
     }
 
     /// <summary>
     /// Stops WASAPI loopback capture and restores endpoint state.
     /// </summary>
-    internal void StopLoopbackCapture()
+    public void StopLoopbackCapture()
     {
-#if WINDOWS_TARGET
         _loopbackCapture?.StopCapture();
-#endif
     }
 
     private void RecordDisconnectionMetrics()
@@ -1011,7 +985,6 @@ internal sealed class WindowsBluetoothService : IBluetoothService
         // Unregister native authentication callback
         UnregisterAuthenticationCallback();
 
-#if WINDOWS_TARGET
         // Dispose loopback capture (restores endpoint mute state)
         _loopbackCapture?.Dispose();
         _loopbackCapture = null;
@@ -1022,7 +995,6 @@ internal sealed class WindowsBluetoothService : IBluetoothService
         _a2dpSinkManager = null;
         _mediaSessionWatcher?.Dispose();
         _mediaSessionWatcher = null;
-#endif
 
         // Dispose audio capture engine
         _captureEngine?.Dispose();
