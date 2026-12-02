@@ -305,12 +305,22 @@ Information to the file sink (`RTLSDRCore.RadioReceiver`):
 FM acquisition (band change) on 97.745 MHz: pilot 68 ms, RDS sync 136 ms (judged over 136 ms; pilot level 0.0657, in phase 0.0495, PLL 19000.0 Hz, mean signal 1.00)
 ```
 
-- **pilot** is the stereo detector, which measures energy in 18.5–19.5 kHz. It reads noise as a pilot: empty
-  channels on the box show "pilot 68 ms" with a level of 0.11–0.15, higher than a real pilot's 0.065
-  (`AUD-109`).
-- **in phase** is the pilot's component in phase with the PLL. It is the lock indicator: about 0.05 on a real
-  broadcast pilot, and 0.003–0.011 on the box's empty channels. A frequency counts as locked for the watchdog
-  on RDS sync, or on 8 consecutive blocks at in-phase ≥ 0.02 and ≥ 0.5 × the level.
+- **pilot** is the stereo decoder's lock verdict (`StereoFmDecoder.StereoDetected`), the same one that
+  switches the L−R matrix on and reports `isStereo` in `/api/radio/state`. Since `AUD-109` it is a lock
+  test, not band energy: the pilot's component in phase with the PLL must reach 0.02 and at least 0.5 × the
+  pilot band's energy, both averaged over 25 ms; once locked it holds until either falls below its release
+  value, 0.012 or 0.25 (hysteresis, so a weak stereo station does not flap). Before `AUD-109` it was energy in
+  18.5–19.5 kHz, and empty channels on the box read "pilot 68 ms".
+  - A pilot can take up to about 6 blocks (~360 ms) to lock when it starts out of phase with the PLL, so
+    "pilot 68 ms" on one start and "pilot 340 ms" on the next is normal.
+  - The PLL holds a pilot only a few hertz off 19 kHz. A station whose pilot (or a front end whose crystal)
+    is further off reads mono.
+  - On a **retune** inside FM (not a start) the first block can still carry the previous station's lock, so
+    a retune away from a stereo station may read "pilot 68 ms" on an empty channel.
+- **pilot level** and **in phase** are those two quantities averaged over about 4 ms, for diagnosis. On the
+  box (`AUD-106`): 0.065 and 0.042–0.050 on a real stereo station; 0.11–0.15 and 0.003–0.011 on channels
+  believed empty. A frequency counts as locked for the watchdog on RDS sync, or on 8 consecutive blocks with
+  the pilot at the acquire level (0.02 and 0.5; a pilot held only by the hysteresis does not count).
 - When there is neither pilot nor RDS, a second line, `FM acquisition snapshot`, records:
   - the IQ DC offset and I/Q power ratio;
   - the composite mean. Multiplied by 75 kHz it estimates how far the carrier is off centre.

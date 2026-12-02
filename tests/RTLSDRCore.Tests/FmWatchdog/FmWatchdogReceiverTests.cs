@@ -5,7 +5,7 @@ using RTLSDRCore.Tests.AmChain;
 namespace RTLSDRCore.Tests.FmWatchdog;
 
 /// <summary>
-/// AUD-106 through the whole <see cref="RadioReceiver"/>: a fake device streaming synthetic FM, one block
+/// AUD-106 (and, since AUD-109, its pilot verdict) through the whole <see cref="RadioReceiver"/>: a fake device streaming synthetic FM, one block
 /// at a time (<see cref="ReceiverHarness"/>), with each recovery step awaited through
 /// <c>RadioReceiver.LastWatchdogTask</c>. Counted, not timed.
 /// </summary>
@@ -176,6 +176,41 @@ public class FmWatchdogReceiverTests
       Assert.Equal(FmWatchdogAction.ReportOutcome, o.Action);
     });
     Assert.Equal(0, f.CallCount("Close"));
+  }
+
+  [Fact]
+  public void AnEmptyChannel_IsReportedAsAMiss_NotAsAPilot()
+  {
+    // AUD-109: before it, band noise read as "pilot after 68 ms" on every empty channel.
+    using Fixture f = new(Mono);
+    f.Rf.Transmitters.Clear();
+    f.Rf.NoiseRms = 0.5f;   // above the squelch, so every block is judged
+    f.Run(4);
+
+    FmAcquisitionOutcome start = Assert.Single(f.Snapshot());
+    Assert.Null(start.PilotAfterSamples);
+    Assert.True(start.Missed);
+    Assert.Equal(FmWatchdogAction.ReportOutcome, start.Action);
+    Assert.False(f.Receiver.FmWatchdog.IsKnownLocked(FmHz));
+  }
+
+  [Fact]
+  public void AKnownStationWhoseCompositeIsNoise_AfterAnAmReturn_IsRecovered()
+  {
+    // AUD-109: a fault whose composite is noise used to read as a pilot, so it never triggered.
+    using Fixture f = new(Stereo);
+    f.Run(4);   // healthy start: the station is known
+
+    Assert.True(f.Receiver.SetBand(BandType.AM, AmHz));
+    f.Run(2);
+    f.Rf.Transmitters.Clear();
+    f.Rf.NoiseRms = 0.5f;
+    Assert.True(f.Receiver.SetBand(BandType.FM, FmHz));
+    f.Run(4);
+
+    FmAcquisitionOutcome last = f.Snapshot()[^1];
+    Assert.True(last.Missed);
+    Assert.Equal(FmWatchdogAction.RerunBandSetup, last.Action);
   }
 
   [Fact]

@@ -37,7 +37,10 @@ internal enum FmWatchdogAction
 /// <param name="RdsAfterSamples">IQ samples until RDS block sync was first reported; null when it never was.</param>
 /// <param name="WindowSamples">The IQ samples the window covered when it closed.</param>
 /// <param name="MeanSignal">The mean wideband signal strength over the window.</param>
-/// <param name="KnownLocked">Whether this frequency had a pilot or RDS earlier in this process, before this window.</param>
+/// <param name="KnownLocked">
+/// Whether this frequency was recorded as locked earlier in this process, before this window: RDS
+/// sync, or the pilot at the acquire level on <see cref="FmAcquisitionWatchdog.LockedBlocksRequired"/> consecutive blocks.
+/// </param>
 /// <param name="Action">What the receiver should do.</param>
 /// <param name="RecoveryStep">The episode's recovery step after this decision (0 when none has been taken).</param>
 internal sealed record FmAcquisitionOutcome(
@@ -77,10 +80,18 @@ internal sealed record FmAcquisitionOutcome(
 /// <b>The trigger key.</b> Recovery is asked for only when all three hold at the end of a window:
 /// (1) neither the pilot nor RDS was seen; (2) the mean wideband signal was at least
 /// <see cref="MinSignal"/>; and (3) this frequency was <i>locked</i> earlier in this process: RDS block
-/// sync, or a pilot the receiver judged locked (in phase with the PLL, not just energy; see
-/// <c>RadioReceiver.IsPilotLocked</c>). "Pilot seen" alone is not enough to record a frequency as
-/// locked, because the stereo detector is an energy detector that reads noise as a pilot (measured on
-/// the box, `AUD-109`). Condition (3) is what keeps a genuinely mono station without RDS from ever
+/// sync, or the pilot at the decoder's acquire level (not merely held by its hysteresis) on
+/// <see cref="LockedBlocksRequired"/> consecutive blocks. "Pilot" otherwise is the stereo decoder's
+/// lock verdict (<c>StereoFmDecoder.StereoDetected</c>: the pilot in phase with the PLL, not band
+/// energy). Until `AUD-109` it was band energy, which noise on an empty channel exceeds (measured on
+/// the box), so a fault whose composite is noise would have read as healthy, and this path seldom
+/// fired; since then a known station that misses really is asked to recover. A known station that
+/// has become too weak to re-acquire its pilot within the window, and has no RDS, can therefore be
+/// "recovered" while still listenable in mono: bounded by the episode limits below.
+/// <b>Retunes</b> are judged less strictly than starts: the decoder is not reset on a retune inside
+/// FM, and blocks the device captured before the retune but delivered after it count for the new
+/// tune, so a retune away from a stereo station can read "pilot" on its first block. Starts build a
+/// new decoder and are not affected. Condition (3) is what keeps a genuinely mono station without RDS from ever
 /// triggering a recovery: it is never recorded as locked, so a miss on it is only reported. The cost
 /// is that a fault on the first FM acquisition of a frequency after a restart is reported, not
 /// recovered. The observed fault (2026-10-12, 97.745 MHz after AM) was on a station with RDS that had
@@ -138,7 +149,8 @@ internal sealed class FmAcquisitionWatchdog
 
   /// <summary>
   /// Consecutive blocks with a locked pilot that record a frequency as locked when RDS is not seen:
-  /// 8 (about 0.55 s at 240 kS/s), so that one block's chance agreement on noise cannot.
+  /// 8 (about 0.55 s at 240 kS/s), so that a brief lock cannot. Counted on the acquire level, not
+  /// the hysteresis-held verdict (see <see cref="Observe"/>).
   /// </summary>
   public int LockedBlocksRequired { get; set; } = 8;
 
@@ -183,17 +195,20 @@ internal sealed class FmAcquisitionWatchdog
   /// <param name="generation">The tune generation the block was stamped with.</param>
   /// <param name="frequencyHz">The receiver's frequency.</param>
   /// <param name="iqSamples">The block's IQ sample count.</param>
-  /// <param name="pilot">Whether the stereo decoder reports a pilot after this block.</param>
+  /// <param name="pilot">
+  /// Whether the stereo decoder judges the pilot locked after this block (its lock verdict, AUD-109).
+  /// One such block makes the acquisition healthy.
+  /// </param>
   /// <param name="rdsSynced">Whether the RDS decoder reports block sync after this block.</param>
   /// <param name="signal">The block's wideband signal strength.</param>
-  /// <param name="pilotLocked">
-  /// Whether the receiver judges the pilot locked after this block (stronger evidence than
-  /// <paramref name="pilot"/>; see the remarks). <see cref="LockedBlocksRequired"/> consecutive
-  /// locked blocks within the window count as lock evidence.
+  /// <param name="pilotAtAcquireLevel">
+  /// Whether the decoder's acquire condition holds after this block, not just the hysteresis that
+  /// keeps a lock (<c>StereoFmDecoder.PilotAtAcquireLevel</c>). <see cref="LockedBlocksRequired"/>
+  /// consecutive such blocks within the window record the frequency as locked.
   /// </param>
   /// <returns>The closed window's outcome, or null when no window closed.</returns>
   public FmAcquisitionOutcome? Observe(int generation, long frequencyHz, int iqSamples, bool pilot, bool rdsSynced, float signal,
-    bool pilotLocked)
+    bool pilotAtAcquireLevel)
   {
     if (generation != _generation || frequencyHz != _frequencyHz)
     {
@@ -217,7 +232,7 @@ internal sealed class FmAcquisitionWatchdog
     {
       _rdsAt = _samples;
     }
-    _lockedRun = pilotLocked ? _lockedRun + 1 : 0;
+    _lockedRun = pilotAtAcquireLevel ? _lockedRun + 1 : 0;
     _lockEvidence |= _rdsAt is not null || _lockedRun >= LockedBlocksRequired;
 
     bool both = _pilotAt is not null && _rdsAt is not null;

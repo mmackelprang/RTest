@@ -45,20 +45,6 @@ public partial class RadioReceiver
   /// <summary>WFM peak deviation that the discriminator reads as 1.0, in Hz.</summary>
   private const double WfmDeviationHz = 75_000;
 
-  /// <summary>
-  /// The in-phase pilot (<see cref="StereoFmDecoder.PilotInPhase"/>) a locked pilot must reach: 0.02,
-  /// i.e. a pilot of at least 4 % deviation (broadcast pilots are 8–10 %, reading 0.04–0.05).
-  /// </summary>
-  internal const float LockedPilotInPhase = 0.02f;
-
-  /// <summary>
-  /// The share of the pilot band's energy (<see cref="StereoFmDecoder.PilotStrength"/>) that must be in
-  /// phase with the PLL: a clean locked pilot gives about 0.78 (π/4). The in-phase average alone
-  /// swings above <see cref="LockedPilotInPhase"/> on strong noise at some block ends; noise energy
-  /// in the band then rises with it, which this ratio rejects.
-  /// </summary>
-  internal const float LockedPilotCoherence = 0.5f;
-
   /// <summary>The FM acquisition watchdog (AUD-106). Its settings are open to tests.</summary>
   internal FmAcquisitionWatchdog FmWatchdog { get; } = new();
 
@@ -73,21 +59,6 @@ public partial class RadioReceiver
 
   /// <summary>Raised on the DSP thread for every outcome the watchdog returns (tests count them).</summary>
   internal event Action<FmAcquisitionOutcome>? FmAcquisitionReported;
-
-  /// <summary>
-  /// Whether <paramref name="stereo"/>'s pilot counts as locked after one block: its component in
-  /// phase with the PLL reaches <see cref="LockedPilotInPhase"/> and is at least
-  /// <see cref="LockedPilotCoherence"/> of the pilot band's energy. The watchdog further requires this
-  /// on several consecutive blocks (<see cref="FmAcquisitionWatchdog.LockedBlocksRequired"/>).
-  /// Stronger evidence than <see cref="StereoFmDecoder.StereoDetected"/>, which is an energy detector
-  /// and reads noise as a pilot (`AUD-109`); the PLL's frequency is no help either, because its
-  /// integrator moves so little that it stays near 19 kHz on noise (asserted in <c>PilotLockTests</c>).
-  /// The failure direction of a PLL that cannot hold a pilot (its hold-in range is a few hertz) is
-  /// safe: the station reads "not locked" and is not recorded. Only this, or RDS sync, records a
-  /// frequency as locked for the watchdog.
-  /// </summary>
-  internal static bool IsPilotLocked(StereoFmDecoder stereo) =>
-    stereo.PilotInPhase >= LockedPilotInPhase && stereo.PilotInPhase >= LockedPilotCoherence * stereo.PilotStrength;
 
   /// <summary>
   /// Publishes a new WFM chain to the watchdog: called where the chain is built, with the reason the
@@ -128,9 +99,12 @@ public partial class RadioReceiver
       FmWatchdog.BeginStart(_currentFrequencyHz, tuneGeneration, start.Reason, start.ByRecovery);
     }
 
+    // AUD-109: the pilot the watchdog sees is the decoder's lock verdict, the same one that switches
+    // the stereo matrix and reports isStereo, not band energy. Recording a frequency as locked takes
+    // the stricter acquire level, which the hysteresis does not hold up.
     FmAcquisitionOutcome? outcome = FmWatchdog.Observe(
       tuneGeneration, _currentFrequencyHz, samples.Length, stereo.StereoDetected, rds?.IsSynchronized ?? false,
-      _lastSignalStrength, IsPilotLocked(stereo));
+      _lastSignalStrength, stereo.PilotAtAcquireLevel);
     if (outcome is null)
     {
       return;
