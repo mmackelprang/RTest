@@ -93,8 +93,8 @@ the other.
 | Project | References | Registered by | Infrastructure → it? |
 |---|---|---|---|
 | `Radio.Audio.Dsp` | `Radio.Core` | `AddVisualization` in Infrastructure's `AudioServiceExtensions` (unchanged) | Yes |
-| `Radio.Weather` | `Radio.Core`; `Microsoft.Extensions.Caching.Memory`, `.Http`, `.Options.ConfigurationExtensions` 10.0.0 | `AddRadioWeather`, which moved with it; `Radio.API`'s `Program.cs` was already its only caller, same line | No |
-| `Radio.Display` | `Radio.Core`; `Microsoft.Extensions.Hosting.Abstractions` 10.0.0 | `Radio.API`'s `Program.cs`, Linux only, same lines (already the only site) | No |
+| `Radio.Weather` | `Radio.Core`; `Microsoft.Extensions.Caching.Memory`, `.Http`, `.Options.ConfigurationExtensions` 10.0.0 | `AddRadioWeather`, which moved with it; `Radio.API`'s `Program.cs` was already its only caller, and the call keeps its place in the sequence | No |
+| `Radio.Display` | `Radio.Core`; `Microsoft.Extensions.Hosting.Abstractions` 10.0.0 | `Radio.API`'s `Program.cs`, Linux only, same place in the sequence (already the only site) | No |
 
 `Radio.API` references all three directly (its own code names their types); the AudioUAT tool references
 `Radio.Audio.Dsp` (it registers `VisualizerService` itself). `Microsoft.Extensions.Caching.Memory` left
@@ -120,3 +120,103 @@ moved with Display and still finds the repo root by `RadioConsole.sln`.
 `Radio.Weather` → `Radio.Weather.Tests` (internal mappers, DTOs, cache seams). `Radio.Display` →
 `Radio.Display.Tests` (`BuildArguments`, `PumpIdle`). The live-NWS test in `Radio.IntegrationTests` uses public
 types only.
+
+### Test accounting (gate filter `Category!=Integration&FullyQualifiedName!~E2ETests`)
+
+Measured on Windows (SDK 10.0.400) and on Linux (WSL, `~/dotnet10`), `main` `5cff831` against `f9f83fc`.
+
+| Project | `main` | 3a | Moved |
+|---|---|---|---|
+| Radio.Infrastructure.Tests | 2,759 | **2,469** | −290 |
+| Radio.Audio.Dsp.Tests (new) | — | **130** | `LevelMeterTests` 20, `LogSpectrumBandsTests` 39, `SpectrumAnalyzerTests` 25, `VisualizerServiceTests` 24, `WaveformAnalyzerTests` 22 |
+| Radio.Weather.Tests (new) | — | **117** | `NwsIconMapperTests` 61, `NwsWeatherServiceTests` 37, `ZipCoordinatesResolverTests` 19 |
+| Radio.Display.Tests (new) | — | **43** | `PanelPowerServiceTests` 40, `PanelPowerCommandParityTests` 3 |
+| Radio.AudioAnalysis.Tests | 35 | 35 | — |
+| Every other project | unchanged | unchanged | — |
+
+130 + 117 + 43 = 290 = 2,759 − 2,469. The 290 test names (theory cases included) were listed from a TRX on `main`
+(filtered to the three old namespaces) and from the three new projects; after mapping the namespace prefix the two
+lists are identical, with no duplicates. On Windows Infrastructure.Tests is 2,461 passed, 6 failed (the known
+`SrcVariableResamplerTests`), 2 skipped; on Linux 2,468 passed, 1 skipped.
+
+### Measurements
+
+| | `main` | 3a |
+|---|---|---|
+| `Radio.Infrastructure.Tests`, Windows (suite Duration line) | 3 m 14 s | 3 m 13 s |
+| `Radio.Infrastructure.Tests`, Linux (wall / Duration) | 49 s / 47 s | 49 s / 47 s |
+| `Radio.Audio.Dsp` alone, `--no-incremental` (includes `Radio.Core`), Windows / Linux | — | 1.41 s / 1.24 s |
+| `Radio.Weather` alone, same | — | 1.49 s / 1.25 s |
+| `Radio.Display` alone, same | — | 1.42 s / 1.12 s |
+| `Leaves.slnf`, `--no-incremental`, Windows | — | 1.96 s, 3 warnings (`Radio.Core`'s), no Infrastructure |
+| `RadioConsole.sln -c Release --no-incremental`, Windows | 22.1 s | 22.6–25.9 s (four runs) |
+
+**Infrastructure.Tests' run time does not move.** The 290 moved tests took 0.8 s together on `main`; the suite's
+time is elsewhere. What 3a buys is the three areas building and testing without Infrastructure. Build times are
+MSBuild's `Time Elapsed` with a warm compiler server, one sample each, on a machine running other work: read the
+direction, not the decimals.
+
+### Warnings
+
+32 / 0 on both platforms, `--no-incremental`, before and after. On Windows the 32 file:line locations are identical
+to `main`'s; none was in a moved file. The new projects add none.
+
+### Publish diff (deploy-shaped: `-f net10.0 -r linux-x64`, framework-dependent, on Linux)
+
+| | Files | Libraries in `deps.json` |
+|---|---|---|
+| Before | 61 | 41 |
+| After | 70 | 44: `Radio.Audio.Dsp`, `Radio.Display`, `Radio.Weather` added (projects); **no package added, removed or changed version** |
+
+- Added: `Radio.Audio.Dsp`, `Radio.Weather`, `Radio.Display` (`.dll` + `.pdb` + `.xml` each; the `.dll`s are 18,944,
+  52,736 and 25,088 bytes).
+- `Radio.Infrastructure.dll` 1,494,528 → 1,419,776 bytes (and its `.pdb`, `.xml`): the moved code.
+- `Radio.API.dll` 2,880,512 → 2,878,976 bytes. Its own code changed only in names (`Program.cs`'s Display block,
+  one `using`). The rest is .NET 10's OpenAPI XML-comment generator, which embeds documentation IDs of referenced
+  projects' public members: the `LogSpectrumBands` IDs now carry the shorter `Radio.Audio.Dsp.Visualization`
+  namespace (seen in the binary's strings).
+- `Radio.API.xml` −33 bytes: three `cref`s to `LogSpectrumBands` (`VisualizationModels.cs`), each 11 characters
+  shorter. `Radio.API.deps.json` gains the three project entries. `.pdb` follows the `.dll`.
+- `Radio.API.runtimeconfig.json` byte-identical; every other file byte-identical.
+- `Microsoft.Extensions.Caching.Memory` moving from Infrastructure to Radio.Weather changes nothing in the output:
+  it is in the ASP.NET Core shared framework, so a framework-dependent publish ships no copy either way.
+
+### Registrations
+
+A throwaway console app (Linux) called `AddSoundFlowAudio` and `AddRadioWeather` on fresh `ServiceCollection`s,
+against `main` and 3a: 135 and 33 descriptors both times, same order, lifetimes and implementation kinds. The only
+differences are the moved types' namespaces (`VisualizerService` at index 89; `ZipCoordinatesResolver` and
+`NwsWeatherService` at 31–32). `Program.cs`'s weather call and Display block keep their place in the registration sequence (one `using` line added above them shifts their line numbers by one; the Weather and Display commit messages say "same line(s)", which is true of the statements, not the numbers).
+
+### Behaviour changes
+
+- **Logger categories follow the namespaces.** `VisualizerService` was `Radio.Infrastructure.Audio.Visualization`,
+  held at Warning by `LOG-2`'s `Radio.Infrastructure.Audio` override; it is now `Radio.Audio.Dsp.Visualization`,
+  under `Radio` (Information). Its two Information lines (`VisualizerService initialized ...` at start-up and
+  `VisualizerService disposed`) now reach the file sink: seen in the local UAT below. It logs nothing per frame.
+  Weather and Display were under `Radio` before (`Radio.Infrastructure.Weather`, `...Platform.Display`) and still
+  are (`Radio.Weather`, `Radio.Display`): no level change. The console (journald) sink stays Warning-only, so
+  journald sees nothing new. No override was added; `ShippedLogLevelsTests` is unchanged and green.
+- Nothing else: same registrations, same order, same packages.
+
+### UAT (local, Windows)
+
+The Release `Radio.API` (Windows TFM, `Development`, Kestrel on `127.0.0.1:5199`, `Bluetooth:EnableOnStartup` and
+`AutoAcceptConnections` off) was started from its output directory, built from `main` and then from 3a, probed,
+and stopped by PID each time (no `Radio.API` process left afterwards).
+
+| Request | `main` | 3a |
+|---|---|---|
+| `GET /api/health/version` | 200, `5cff831` | 200, `f9f83fc` |
+| `GET /api/configuration/visualizer` | 200 | 200, byte-identical |
+| `GET /api/audio` | 200 | 200, identical but for the random file-player source id |
+| `GET /api/weather/forecast?zip=27312` (twice) | 200, live NWS forecast | 200, identical but for `fetchedAtUtc` |
+| `POST /hubs/visualization/negotiate?negotiateVersion=1` | 200 | 200 |
+| `GET /api/system/logging/levels`, `GET /api/system/sleep` | 200 | 200, byte-identical |
+
+File sink: 0 `[ERR]`/`[FTL]` lines on either. Both logged the same `Observation chain failed for ZIP 27312 with
+no cached fallback` at Information on the first forecast (the forecast itself was fetched), now under
+`[Radio.Weather.NwsWeatherService]`; 3a adds the `VisualizerService initialized` line (above).
+
+Not exercised: spectrum frames over the visualization hub (no client subscribed, no audio on this PC); Display
+(Linux only, so not registered on Windows; its 43 tests ran on both platforms); the box (no deploy).
