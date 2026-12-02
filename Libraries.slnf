@@ -1,0 +1,18 @@
+{
+  "solution": {
+    "path": "RadioConsole.sln",
+    "projects": [
+      "src\\Radio.Core\\Radio.Core.csproj",
+      "src\\RTLSDRCore\\RTLSDRCore.csproj",
+      "src\\Radio.AudioAnalysis\\Radio.AudioAnalysis.csproj",
+      "src\\Radio.Metrics\\Radio.Metrics.csproj",
+      "src\\Radio.Configuration\\Radio.Configuration.csproj",
+      "src\\Radio.Fingerprinting\\Radio.Fingerprinting.csproj",
+      "tests\\Radio.Core.Tests\\Radio.Core.Tests.csproj",
+      "tests\\RTLSDRCore.Tests\\RTLSDRCore.Tests.csproj",
+      "tests\\Radio.AudioAnalysis.Tests\\Radio.AudioAnalysis.Tests.csproj",
+      "tests\\Radio.Metrics.Tests\\Radio.Metrics.Tests.csproj",
+      "tests\\Radio.Configuration.Tests\\Radio.Configuration.Tests.csproj"
+    ]
+  }
+}

@@ -432,7 +432,8 @@ public class AudioStateStore : IAsyncDisposable
   /// subscriber that throws SYNCHRONOUSLY — before its first <c>await</c> — threw out of
   /// <c>Invoke</c> itself, so every handler registered AFTER it never ran at all. That is starvation,
   /// not a lost log line. Catching inside the loop is what resumes the list.
-  /// <see cref="Radio.Infrastructure.Audio.Services.DuckingService"/> documents the same shape as a
+  /// <c>Radio.Infrastructure.Audio.Services.DuckingService</c> (API side; plain text, as Web does not
+  /// reference Radio.Infrastructure) documents the same shape as a
   /// known, accepted limitation for two subscribers, and says a third would want exactly this loop.
   ///
   /// ⚠ Subscribers now run SEQUENTIALLY rather than being started back-to-back. This store is a

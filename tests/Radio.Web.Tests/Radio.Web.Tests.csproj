@@ -38,6 +38,10 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Radio.Web\Radio.Web.csproj" />
+    <!-- FrequencyFormatterTests checks Web's band fallbacks against RTLSDRCore's BandPresets, so the
+         test project needs the tuner library itself. Radio.Web does not reference it: until ARCH-1 it
+         arrived here transitively through Web's (unused) reference to Radio.Infrastructure. -->
+    <ProjectReference Include="..\..\src\RTLSDRCore\RTLSDRCore.csproj" />
   </ItemGroup>
 
   <ItemGroup>
