@@ -44,7 +44,7 @@ new baseline is in `CLAUDE.md`, and both platforms' gates are green at their (ne
 
 ## Outcome (2026-12-02)
 
-✅🔬 **Shipped in [#PRNUM](https://github.com/mmackelprang/RTest/pull/PRNUM), not deployed.** Windows figures from SDK
+✅🔬 **Shipped in [#834](https://github.com/mmackelprang/RTest/pull/834), not deployed.** Windows figures from SDK
 10.0.400, one run at a time, `main` `fc65ab7` against the branch. The linux-x64 publish changes (two
 unused assemblies leave it, see below), so the box gets a different `Radio.API` on its next deploy: hence 🔬.
 
