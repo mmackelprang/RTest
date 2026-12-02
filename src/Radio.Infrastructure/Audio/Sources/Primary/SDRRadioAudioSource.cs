@@ -746,7 +746,7 @@ public class SDRRadioAudioSource : PrimaryAudioSourceBase, Radio.Core.Interfaces
   public int SignalStrength => (int)(_radioReceiver.SignalStrength * 100);
 
   /// <inheritdoc/>
-  public bool IsStereo => _radioReceiver.StereoDetected; // true when 19 kHz pilot detected
+  public bool IsStereo => _radioReceiver.StereoDetected; // true when the stereo decoder judges the 19 kHz pilot locked (AUD-109)
 
   /// <inheritdoc/>
   public string? RdsStationName => _radioReceiver.RdsStationName;

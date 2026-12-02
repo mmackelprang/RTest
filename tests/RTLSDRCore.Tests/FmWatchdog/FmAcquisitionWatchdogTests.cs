@@ -23,11 +23,11 @@ public class FmAcquisitionWatchdogTests
 
   /// <summary>Feeds blocks until one closes the window; returns its outcome (null when none closed within 10 blocks).</summary>
   private static FmAcquisitionOutcome? Feed(FmAcquisitionWatchdog w, int generation, bool pilot, bool rds = false,
-    float signal = 0.5f, long frequencyHz = Station, bool? pilotLocked = null)
+    float signal = 0.5f, long frequencyHz = Station)
   {
     for (int i = 0; i < 10; i++)
     {
-      FmAcquisitionOutcome? outcome = w.Observe(generation, frequencyHz, Block, pilot, rds, signal, pilotLocked ?? pilot);
+      FmAcquisitionOutcome? outcome = w.Observe(generation, frequencyHz, Block, pilot, rds, signal);
       if (outcome is not null)
       {
         return outcome;
@@ -53,8 +53,8 @@ public class FmAcquisitionWatchdogTests
     FmAcquisitionWatchdog w = NewWatchdog();
     w.BeginStart(Station, 1, "start-up", byRecovery: false);
 
-    Assert.Null(w.Observe(1, Station, Block, pilot: true, rdsSynced: false, signal: 0.5f, pilotLocked: true));
-    FmAcquisitionOutcome? outcome = w.Observe(1, Station, Block, pilot: true, rdsSynced: true, signal: 0.5f, pilotLocked: true);
+    Assert.Null(w.Observe(1, Station, Block, pilot: true, rdsSynced: false, signal: 0.5f));
+    FmAcquisitionOutcome? outcome = w.Observe(1, Station, Block, pilot: true, rdsSynced: true, signal: 0.5f);
 
     Assert.NotNull(outcome);
     Assert.Equal(FmAcquisitionKind.Start, outcome.Kind);
@@ -134,8 +134,8 @@ public class FmAcquisitionWatchdogTests
     int g = MakeKnown(w);
     for (int i = 0; i < 20; i++)
     {
-      Assert.Null(w.Observe(g + i, Station, Block, pilot: false, rdsSynced: false, signal: 0.5f, pilotLocked: false));
-      Assert.Null(w.Observe(g + i, Station, Block, pilot: false, rdsSynced: false, signal: 0.5f, pilotLocked: false));
+      Assert.Null(w.Observe(g + i, Station, Block, pilot: false, rdsSynced: false, signal: 0.5f));
+      Assert.Null(w.Observe(g + i, Station, Block, pilot: false, rdsSynced: false, signal: 0.5f));
     }
     Assert.Equal(0, w.EpisodeStep);
   }
@@ -149,7 +149,7 @@ public class FmAcquisitionWatchdogTests
     MakeKnown(w);
     for (int i = 0; i < 50; i++)
     {
-      Assert.Null(w.Observe(1, Station, Block, pilot: false, rdsSynced: false, signal: 0.5f, pilotLocked: false));
+      Assert.Null(w.Observe(1, Station, Block, pilot: false, rdsSynced: false, signal: 0.5f));
     }
   }
 
@@ -198,30 +198,18 @@ public class FmAcquisitionWatchdogTests
   }
 
   [Fact]
-  public void APilotThatIsNotLocked_DoesNotMakeAStationKnown()
+  public void LockedPilotBlocksThatAreNotConsecutive_MakeTheAcquisitionHealthy_ButDoNotMakeAStationKnown()
   {
-    // The stereo detector reads noise as a pilot (AUD-109): an empty channel "with a pilot" must not
-    // become a station the watchdog later tries to recover.
+    // A brief lock verdict must not record a station: locked, unlocked, locked. It is still a pilot,
+    // so the acquisition is not a miss.
     FmAcquisitionWatchdog w = NewWatchdog();
     w.BeginStart(Station, 1, "band change", byRecovery: false);
-    FmAcquisitionOutcome? noisy = Feed(w, 1, pilot: true, pilotLocked: false);
-    Assert.False(noisy!.Missed);
-    Assert.False(w.IsKnownLocked(Station));
+    Assert.Null(w.Observe(1, Station, Block, pilot: true, rdsSynced: false, signal: 0.5f));
+    Assert.Null(w.Observe(1, Station, Block, pilot: false, rdsSynced: false, signal: 0.5f));
+    FmAcquisitionOutcome? outcome = w.Observe(1, Station, Block, pilot: true, rdsSynced: false, signal: 0.5f);
 
-    w.BeginStart(Station, 2, "band change", byRecovery: false);
-    Assert.Equal(FmWatchdogAction.ReportOutcome, Feed(w, 2, pilot: false)!.Action);
-  }
-
-  [Fact]
-  public void LockedPilotBlocksThatAreNotConsecutive_DoNotMakeAStationKnown()
-  {
-    // One block's chance agreement on noise must not record a station: locked, unlocked, locked.
-    FmAcquisitionWatchdog w = NewWatchdog();
-    w.BeginStart(Station, 1, "band change", byRecovery: false);
-    Assert.Null(w.Observe(1, Station, Block, pilot: true, rdsSynced: false, signal: 0.5f, pilotLocked: true));
-    Assert.Null(w.Observe(1, Station, Block, pilot: true, rdsSynced: false, signal: 0.5f, pilotLocked: false));
-    Assert.NotNull(w.Observe(1, Station, Block, pilot: true, rdsSynced: false, signal: 0.5f, pilotLocked: true));
-
+    Assert.NotNull(outcome);
+    Assert.False(outcome.Missed);
     Assert.False(w.IsKnownLocked(Station));
   }
 
@@ -230,7 +218,7 @@ public class FmAcquisitionWatchdogTests
   {
     FmAcquisitionWatchdog w = NewWatchdog();
     w.BeginStart(Station, 1, "band change", byRecovery: false);
-    Feed(w, 1, pilot: true, pilotLocked: true);
+    Feed(w, 1, pilot: true);
 
     Assert.True(w.IsKnownLocked(Station));
   }
