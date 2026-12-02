@@ -36,6 +36,14 @@ dotnet test --configuration Release --verbosity normal
 # Run single test
 dotnet test --filter "FullyQualifiedName~TestClassName.TestMethodName"
 
+# Build/test one area only (ARCH-1). For iteration; the gate is still RadioConsole.sln.
+#   Web.slnf        Core, Configuration, Web, Web.Tests (+ RTLSDRCore, which Web.Tests uses) — no Infrastructure
+#   Tuner.slnf      RTLSDRCore + tests
+#   Libraries.slnf  the five extracted packages + Core + tests, minus Radio.Fingerprinting.Tests
+#                   (it references Radio.Infrastructure until ARCH-4)
+dotnet build Web.slnf -c Release
+dotnet test Web.slnf -c Release
+
 # Run API server (API docs: Scalar UI at http://localhost:5000/scalar/v1, OpenAPI JSON at
 # /openapi/v1.json — also served on the box: http://radio:5000/scalar/v1, since OPS-14)
 dotnet run --project src/Radio.API

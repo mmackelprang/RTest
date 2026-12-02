@@ -1,0 +1,12 @@
+{
+  "solution": {
+    "path": "RadioConsole.sln",
+    "projects": [
+      "src\\Radio.Core\\Radio.Core.csproj",
+      "src\\Radio.Configuration\\Radio.Configuration.csproj",
+      "src\\Radio.Web\\Radio.Web.csproj",
+      "src\\RTLSDRCore\\RTLSDRCore.csproj",
+      "tests\\Radio.Web.Tests\\Radio.Web.Tests.csproj"
+    ]
+  }
+}

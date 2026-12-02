@@ -1,0 +1,9 @@
+{
+  "solution": {
+    "path": "RadioConsole.sln",
+    "projects": [
+      "src\\RTLSDRCore\\RTLSDRCore.csproj",
+      "tests\\RTLSDRCore.Tests\\RTLSDRCore.Tests.csproj"
+    ]
+  }
+}
