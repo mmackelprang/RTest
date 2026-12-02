@@ -128,8 +128,14 @@ internal sealed class FakeRadioSource : IAudioSource, IRadioControl
   /// </summary>
   public Task TuneInBandAsync(RadioBand band, Frequency frequency, CancellationToken cancellationToken = default)
   {
-    BandsSet.Add(band);
     _log?.Add($"TuneInBand:{band}:{frequency.Hertz}");
+    if (TuneInBandThrows is not null)
+    {
+      // As SDRRadioAudioSource's range check: thrown before anything is tuned.
+      throw TuneInBandThrows;
+    }
+
+    BandsSet.Add(band);
 
     if (!IgnoresBandChanges)
     {
@@ -160,6 +166,13 @@ internal sealed class FakeRadioSource : IAudioSource, IRadioControl
   /// into a failure card rather than an unobserved task exception.
   /// </summary>
   public Exception? SetFrequencyThrows { get; set; }
+
+  /// <summary>
+  /// When set, <see cref="TuneInBandAsync"/> logs the call and throws it, before recording or moving
+  /// anything. SDRRadioAudioSource throws ArgumentOutOfRangeException for a frequency outside the
+  /// band (AUD-108's fallback), before it tunes.
+  /// </summary>
+  public Exception? TuneInBandThrows { get; set; }
 
   public Task SetFrequencyAsync(Frequency frequency, CancellationToken cancellationToken = default)
   {

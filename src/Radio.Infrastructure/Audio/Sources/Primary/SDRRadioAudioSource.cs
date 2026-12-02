@@ -1114,18 +1114,28 @@ public class SDRRadioAudioSource : PrimaryAudioSourceBase, Radio.Core.Interfaces
         return;
       }
 
-      // Restore band first (frequency ranges depend on band)
-      if (bandEntry != null && !string.IsNullOrEmpty(bandEntry.Value)
-          && Enum.TryParse<RadioBand>(bandEntry.Value, out var savedBand))
+      RadioBand savedBand = default;
+      bool hasBand = bandEntry != null && !string.IsNullOrEmpty(bandEntry.Value)
+        && Enum.TryParse(bandEntry.Value, out savedBand);
+      bool hasFrequency = double.TryParse(freqEntry.Value, out double savedFreqHz) && savedFreqHz > 0;
+      Frequency savedFreq = new(hasFrequency ? (long)savedFreqHz : 0);
+
+      if (hasBand && hasFrequency)
+      {
+        // AUD-108: one tune in the saved band. Setting the band and then the frequency inferred the
+        // band from the frequency (the first band containing it), so a box saved on AIR at 108 MHz
+        // or on VHF at 101.1 MHz came back on FM.
+        Logger.LogInformation("📻 SDR RADIO: Restoring persisted band and frequency: {Band} {Frequency}",
+          savedBand, savedFreq.ToDisplayString());
+        await RadioBandSwitch.TuneAsync(this, savedBand, savedFreq, Logger, cancellationToken);
+      }
+      else if (hasBand)
       {
         Logger.LogInformation("📻 SDR RADIO: Restoring persisted band: {Band}", savedBand);
         await SetBandAsync(savedBand, cancellationToken);
       }
-
-      // Restore frequency (stored as Hz)
-      if (double.TryParse(freqEntry.Value, out var savedFreqHz) && savedFreqHz > 0)
+      else if (hasFrequency)
       {
-        var savedFreq = new Frequency((long)savedFreqHz);
         Logger.LogInformation("📻 SDR RADIO: Restoring persisted frequency: {Frequency}", savedFreq.ToDisplayString());
         await SetFrequencyAsync(savedFreq, cancellationToken);
       }

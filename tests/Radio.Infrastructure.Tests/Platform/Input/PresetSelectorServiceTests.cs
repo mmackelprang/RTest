@@ -330,10 +330,12 @@ public class PresetSelectorServiceTests
   // --- 8-14: recall ------------------------------------------------------------------------------
 
   [Fact]
-  public void Recall_FromANonRadioSource_ActivatesRadioThenSetsBandThenFrequency()
+  public void Recall_FromANonRadioSource_ActivatesRadioThenTunesInThePresetsBand()
   {
     // §4.3, and the reason this knob was chosen over three alternatives: it is never dead. The
-    // ORDER is the assertion — tuning before the band is set lands somewhere else.
+    // ORDER is the assertion — the tuner has to exist before it is tuned. AUD-108: the tune is one
+    // call in the preset's band; setting the band and then the frequency inferred the band from the
+    // frequency, so a VHF preset inside FM recalled onto FM.
     using var h = new Harness();
     var preset = h.Bank.Seed("KEXP", RadioBand.FM, 90_300_000);
     h.Audio.ActiveSource = new FakePrimarySource(AudioSourceType.Bluetooth, "Pixel 8");
@@ -342,8 +344,40 @@ public class PresetSelectorServiceTests
     h.Recall(preset);
 
     Assert.Equal(
-      new[] { "GetOrCreate:Radio", "SetBand:FM", "SetFrequency:90300000" },
+      new[] { "GetOrCreate:Radio", "TuneInBand:FM:90300000" },
       h.Log.Entries.ToArray());
+  }
+
+  [Fact]
+  public void Recall_OfAVhfPresetInsideFm_TunesInVhf()
+  {
+    using var h = new Harness();
+    var preset = h.Bank.Seed("Repeater", RadioBand.VHF, 101_100_000);
+    var radio = h.ActiveRadio(RadioBand.FM, 94_900_000);
+
+    h.Recall(preset);
+
+    Assert.Equal(new[] { "TuneInBand:VHF:101100000" }, h.Log.Entries.ToArray());
+    Assert.Equal(RadioBand.VHF, radio.CurrentBand);
+  }
+
+  [Fact]
+  public void Recall_OfAPresetOutsideItsBand_FallsBackToTheBandThenTheFrequency()
+  {
+    // AUD-108: a custom band reports as FM, so a preset saved there carries FM with a frequency
+    // outside FM. The in-band tune refuses it before tuning, and the recall tunes the frequency as
+    // it did before.
+    using var h = new Harness();
+    var preset = h.Bank.Seed("Custom", RadioBand.FM, 145_000_000);
+    var radio = h.ActiveRadio(RadioBand.FM, 94_900_000);
+    radio.TuneInBandThrows = new ArgumentOutOfRangeException("frequency");
+
+    h.Recall(preset);
+
+    Assert.Equal(
+      new[] { "TuneInBand:FM:145000000", "SetBand:FM", "SetFrequency:145000000" },
+      h.Log.Entries.ToArray());
+    Assert.Empty(h.Hud.OfPhase(EncoderHudPhase.SelectorFailed));
   }
 
   [Fact]
@@ -395,7 +429,7 @@ public class PresetSelectorServiceTests
 
     Assert.Equal(1, radio.StopScanCalls);
     Assert.True(
-      h.Log.Entries.IndexOf("StopScan") < h.Log.Entries.IndexOf("SetBand:FM"),
+      h.Log.Entries.IndexOf("StopScan") < h.Log.Entries.IndexOf("TuneInBand:FM:90300000"),
       "the scan has to stop before the tune, not after it");
   }
 
@@ -421,20 +455,40 @@ public class PresetSelectorServiceTests
   }
 
   [Fact]
-  public void Recall_WhenSetFrequencyThrows_PublishesFailed_AndDoesNotRethrow()
+  public void Recall_WhenTheTuneThrows_PublishesFailed_AndDoesNotRethrow()
   {
     // SDRRadioAudioSource throws ArgumentOutOfRangeException when the receiver rejects a value.
     // Without the catch this would be an unobserved task exception and the user would be left with
-    // silence and no card.
+    // silence and no card. Both fakes are told to throw, whatever the preset: the in-band tune (as
+    // for a frequency outside the band), and then the by-frequency fallback (as for one no band
+    // contains).
     using var h = new Harness();
     var preset = h.Bank.Seed("KEXP", RadioBand.FM, 90_300_000);
     var radio = h.ActiveRadio(RadioBand.FM, 94_900_000);
+    radio.TuneInBandThrows = new ArgumentOutOfRangeException("frequency");
     radio.SetFrequencyThrows = new ArgumentOutOfRangeException("frequency");
 
     h.Recall(preset);
 
     var failed = Assert.Single(h.Hud.OfPhase(EncoderHudPhase.SelectorFailed));
     Assert.Equal("Could not tune that station", failed.PrimaryText);
+  }
+
+  [Fact]
+  public void Recall_WhenTheTunerRefusesTheInBandTune_DoesNotRetryByFrequency()
+  {
+    // AUD-108 review: only an out-of-band frequency falls back. A refusal is a device fault, and a
+    // second band switch and tune on a faulting device would only fail again.
+    using var h = new Harness();
+    var preset = h.Bank.Seed("KEXP", RadioBand.FM, 90_300_000);
+    var radio = h.ActiveRadio(RadioBand.FM, 94_900_000);
+    radio.TuneInBandThrows = new Radio.Core.Exceptions.TunerRefusedException("refused");
+
+    h.Recall(preset);
+
+    Assert.Equal(new[] { "TuneInBand:FM:90300000" }, h.Log.Entries.ToArray());
+    var failed = Assert.Single(h.Hud.OfPhase(EncoderHudPhase.SelectorFailed));
+    Assert.Equal("The tuner refused that station", failed.PrimaryText);
   }
 
   [Fact]

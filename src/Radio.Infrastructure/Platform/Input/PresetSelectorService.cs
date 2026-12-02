@@ -6,6 +6,7 @@ using Radio.Core.Exceptions;
 using Radio.Core.Interfaces.Audio;
 using Radio.Core.Interfaces.Input;
 using Radio.Core.Models.Audio;
+using Radio.Infrastructure.Audio.Services;
 
 namespace Radio.Infrastructure.Platform.Input;
 
@@ -406,8 +407,8 @@ public sealed class PresetSelectorService : IDisposable
   /// <para>
   /// Not routed through <c>POST /api/radio/presets/{id}/load</c>: that endpoint resolves the tuner
   /// with <c>GetActiveRadioSource()</c> and returns 400 when radio is not already active — which is
-  /// exactly the case this knob exists to serve. The steps below are the same three the endpoint
-  /// performs, preceded by the source switch it cannot do.
+  /// exactly the case this knob exists to serve. The tune below is the endpoint's (stop a scan, then
+  /// one <c>RadioBandSwitch.TuneAsync</c>), preceded by the source switch it cannot do.
   /// </para>
   /// </summary>
   private async Task RecallAsync(EncoderSelectorRow row)
@@ -454,8 +455,9 @@ public sealed class PresetSelectorService : IDisposable
         await radio.StopScanAsync();
       }
 
-      await radio.SetBandAsync(preset.Band);
-      await radio.SetFrequencyAsync(new Frequency((long)preset.Frequency));
+      // AUD-108: one tune in the preset's band. Setting the band and then the frequency inferred the
+      // band from the frequency, so a VHF preset inside FM, AIR or WB recalled onto that band.
+      await RadioBandSwitch.TuneAsync(radio, preset.Band, new Frequency((long)preset.Frequency), _logger);
 
       // Recall is also a tune, so the band memory learns from it the same way a knob turn does.
       await _bandMemoryFactory().SetAsync(preset.Band, new Frequency((long)preset.Frequency));
@@ -478,7 +480,8 @@ public sealed class PresetSelectorService : IDisposable
     catch (Exception ex)
     {
       // Deliberately not narrowed. SDRRadioAudioSource throws ArgumentOutOfRangeException from
-      // SetFrequencyAsync and ArgumentException for an unsupported band from SetBandAsync, and an
+      // SetFrequencyAsync (reached when the preset's frequency is outside its band) and
+      // ArgumentException for an unsupported band from TuneInBandAsync, and an
       // unobserved task exception here would leave the user in silence with a spinner up.
       _logger.LogError(ex, "Error recalling preset {Id}", id);
       PublishFailed(row, "Could not tune that station");
