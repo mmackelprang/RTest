@@ -1317,13 +1317,17 @@ that can be the echo of our own pause, so an app closed while the console was aw
 namespace matching, not a compiler dependency graph.** They say where code sits and which folders name
 which; they do not prove that a folder could build without another.
 
-- `Radio.Infrastructure` is about 62k lines, 59% of non-test `src/`. By folder: `Audio/Services` 11.4k,
+- `Radio.Infrastructure` is about 62k lines of C#: 46% of `src/**/*.cs` (134k), or 59% leaving out
+  `Radio.Web` and `RTLSDRCore` (105k). By folder: `Audio/Services` 11.4k,
   `Audio/Sources` 9.8k, `Platform/Bluetooth` + `Bluetooth` 10.2k, `Audio/Outputs` 8.7k, `Audio/SoundFlow`
   7.2k, `Platform/Input` 4.9k, `Audio/Fingerprinting` 1.5k, `Audio/Visualization` 1.2k, `Weather` +
   `Display` 2.2k.
 - `Audio/Services` and `Audio/Sources` name each other. `Audio/SoundFlow` is the hub: Services, Sources,
-  Outputs, Diagnostics and Bluetooth all use it. Visualization, Input, Weather and Display are named only
-  by `DependencyInjection`.
+  Outputs, Diagnostics and Bluetooth all use it. Inside Infrastructure, Visualization, Input and Weather
+  are named only by `DependencyInjection`, and Display by nothing (`Radio.API`'s `Program.cs` registers
+  it); `Radio.API` names all four. ⚠ That is the **inbound** direction only. Outbound, `Platform/Input`
+  calls `Audio/Services` (`RadioBandSwitch`, from `PresetSelectorService` and `SourceSelectorService`), so
+  Input is not a leaf until band switching moves (found by `ARCH-1`'s pre-merge review).
 - `Radio.Infrastructure` builds two target frameworks on Windows (`net10.0` and
   `net10.0-windows10.0.19041.0`) only for WinRT Bluetooth. That is why the Windows build baseline (46
   warnings) differs from Linux (32).
@@ -1334,7 +1338,8 @@ which; they do not prove that a folder could build without another.
   TTS, fingerprint repositories, presets, play history.
 - `Radio.Fingerprinting`, described as a standalone package, uses `Radio.Core` in 8 files, so it is not
   standalone.
-- `Radio.Infrastructure.Tests` is the long pole: 2,739 tests, 3m15s on Windows, 47s on Linux.
+- `Radio.Infrastructure.Tests` is the long pole: 2,751 tests at `c94c493`, 3m13s on Windows (`ARCH-1`'s
+  gate run) and under a minute on Linux (47–48 s in recent gate runs).
 
 **Decision:** Split the code into components with project references inside this repo. Target shape:
 
@@ -1358,7 +1363,8 @@ consumes it.
 2. `ARCH-2`: Windows Bluetooth into its own project, so Infrastructure is single-TFM; re-measure the
    Windows warning baseline.
 3. `ARCH-3`: carve out the leaves only DI uses (Visualization, Input, Weather/Display, then Cast), each
-   with its tests split out of `Radio.Infrastructure.Tests`.
+   with its tests split out of `Radio.Infrastructure.Tests`. Input's outward edge to `RadioBandSwitch`
+   (above) has to be resolved in that row's plan first.
 4. `ARCH-4`: Recognition standalone — `Radio.Fingerprinting` gets its own small contracts and the host
    adapts them to `Radio.Core`.
 5. `ARCH-5`: the audio core — contracts out of `Radio.Core`, the Sources ↔ Services cycle broken,

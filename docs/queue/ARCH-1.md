@@ -20,7 +20,7 @@ First of five: `ARCH-1` → `ARCH-2` → `ARCH-3` → `ARCH-4` → `ARCH-5`. No 
 
 ## Outcome (2026-12-02)
 
-✅🔬 **Shipped in [#PR](https://github.com/mmackelprang/RTest/pull/PR), not deployed.** Measured on Windows
+✅🔬 **Shipped in [#833](https://github.com/mmackelprang/RTest/pull/833), not deployed.** Measured on Windows
 (SDK 10.0.400) unless a line says Linux, one run at a time.
 
 ### 1. Web → Infrastructure
@@ -66,9 +66,9 @@ ones, and its `runtimeconfig.json` lost `Microsoft.WindowsDesktop.App`, which `N
 
 | Reference | Used? | Done |
 |---|---|---|
-| `Radio.Fingerprinting.Tests` → `Radio.Infrastructure` | **Yes.** 10 files import `Radio.Infrastructure.Audio.Fingerprinting[.Data]` (the SQLite repositories, `SongRecRecognitionService`, `MetadataLookupService`, the background identification service). Those types live in Infrastructure. | Kept. Moving them is `ARCH-4`. |
+| `Radio.Fingerprinting.Tests` → `Radio.Infrastructure` | **Yes, for one type.** `FingerprintDbContext` (`src/Radio.Infrastructure/Audio/Fingerprinting/Data/`), the `IFingerprintDataConnection` implementation the SQLite repository tests open, used in 5 files. Five more files import `Radio.Infrastructure.Audio.Fingerprinting` (only type: `SoundFlowAudioTap`) and use nothing from it. The repositories and services under test already live in `Radio.Fingerprinting`. | Kept. Moving `FingerprintDbContext` is `ARCH-4`. |
 | `Radio.Configuration.Tests` → `Radio.Fingerprinting` | **Yes.** `SqliteConfigurationProviderTests` binds `Radio.Fingerprinting.FingerprintingOptions` through the SQLite bridge and `IOptionsMonitor` (the `UseShazamForAllSources` regression). | Kept. A test-local options type would do; that is a test rewrite, not a reference trim. |
-| `Radio.IntegrationTests` → `Radio.Configuration`, `Radio.Fingerprinting` | No code names either namespace. | Kept. Both also arrive through its `Radio.API` and `Radio.Infrastructure` references, so removing them changes no build. |
+| `Radio.IntegrationTests` → `Radio.Configuration`, `Radio.Fingerprinting` | **No.** No code names either namespace. | **Removed.** Both still arrive through its `Radio.API` and `Radio.Infrastructure` references, so the build and the test run are unchanged; the project file now lists what it uses. |
 
 Every other test project's references are used.
 
@@ -78,7 +78,7 @@ Every other test project's references are used.
 |---|---|---|
 | `Web.slnf` | Core, Configuration, Web, Web.Tests, RTLSDRCore (Web.Tests' dependency) | 0 errors, 8 warnings |
 | `Tuner.slnf` | RTLSDRCore + tests | 0 errors, 0 warnings |
-| `Libraries.slnf` | Core, RTLSDRCore, AudioAnalysis, Metrics, Configuration, Fingerprinting + four of their five test projects | 0 errors, 3 warnings |
+| `Libraries.slnf` | Core, RTLSDRCore, AudioAnalysis, Metrics, Configuration, Fingerprinting + `Radio.Core.Tests` and four of the five packages' test projects | 0 errors, 3 warnings |
 
 `Radio.Fingerprinting.Tests` is **not** in `Libraries.slnf`: it references Infrastructure (above), so it
 would pull the whole audio stack into the filter. It joins when `ARCH-4` makes it standalone.
@@ -104,7 +104,8 @@ Local, Windows: the Release `Radio.Web` started from the project directory as `d
 `ASPNETCORE_ENVIRONMENT=Development`. Up in about 1 s. `GET /api/health/version` 200 (JSON, `assemblyName`
 `Radio.Web`), `GET /` 200 `text/html`, `GET /api/nope` 404 `application/problem+json`. Both Serilog sinks
 wrote: the console sink to stdout and the file sink to `logs/web-<date>.txt`. No exception or load failure in
-the output. The one Warning is the existing `HttpsRedirectionMiddleware: Failed to determine the https port`.
+the output. Two Warnings, both expected for a fresh local run: `HttpsRedirectionMiddleware: Failed to
+determine the https port` (no HTTPS endpoint) and `XmlKeyManager: No XML encryptor configured` (a new key ring).
 Stopped by PID. The Linux check is in the PR body.
 
 ⚠ **Box check outstanding (owner's call to deploy):** after a deploy, `radio-web` is active, `/api/health/version`

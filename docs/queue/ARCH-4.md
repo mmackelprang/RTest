@@ -8,11 +8,13 @@ yet; this dossier is the scope the owner approved.
 ## Why
 
 `Radio.Fingerprinting` is described and packed as a standalone package, but uses `Radio.Core` in 8 files
-(2026-12-02, namespace matching). Its tests, `Radio.Fingerprinting.Tests`, reference `Radio.Infrastructure`:
-10 files import `Radio.Infrastructure.Audio.Fingerprinting[.Data]` (the SQLite repositories,
-`SongRecRecognitionService`, `MetadataLookupService`, the background identification service), because those
-types live in Infrastructure ([`ARCH-1`](ARCH-1.md) § Test-project references). So the package cannot be
-built or tested without the console.
+(2026-12-02, namespace matching). Its tests, `Radio.Fingerprinting.Tests`, reference `Radio.Infrastructure`
+for **one type**: `FingerprintDbContext` (`src/Radio.Infrastructure/Audio/Fingerprinting/Data/`), the
+`IFingerprintDataConnection` implementation the SQLite repository tests open, in 5 files. Five more files
+import `Radio.Infrastructure.Audio.Fingerprinting`, whose only type is `SoundFlowAudioTap`, and use nothing
+from it. The repositories and services under test already live in `Radio.Fingerprinting`
+([`ARCH-1`](ARCH-1.md) § Test-project references, corrected by its pre-merge review). So the edge is small,
+but the package still needs `Radio.Core` to build and the console's Infrastructure to be tested.
 
 ## Scope
 
@@ -21,7 +23,9 @@ built or tested without the console.
    (target name in ADR-037: `Radio.Recognition`; rename or not is the plan's call). The tap adapter
    (`SoundFlowAudioTap`) stays with the host or the engine.
 3. The host adapts the package's contracts to `Radio.Core`.
-4. `Radio.Fingerprinting.Tests` drops its `Radio.Infrastructure` reference, and joins `Libraries.slnf`.
+4. `Radio.Fingerprinting.Tests` drops its `Radio.Infrastructure` reference (move `FingerprintDbContext`
+   into the package or give the tests their own connection; delete the dead usings), and joins
+   `Libraries.slnf`.
 
 ## Constraints
 
