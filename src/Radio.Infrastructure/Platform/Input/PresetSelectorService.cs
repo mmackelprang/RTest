@@ -407,8 +407,8 @@ public sealed class PresetSelectorService : IDisposable
   /// <para>
   /// Not routed through <c>POST /api/radio/presets/{id}/load</c>: that endpoint resolves the tuner
   /// with <c>GetActiveRadioSource()</c> and returns 400 when radio is not already active — which is
-  /// exactly the case this knob exists to serve. The steps below are the same three the endpoint
-  /// performs, preceded by the source switch it cannot do.
+  /// exactly the case this knob exists to serve. The tune below is the endpoint's (stop a scan, then
+  /// one <c>RadioBandSwitch.TuneAsync</c>), preceded by the source switch it cannot do.
   /// </para>
   /// </summary>
   private async Task RecallAsync(EncoderSelectorRow row)
@@ -481,7 +481,7 @@ public sealed class PresetSelectorService : IDisposable
     {
       // Deliberately not narrowed. SDRRadioAudioSource throws ArgumentOutOfRangeException from
       // SetFrequencyAsync (reached when the preset's frequency is outside its band) and
-      // ArgumentException for an unsupported band from TuneInBandAsync and SetBandAsync, and an
+      // ArgumentException for an unsupported band from TuneInBandAsync, and an
       // unobserved task exception here would leave the user in silence with a spinner up.
       _logger.LogError(ex, "Error recalling preset {Id}", id);
       PublishFailed(row, "Could not tune that station");

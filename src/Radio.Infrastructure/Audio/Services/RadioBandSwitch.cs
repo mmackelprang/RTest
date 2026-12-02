@@ -130,7 +130,8 @@ public static class RadioBandSwitch
   /// <para>
   /// The step follows <see cref="IRadioControl.TuneInBandAsync"/>: the band's default when the band
   /// changes or the current step is not one the band allows, otherwise kept. (The old pair reset it on
-  /// every recall, since <see cref="IRadioControl.SetBandAsync"/> does.) Tuner exceptions propagate.
+  /// every recall, since <see cref="IRadioControl.SetBandAsync"/> does.) Every other tuner exception
+  /// propagates, so a tuner that refuses the in-band tune is not retried by frequency.
   /// </para>
   /// </remarks>
   /// <param name="radio">The tuner.</param>

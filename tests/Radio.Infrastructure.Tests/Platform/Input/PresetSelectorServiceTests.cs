@@ -459,8 +459,9 @@ public class PresetSelectorServiceTests
   {
     // SDRRadioAudioSource throws ArgumentOutOfRangeException when the receiver rejects a value.
     // Without the catch this would be an unobserved task exception and the user would be left with
-    // silence and no card. Both tunes throw here: the in-band one (a frequency outside the band),
-    // and then the by-frequency fallback (one no band contains).
+    // silence and no card. Both fakes are told to throw, whatever the preset: the in-band tune (as
+    // for a frequency outside the band), and then the by-frequency fallback (as for one no band
+    // contains).
     using var h = new Harness();
     var preset = h.Bank.Seed("KEXP", RadioBand.FM, 90_300_000);
     var radio = h.ActiveRadio(RadioBand.FM, 94_900_000);
@@ -471,6 +472,23 @@ public class PresetSelectorServiceTests
 
     var failed = Assert.Single(h.Hud.OfPhase(EncoderHudPhase.SelectorFailed));
     Assert.Equal("Could not tune that station", failed.PrimaryText);
+  }
+
+  [Fact]
+  public void Recall_WhenTheTunerRefusesTheInBandTune_DoesNotRetryByFrequency()
+  {
+    // AUD-108 review: only an out-of-band frequency falls back. A refusal is a device fault, and a
+    // second band switch and tune on a faulting device would only fail again.
+    using var h = new Harness();
+    var preset = h.Bank.Seed("KEXP", RadioBand.FM, 90_300_000);
+    var radio = h.ActiveRadio(RadioBand.FM, 94_900_000);
+    radio.TuneInBandThrows = new Radio.Core.Exceptions.TunerRefusedException("refused");
+
+    h.Recall(preset);
+
+    Assert.Equal(new[] { "TuneInBand:FM:90300000" }, h.Log.Entries.ToArray());
+    var failed = Assert.Single(h.Hud.OfPhase(EncoderHudPhase.SelectorFailed));
+    Assert.Equal("The tuner refused that station", failed.PrimaryText);
   }
 
   [Fact]
