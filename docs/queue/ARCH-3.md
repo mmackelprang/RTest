@@ -9,7 +9,7 @@ yet; this dossier is the scope the owner approved.
 
 | Slice | Scope | State |
 |---|---|---|
-| **3a** | `Radio.Audio.Dsp` (scope item 1) and Weather/Display (item 3) | Branch `refactor/arch-3a-dsp-weather-display`, PR open, not merged. Outcome below. |
+| **3a** | `Radio.Audio.Dsp` (scope item 1) and Weather/Display (item 3) | Branch `refactor/arch-3a-dsp-weather-display`, [#835](https://github.com/mmackelprang/RTest/pull/835) open, not merged. Outcome below. |
 | **3b** | `Radio.Input` (item 2) | Not started. Its `RadioBandSwitch` edge (Why, above) has to be resolved first. |
 | **3c** | `Radio.Audio.Cast` (item 4) | Not started. |
 
