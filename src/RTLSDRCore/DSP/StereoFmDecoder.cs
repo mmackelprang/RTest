@@ -51,10 +51,14 @@ public class StereoFmDecoder
   private bool _pilotLocked;
 
   /// <summary>
-  /// The verdict's smoothing time constant, in seconds (AUD-109). At 25 ms, composite noise never
-  /// reached the acquire share in <c>PilotLockTests</c> (largest seen about 0.2 against 0.5), where at
-  /// 10 ms it reached 0.3 and a weak stereo station flapped; and an 8–10 % pilot still locks inside
-  /// the receiver's first 16384-sample block (68 ms at 240 kS/s).
+  /// The verdict's smoothing time constant, in seconds (AUD-109). Chosen in an exploration run while
+  /// building AUD-109 (white composite noise, RMS 0.5–4, 120 s, readings every 64 samples): at 25 ms
+  /// the noise's in-phase share peaked near 0.2 against the 0.5 needed to acquire and never acquired,
+  /// where at 10 ms it peaked near 0.3 and an 8 % pilot under composite noise flapped between stereo
+  /// and mono. How soon a pilot locks is set mostly by the PLL's pull-in, not by this: in the same
+  /// exploration an 8–10 % pilot locked in 13–16 ms when it started nearly in phase with the PLL, and
+  /// in up to about 360 ms (the sixth 68 ms block) when it started nearly opposite
+  /// (<c>PilotLockTests</c> asserts within six blocks over the starting phase).
   /// </summary>
   internal const float LockTimeConstantSeconds = 0.025f;
 
@@ -80,8 +84,8 @@ public class StereoFmDecoder
 
   /// <summary>
   /// Once locked, lock is kept while the in-phase share stays at or above this (hysteresis; see
-  /// <see cref="AcquireCoherence"/>). Above the largest share composite noise reached in the tests,
-  /// so a stale lock on noise is still released.
+  /// <see cref="AcquireCoherence"/>). In the AUD-109 exploration an 8 % pilot under composite noise
+  /// RMS 0.6 flapped once in 20 s with 0.3 here and not at all with 0.25.
   /// </summary>
   internal const float ReleaseCoherence = 0.25f;
 
@@ -93,8 +97,24 @@ public class StereoFmDecoder
   /// weak stereo station near the line does not flap between stereo and mono. Both are read from
   /// averages over <see cref="LockTimeConstantSeconds"/>, evaluated every sample.
   /// Before AUD-109 this was "band energy above 0.01", which noise on an empty channel exceeds.
+  /// <para>
+  /// It depends on the PLL holding the pilot, and the PLL's hold-in range is a few hertz (its loop
+  /// gain scales with the pilot's amplitude). In the AUD-109 exploration an 8 % pilot 2.5 Hz off
+  /// 19 kHz still locked (share 0.37) and one 3 Hz off flapped; a 10 % pilot 3 Hz off held at 0.42.
+  /// A pilot further off than that (a broadcaster out of tolerance, or a front end whose crystal is
+  /// tens of ppm off) reads mono, where before AUD-109 it read stereo with poor separation.
+  /// </para>
   /// </summary>
   public bool StereoDetected => _pilotLocked;
+
+  /// <summary>
+  /// Whether the acquire condition (<see cref="AcquireInPhase"/> and <see cref="AcquireCoherence"/>)
+  /// holds on the verdict's averages right now, whatever the hysteresis is holding. The FM
+  /// acquisition watchdog counts this, not <see cref="StereoDetected"/>, when it records a frequency
+  /// as locked, so a station held only by the lower release values is not recorded (AUD-109 review).
+  /// </summary>
+  internal bool PilotAtAcquireLevel =>
+    _lockInPhase >= AcquireInPhase && _lockInPhase >= AcquireCoherence * _lockStrength;
 
   /// <summary>
   /// The energy in the 19 kHz pilot band (smoothed absolute value of the band-pass output, ~4 ms).
@@ -143,7 +163,9 @@ public class StereoFmDecoder
     _pllFrequency = _pllCenterFrequency;
     _pllPhase = 0;
 
-    // PLL loop bandwidth ~50 Hz — fast enough to acquire, narrow enough to reject noise
+    // Loop coefficients derived from a 50 Hz design bandwidth. The phase detector's gain is the
+    // pilot's amplitude (A/2), so with an 8–10 % pilot the effective loop is far narrower than 50 Hz,
+    // and the frequency integrator (_pllBeta, added in Hz) barely moves: hold-in is a few hertz.
     _pllBandwidth = 50f;
     var omega = 2.0f * MathF.PI * _pllBandwidth / sampleRate;
     var dampingFactor = 0.707f; // critically damped
@@ -194,7 +216,7 @@ public class StereoFmDecoder
       }
       else
       {
-        _pilotLocked = _lockInPhase >= AcquireInPhase && _lockInPhase >= AcquireCoherence * _lockStrength;
+        _pilotLocked = PilotAtAcquireLevel;
       }
 
       var pllCos = MathF.Cos(_pllPhase);

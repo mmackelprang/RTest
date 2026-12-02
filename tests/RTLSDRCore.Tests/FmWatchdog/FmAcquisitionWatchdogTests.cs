@@ -23,11 +23,11 @@ public class FmAcquisitionWatchdogTests
 
   /// <summary>Feeds blocks until one closes the window; returns its outcome (null when none closed within 10 blocks).</summary>
   private static FmAcquisitionOutcome? Feed(FmAcquisitionWatchdog w, int generation, bool pilot, bool rds = false,
-    float signal = 0.5f, long frequencyHz = Station)
+    float signal = 0.5f, long frequencyHz = Station, bool? atAcquireLevel = null)
   {
     for (int i = 0; i < 10; i++)
     {
-      FmAcquisitionOutcome? outcome = w.Observe(generation, frequencyHz, Block, pilot, rds, signal);
+      FmAcquisitionOutcome? outcome = w.Observe(generation, frequencyHz, Block, pilot, rds, signal, atAcquireLevel ?? pilot);
       if (outcome is not null)
       {
         return outcome;
@@ -53,8 +53,8 @@ public class FmAcquisitionWatchdogTests
     FmAcquisitionWatchdog w = NewWatchdog();
     w.BeginStart(Station, 1, "start-up", byRecovery: false);
 
-    Assert.Null(w.Observe(1, Station, Block, pilot: true, rdsSynced: false, signal: 0.5f));
-    FmAcquisitionOutcome? outcome = w.Observe(1, Station, Block, pilot: true, rdsSynced: true, signal: 0.5f);
+    Assert.Null(w.Observe(1, Station, Block, pilot: true, rdsSynced: false, signal: 0.5f, pilotAtAcquireLevel: true));
+    FmAcquisitionOutcome? outcome = w.Observe(1, Station, Block, pilot: true, rdsSynced: true, signal: 0.5f, pilotAtAcquireLevel: true);
 
     Assert.NotNull(outcome);
     Assert.Equal(FmAcquisitionKind.Start, outcome.Kind);
@@ -134,8 +134,8 @@ public class FmAcquisitionWatchdogTests
     int g = MakeKnown(w);
     for (int i = 0; i < 20; i++)
     {
-      Assert.Null(w.Observe(g + i, Station, Block, pilot: false, rdsSynced: false, signal: 0.5f));
-      Assert.Null(w.Observe(g + i, Station, Block, pilot: false, rdsSynced: false, signal: 0.5f));
+      Assert.Null(w.Observe(g + i, Station, Block, pilot: false, rdsSynced: false, signal: 0.5f, pilotAtAcquireLevel: false));
+      Assert.Null(w.Observe(g + i, Station, Block, pilot: false, rdsSynced: false, signal: 0.5f, pilotAtAcquireLevel: false));
     }
     Assert.Equal(0, w.EpisodeStep);
   }
@@ -149,7 +149,7 @@ public class FmAcquisitionWatchdogTests
     MakeKnown(w);
     for (int i = 0; i < 50; i++)
     {
-      Assert.Null(w.Observe(1, Station, Block, pilot: false, rdsSynced: false, signal: 0.5f));
+      Assert.Null(w.Observe(1, Station, Block, pilot: false, rdsSynced: false, signal: 0.5f, pilotAtAcquireLevel: false));
     }
   }
 
@@ -204,12 +204,26 @@ public class FmAcquisitionWatchdogTests
     // so the acquisition is not a miss.
     FmAcquisitionWatchdog w = NewWatchdog();
     w.BeginStart(Station, 1, "band change", byRecovery: false);
-    Assert.Null(w.Observe(1, Station, Block, pilot: true, rdsSynced: false, signal: 0.5f));
-    Assert.Null(w.Observe(1, Station, Block, pilot: false, rdsSynced: false, signal: 0.5f));
-    FmAcquisitionOutcome? outcome = w.Observe(1, Station, Block, pilot: true, rdsSynced: false, signal: 0.5f);
+    Assert.Null(w.Observe(1, Station, Block, pilot: true, rdsSynced: false, signal: 0.5f, pilotAtAcquireLevel: true));
+    Assert.Null(w.Observe(1, Station, Block, pilot: false, rdsSynced: false, signal: 0.5f, pilotAtAcquireLevel: false));
+    FmAcquisitionOutcome? outcome = w.Observe(1, Station, Block, pilot: true, rdsSynced: false, signal: 0.5f, pilotAtAcquireLevel: true);
 
     Assert.NotNull(outcome);
     Assert.False(outcome.Missed);
+    Assert.False(w.IsKnownLocked(Station));
+  }
+
+  [Fact]
+  public void APilotHeldOnlyByHysteresis_IsHealthy_ButDoesNotMakeAStationKnown()
+  {
+    // AUD-109 review: a marginal station that acquired once and is then held by the decoder's lower
+    // release values is a pilot (stereo plays), but must not be recorded, or a later tune that fails to
+    // re-acquire would be "recovered" while it is still listenable in mono.
+    FmAcquisitionWatchdog w = NewWatchdog();
+    w.BeginStart(Station, 1, "band change", byRecovery: false);
+    FmAcquisitionOutcome? held = Feed(w, 1, pilot: true, atAcquireLevel: false);
+
+    Assert.False(held!.Missed);
     Assert.False(w.IsKnownLocked(Station));
   }
 

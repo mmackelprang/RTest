@@ -70,15 +70,36 @@ public class PilotLockTests
   }
 
   [Theory]
+  [InlineData(0.08f, 1.5708)]   // a quarter turn off the PLL's starting phase
+  [InlineData(0.08f, 2.3562)]
+  [InlineData(0.08f, 2.9416)]   // nearly opposite: the slowest pull-in
+  [InlineData(0.08f, -1.5708)]
+  [InlineData(0.1f, 2.9416)]
+  public void ABroadcastPilot_AtAnyStartingPhase_LocksWithinSixBlocks_AndStaysLocked(float pilot, double phase)
+  {
+    // The test above starts the pilot nearly in phase with the PLL (its best case). The PLL's pull-in,
+    // not the verdict's smoothing, sets how long a pilot that starts out of phase takes (AUD-109 review).
+    Func<long, float> noise = Noise(0.3, 5);
+    var readings = Run(n => pilot * MathF.Sin((float)(2 * Math.PI * 19_000 * n / Rate + phase))
+      + 0.5f * MathF.Sin(2 * MathF.PI * 1_000 * n / Rate) + noise(n));
+
+    int first = readings.FindIndex(r => r.Locked);
+    Assert.True(first >= 0 && readings[first].N <= 6L * Block, first < 0 ? "never locked" : $"first locked at {readings[first].N} samples");
+    Assert.All(readings.Skip(first), r => Assert.True(r.Locked, Describe(r)));
+  }
+
+  [Theory]
   [InlineData(0.5)]
   [InlineData(0.92)]   // an empty channel: phase steps uniform over ±π read ±1.6 on the WFM scale, RMS 0.92
   [InlineData(2.0)]
   [InlineData(4.0)]
-  public void DiscriminatorNoise_IsNeverLocked_AtAnyReading_OverTwentySeeds(double rms)
+  public void DiscriminatorNoise_IsNeverLocked_AtAnyReading_OverTenSeeds(double rms)
   {
+    // Ten seeds of 3 s keep each case well under the 5 s test budget; the time constant was chosen on
+    // a longer exploration (see StereoFmDecoder.LockTimeConstantSeconds).
     int locked = 0;
     float worstShare = 0;
-    for (int seed = 1; seed <= 20; seed++)
+    for (int seed = 1; seed <= 10; seed++)
     {
       var readings = Run(Noise(rms, seed));
       locked += readings.Count(r => r.Locked);

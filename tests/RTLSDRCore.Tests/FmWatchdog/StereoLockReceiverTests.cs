@@ -63,6 +63,8 @@ public class StereoLockReceiverTests
   [InlineData(0.3f)]   // weaker: carrier 0.5 under noise 0.3
   public void AStereoStation_IsStereoFromTheFirstBlock(float noiseRms)
   {
+    // SyntheticRf's pilot starts nearly in phase with a new decoder's PLL, its fastest case; pilots
+    // that start out of phase take up to six blocks (PilotLockTests).
     SyntheticRf rf = new() { NoiseRms = noiseRms };
     rf.Transmitters.Add(StereoStation);
 

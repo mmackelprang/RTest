@@ -100,10 +100,11 @@ public partial class RadioReceiver
     }
 
     // AUD-109: the pilot the watchdog sees is the decoder's lock verdict, the same one that switches
-    // the stereo matrix and reports isStereo, not band energy.
+    // the stereo matrix and reports isStereo, not band energy. Recording a frequency as locked takes
+    // the stricter acquire level, which the hysteresis does not hold up.
     FmAcquisitionOutcome? outcome = FmWatchdog.Observe(
       tuneGeneration, _currentFrequencyHz, samples.Length, stereo.StereoDetected, rds?.IsSynchronized ?? false,
-      _lastSignalStrength);
+      _lastSignalStrength, stereo.PilotAtAcquireLevel);
     if (outcome is null)
     {
       return;
