@@ -1315,6 +1315,11 @@ that can be the echo of our own pause, so an app closed while the console was aw
 **Date:** 2026-12-02
 **Status:** Accepted (owner approval 2026-12-02). Executed as queue rows `ARCH-1`…`ARCH-5`, one PR each.
 `ARCH-1` ships with this record.
+**Amended 2026-12-02 (`ARCH-3a`):** `ARCH-3` ships as three PRs by owner decision (3a Dsp + Weather/Display,
+3b Input, 3c Cast). `Radio.Audio.Dsp` holds Visualization only; `Radio.AudioAnalysis` stays a separate package
+beside it, because no code crosses between them and merging would give that zero-dependency package a
+`Radio.Core` dependency (`ARCH-3` dossier). Weather and Display became two projects, `Radio.Weather` and
+`Radio.Display`.
 
 **Context:** Measured 2026-12-02 on `main` `c94c493`. ⚠ **The figures are line counts and `using` /
 namespace matching, not a compiler dependency graph.** They say where code sits and which folders name

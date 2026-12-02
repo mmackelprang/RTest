@@ -11,6 +11,7 @@ using Radio.Core.Interfaces;
 using Radio.Configuration.Bridge;
 using Radio.Infrastructure.DependencyInjection;
 using Radio.Metrics;
+using Radio.Weather;
 using Scalar.AspNetCore;
 using Serilog;
 
@@ -126,7 +127,7 @@ builder.Services.AddWindowsBluetooth();
 builder.Services.AddRadioServices();
 // Weather (NWS) service backing the sleep-screen 3-day forecast. Registers
 // IWeatherService + IMemoryCache + named HttpClients ("nws", "weather-zippopotam")
-// and binds Display:Weather → WeatherDisplayOptions. See ADR-022.
+// and binds Display:Weather → WeatherDisplayOptions. See ADR-022. Lives in Radio.Weather (ARCH-3a).
 builder.Services.AddRadioWeather(builder.Configuration);
 
 // GV media fetch + bounded on-disk cache + the API-side X-RotaryPhone-Auth handler (ADR-029 D3/D8).
@@ -157,19 +158,19 @@ builder.Services.Configure<Radio.Core.Configuration.PanelPowerOptions>(
   builder.Configuration.GetSection(Radio.Core.Configuration.PanelPowerOptions.SectionName));
 if (OperatingSystem.IsLinux())
 {
-  builder.Services.AddSingleton<Radio.Infrastructure.Platform.Display.IPanelPowerControl,
-    Radio.Infrastructure.Platform.Display.MutterPanelPowerControl>();
-  builder.Services.AddSingleton(sp => new Radio.Infrastructure.Platform.Display.PanelPowerService(
-    sp.GetRequiredService<ILogger<Radio.Infrastructure.Platform.Display.PanelPowerService>>(),
+  builder.Services.AddSingleton<Radio.Display.IPanelPowerControl,
+    Radio.Display.MutterPanelPowerControl>();
+  builder.Services.AddSingleton(sp => new Radio.Display.PanelPowerService(
+    sp.GetRequiredService<ILogger<Radio.Display.PanelPowerService>>(),
     sp.GetRequiredService<Microsoft.Extensions.Options.IOptionsMonitor<Radio.Core.Configuration.PanelPowerOptions>>(),
     sp.GetRequiredService<ISleepService>(),
-    sp.GetRequiredService<Radio.Infrastructure.Platform.Display.IPanelPowerControl>(),
+    sp.GetRequiredService<Radio.Display.IPanelPowerControl>(),
     sp.GetService<Radio.Core.Interfaces.Input.IRotaryEncoderService>(),
     sp.GetService<TimeProvider>()));
   builder.Services.AddSingleton<IPanelPowerService>(sp =>
-    sp.GetRequiredService<Radio.Infrastructure.Platform.Display.PanelPowerService>());
+    sp.GetRequiredService<Radio.Display.PanelPowerService>());
   builder.Services.AddHostedService(sp =>
-    sp.GetRequiredService<Radio.Infrastructure.Platform.Display.PanelPowerService>());
+    sp.GetRequiredService<Radio.Display.PanelPowerService>());
 }
 
 // Add the audio engine initialization service (must run first)

@@ -2,7 +2,7 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Radio.Core.Configuration;
-using Radio.Infrastructure.Weather;
+using Radio.Weather;
 using Xunit;
 
 namespace Radio.IntegrationTests.Weather;

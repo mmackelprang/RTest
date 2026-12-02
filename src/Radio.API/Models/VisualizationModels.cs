@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Options;
 using Radio.Core.Configuration;
 using Radio.Core.Interfaces.Audio;
-using Radio.Infrastructure.Audio.Visualization;
+using Radio.Audio.Dsp.Visualization;
 
 namespace Radio.API.Models;
 

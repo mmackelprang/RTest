@@ -13,7 +13,7 @@ for **one type**: `FingerprintDbContext` (`src/Radio.Infrastructure/Audio/Finger
 `IFingerprintDataConnection` implementation the SQLite repository tests open, in 5 files. Five more files
 import `Radio.Infrastructure.Audio.Fingerprinting`, whose only type is `SoundFlowAudioTap`, and use nothing
 from it. The repositories and services under test already live in `Radio.Fingerprinting`
-([`ARCH-1`](ARCH-1.md) § Test-project references, corrected by its pre-merge review). So the edge is small,
+([`ARCH-1`](../../archive/queue/ARCH-1.md) § Test-project references, corrected by its pre-merge review). So the edge is small,
 but the package still needs `Radio.Core` to build and the console's Infrastructure to be tested.
 
 ## Scope

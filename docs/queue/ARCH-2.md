@@ -2,7 +2,7 @@
 
 [← Builder Queue index](../BUILDER_QUEUE.md)
 
-**Filed 2026-12-02** with [ADR-037](../decisions/DECISION-LOG.md). Depends on [`ARCH-1`](ARCH-1.md). No plan;
+**Filed 2026-12-02** with [ADR-037](../decisions/DECISION-LOG.md). Depends on [`ARCH-1`](../../archive/queue/ARCH-1.md). No plan;
 this dossier is the scope the owner approved. Outcome at the end.
 
 ## Why
@@ -44,7 +44,9 @@ new baseline is in `CLAUDE.md`, and both platforms' gates are green at their (ne
 
 ## Outcome (2026-12-02)
 
-✅🔬 **Shipped in [#834](https://github.com/mmackelprang/RTest/pull/834), not deployed.** Windows figures from SDK
+✅🔬 **Shipped in [#834](https://github.com/mmackelprang/RTest/pull/834); deployed 2026-12-02 (box on `5cff831`).
+Owner box checks passed except a phone connecting and playing, still outstanding (§ Box check, at the end).**
+Windows figures from SDK
 10.0.400, one run at a time, `main` `fc65ab7` against the branch. The linux-x64 publish changes (two
 unused assemblies leave it, see below), so the box gets a different `Radio.API` on its next deploy: hence 🔬.
 
@@ -184,5 +186,15 @@ order), `LinuxBluetoothService` / `IBluetoothService` / `ICaptureStreamSnapshotS
 `IPlatformBluetoothServiceFactory`. The linux-x64 publish diff run on Linux matched the one above (61 files,
 the same two libraries gone), and there the five unchanged project assemblies were byte-identical.
 
-⚠ **Box check outstanding (owner's call to deploy):** after a deploy, `/api/health/version` on `:5000` reports the
-merge SHA, `GET /api/bluetooth/status` answers as before, and a phone connects and plays through the console.
+*(As filed:)* ⚠ **Box check outstanding (owner's call to deploy):** after a deploy, `/api/health/version` on `:5000`
+reports the merge SHA, `GET /api/bluetooth/status` answers as before, and a phone connects and plays through the
+console.
+
+### Box check (owner, 2026-12-02, after deploying `5cff831`)
+
+- ✅ `/api/health/version` on `:5000` (and on `:5002`) reports `5cff831`; the deploy verified both. `radio-api` and
+  `radio-web` active; kiosk live (14 connections to `:5002`, `radio-kiosk` active).
+- ✅ `GET /api/bluetooth/status` on `:5000`: `isAvailable: true`, `state: On`, the paired phone listed. Not connected,
+  which is expected straight after the restart.
+- ⚠ **Outstanding (owner): a phone actually connects and plays through the console.** Until that is recorded the row
+  stays ✅🔬.

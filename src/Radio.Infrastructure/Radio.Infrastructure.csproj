@@ -37,7 +37,6 @@
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.3" />
     <PackageReference Include="SQLitePCLRaw.core" Version="3.0.3" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.0" />
-    <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="10.0.0" />
     <PackageReference Include="TagLibSharp" Version="2.3.0" />
     <!-- 2.6.x, not 2.1.0: 2.1.0's Linux "HID Manager" thread spun on its udev monitor socket — poll()
          reported POLLIN ~34,000 times a second and the socket was never read — costing radio-api a
@@ -49,6 +48,9 @@
     <PackageReference Include="Tmds.DBus" Version="0.93.0" />
   </ItemGroup>
   <ItemGroup>
+    <!-- ARCH-3a: AddVisualization (DependencyInjection/AudioServiceExtensions.cs) registers VisualizerService
+         from here. Radio.Audio.Dsp references Radio.Core only, so the edge runs one way. -->
+    <ProjectReference Include="..\Radio.Audio.Dsp\Radio.Audio.Dsp.csproj" />
     <ProjectReference Include="..\Radio.Configuration\Radio.Configuration.csproj" />
     <ProjectReference Include="..\Radio.Core\Radio.Core.csproj" />
     <ProjectReference Include="..\Radio.Fingerprinting\Radio.Fingerprinting.csproj" />

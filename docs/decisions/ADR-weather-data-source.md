@@ -230,6 +230,9 @@ load-bearing contract Designer and Builder need to honor.
 
 ### 2.4 Service boundaries
 
+*(Layout as written. Since `ARCH-3a` (2026-12-02) the `Radio.Infrastructure` part below, `AddRadioWeather`
+included, is the `src/Radio.Weather` project, and its tests are `tests/Radio.Weather.Tests`; see § 2.8.)*
+
 ```
 Radio.Core
   Models/
@@ -395,7 +398,7 @@ returns `null` to the page.
 
 ### 2.8 Testing strategy
 
-**Unit tests** (`tests/Radio.Infrastructure.Tests/Weather/`):
+**Unit tests** (`tests/Radio.Infrastructure.Tests/Weather/`; since `ARCH-3a`, `tests/Radio.Weather.Tests/`):
 
 - `NwsWeatherServiceTests` — mocked `HttpMessageHandler` returning canned
   `points` and `forecast` JSON fixtures. Assert:
@@ -485,7 +488,8 @@ This ADR does **not** cover and intentionally defers:
 - Zero new NuGet dependencies; everything is in the shared framework.
 - The `IWeatherService` interface is small enough that any future provider
   swap (Open-Meteo for international, OpenWeatherMap for richer data) is a
-  one-class change in `Radio.Infrastructure/Weather/`.
+  one-class change in `Radio.Infrastructure/Weather/` (since `ARCH-3a`, 2026-12-02:
+  `src/Radio.Weather/`).
 - The `Display:*` config namespace gives us a clean home for future
   display-related toggles that aren't audio-output-scoped.
 - Forecast data shape (with both °F and °C, with separate `IconKey`, with
