@@ -91,11 +91,11 @@ public sealed class SDRRadioAudioSourceStepValidationTests : IDisposable
   }
 
   [Fact]
-  public async Task Aud95_AFrequencyOnlyTuneIntoAnotherBand_KeepsTheOldStep_AndNothingThrows()
+  public async Task Aud95_AFrequencyOnlyTuneIntoAnotherBand_TakesTheNewBandsStep_AndNothingThrows()
   {
-    // AUD-102 does not absorb AUD-95: the old band's step survives a frequency-only band change.
-    // What this row guarantees is that validation does not make that path throw: the kept step is
-    // still used for stepping, and the next step change is validated against the new band.
+    // Until AUD-95 the old band's step survived a frequency-only band change (WB's 25 kHz on FM).
+    // The tune now resets it to the new band's default, and the next step change is validated
+    // against the new band.
     Assert.True(_receiver.SetBand(BandType.Weather, 162_400_000));
     SDRRadioAudioSource source = CreateSource();
     await source.SetFrequencyStepAsync(new Frequency(25_000)); // one of WB's steps
@@ -103,10 +103,10 @@ public sealed class SDRRadioAudioSourceStepValidationTests : IDisposable
     await source.SetFrequencyAsync(new Frequency(101_500_000));
 
     Assert.Equal(BandType.FM, _receiver.CurrentBand.Type);
-    Assert.Equal(25_000, source.FrequencyStep.Hertz); // not one of FM's steps: AUD-95's symptom
+    Assert.Equal(100_000, source.FrequencyStep.Hertz); // FM's default, not WB's 25 kHz
 
     await source.StepFrequencyUpAsync();
-    Assert.Equal(101_525_000, _receiver.CurrentFrequency);
+    Assert.Equal(101_600_000, _receiver.CurrentFrequency);
 
     await Assert.ThrowsAsync<FrequencyStepNotAllowedException>(() => source.SetFrequencyStepAsync(new Frequency(25_000)));
     await source.SetFrequencyStepAsync(new Frequency(100_000));
@@ -160,7 +160,7 @@ public sealed class SDRRadioAudioSourceStepValidationTests : IDisposable
   }
 
   [Theory]
-  [InlineData("FM", 101_500_000L, 25_000L, 100_000L)]  // WB's step saved after an AUD-95 tune
+  [InlineData("FM", 101_500_000L, 25_000L, 100_000L)]  // WB's step, saved after a pre-AUD-95 tune
   [InlineData("SW", 5_905_000L, 10_000L, 5_000L)]      // AM's step on SW
   [InlineData("AM", 1_010_000L, 5_000L, 10_000L)]      // SW's step on AM
   public async Task Restore_ASavedStepTheBandDoesNotAllow_FallsBackToTheBandDefault_AndWarnsOnce(
