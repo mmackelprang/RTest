@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Radio.Core.Interfaces.Audio;
 using Radio.Core.Interfaces.Input;
 using Radio.Core.Models.Audio;
+using Radio.Infrastructure.Audio.Services;
 
 namespace Radio.Infrastructure.Tests.Platform.Input;
 
@@ -343,6 +344,18 @@ internal sealed class FakeBandMemory : IRadioBandMemory
     Remembered[band] = frequency;
     return Task.CompletedTask;
   }
+}
+
+/// <summary>
+/// The band switch every selector in these tests is built with: the production
+/// <see cref="RadioBandSwitcher"/>, not a fake (ARCH-3b). The selectors' band-change and recall
+/// assertions (which band, which frequency, in what order, what is remembered) are assertions about
+/// <c>RadioBandSwitch</c>'s behaviour as the selectors reach it, so a recording double here would stop
+/// them testing it. It is the one place these tests name an Infrastructure type for that reason.
+/// </summary>
+internal static class SelectorBandSwitch
+{
+  public static Func<IRadioBandSwitch> Real { get; } = () => new RadioBandSwitcher();
 }
 
 /// <summary>

@@ -6,7 +6,6 @@ using Radio.Core.Exceptions;
 using Radio.Core.Interfaces.Audio;
 using Radio.Core.Interfaces.Input;
 using Radio.Core.Models.Audio;
-using Radio.Infrastructure.Audio.Services;
 
 namespace Radio.Infrastructure.Platform.Input;
 
@@ -78,6 +77,9 @@ public sealed class PresetSelectorService : IDisposable
   // build, so the minimal provider in RotaryEncoderRegistrationTests still resolves the router
   // without the audio graph or the configuration store IRadioBandMemory reads through.
   private readonly Func<IRadioBandMemory> _bandMemoryFactory;
+  // ARCH-3b: the saved-station tune, as a contract, so this class needs no reference to Infrastructure
+  // (where RadioBandSwitch lives). Func<> for the same deferral as the band memory above.
+  private readonly Func<IRadioBandSwitch> _bandSwitchFactory;
   private readonly IEncoderFeedbackSink _hud;
   private readonly TimeProvider _timeProvider;
   private readonly EncoderSelectorState _state = new();
@@ -91,6 +93,7 @@ public sealed class PresetSelectorService : IDisposable
     IServiceScopeFactory scopeFactory,
     Func<IAudioManager> audioManagerFactory,
     Func<IRadioBandMemory> bandMemoryFactory,
+    Func<IRadioBandSwitch> bandSwitchFactory,
     IEncoderFeedbackSink hud,
     TimeProvider? timeProvider = null)
   {
@@ -98,6 +101,7 @@ public sealed class PresetSelectorService : IDisposable
     _scopeFactory = scopeFactory;
     _audioManagerFactory = audioManagerFactory;
     _bandMemoryFactory = bandMemoryFactory;
+    _bandSwitchFactory = bandSwitchFactory;
     _hud = hud;
     _timeProvider = timeProvider ?? TimeProvider.System;
   }
@@ -408,7 +412,8 @@ public sealed class PresetSelectorService : IDisposable
   /// Not routed through <c>POST /api/radio/presets/{id}/load</c>: that endpoint resolves the tuner
   /// with <c>GetActiveRadioSource()</c> and returns 400 when radio is not already active — which is
   /// exactly the case this knob exists to serve. The tune below is the endpoint's (stop a scan, then
-  /// one <c>RadioBandSwitch.TuneAsync</c>), preceded by the source switch it cannot do.
+  /// one <c>RadioBandSwitch.TuneAsync</c>, reached here through <see cref="IRadioBandSwitch"/>), preceded by
+  /// the source switch it cannot do.
   /// </para>
   /// </summary>
   private async Task RecallAsync(EncoderSelectorRow row)
@@ -457,7 +462,7 @@ public sealed class PresetSelectorService : IDisposable
 
       // AUD-108: one tune in the preset's band. Setting the band and then the frequency inferred the
       // band from the frequency, so a VHF preset inside FM, AIR or WB recalled onto that band.
-      await RadioBandSwitch.TuneAsync(radio, preset.Band, new Frequency((long)preset.Frequency), _logger);
+      await _bandSwitchFactory().TuneAsync(radio, preset.Band, new Frequency((long)preset.Frequency), _logger);
 
       // Recall is also a tune, so the band memory learns from it the same way a knob turn does.
       await _bandMemoryFactory().SetAsync(preset.Band, new Frequency((long)preset.Frequency));

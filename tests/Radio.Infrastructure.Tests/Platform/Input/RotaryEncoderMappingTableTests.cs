@@ -132,6 +132,7 @@ public class RotaryEncoderMappingTableTests
         NullLogger<SourceSelectorService>.Instance,
         () => new StubAudioManager(),
         () => new StubBandMemory(),
+        SelectorBandSwitch.Real,
         sink,
         time),
       // ENC-7. Encoder 2 IS turned below, so this one is wired to a real scope factory over an
@@ -141,6 +142,7 @@ public class RotaryEncoderMappingTableTests
         presets.Factory,
         () => new StubAudioManager(),
         () => new StubBandMemory(),
+        SelectorBandSwitch.Real,
         sink,
         time),
       sleepService: null,

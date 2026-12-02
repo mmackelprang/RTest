@@ -52,6 +52,7 @@ public class PresetSelectorServiceTests
         Scope.Factory,
         () => Audio,
         () => BandMemory,
+        SelectorBandSwitch.Real,
         Hud,
         Time);
     }

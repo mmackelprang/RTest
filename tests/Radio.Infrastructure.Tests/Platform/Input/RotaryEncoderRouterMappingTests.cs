@@ -306,6 +306,7 @@ public class RotaryEncoderRouterMappingTests
         NullLogger<SourceSelectorService>.Instance,
         () => Audio,
         () => BandMemory,
+        SelectorBandSwitch.Real,
         Hud,
         Time);
 
@@ -317,6 +318,7 @@ public class RotaryEncoderRouterMappingTests
         Presets.Factory,
         () => Audio,
         () => BandMemory,
+        SelectorBandSwitch.Real,
         Hud,
         Time);
 

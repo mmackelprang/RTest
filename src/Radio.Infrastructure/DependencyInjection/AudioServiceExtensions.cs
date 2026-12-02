@@ -296,6 +296,13 @@ public static class AudioServiceExtensions
     services.AddSingleton<AnnouncementService>();
     services.AddSingleton<IAnnouncementService>(sp => sp.GetRequiredService<AnnouncementService>());
 
+    // ARCH-3b: the band change and saved-station tune the encoder selectors use, as a contract
+    // (IRadioBandSwitch, Radio.Core) over the static RadioBandSwitch. Registered here rather than in
+    // AddRotaryEncoders, which cannot name an Infrastructure type once it lives in Radio.Input; the
+    // selectors resolve it through a Func<>, so RotaryEncoderRegistrationTests' minimal provider does
+    // not need it. Stateless, so a singleton.
+    services.AddSingleton<IRadioBandSwitch, RadioBandSwitcher>();
+
     // Register rotary encoder services
     services.AddRotaryEncoders(configuration);
 
@@ -505,8 +512,8 @@ public static class AudioServiceExtensions
     // ENC-5. Singleton: one physical knob, one preview state, and the router that drives it is a
     // singleton.
     //
-    // Built by a factory rather than by constructor injection so the two Func<> arguments defer
-    // their resolution, exactly as the router defers IAudioManager. That is what keeps
+    // Built by a factory rather than by constructor injection so the Func<> arguments defer their
+    // resolution, exactly as the router defers IAudioManager. That is what keeps
     // RotaryEncoderRegistrationTests' deliberately minimal provider - AddLogging plus
     // AddRotaryEncoders and nothing else - able to resolve the router without building the audio
     // graph or the configuration store IRadioBandMemory reads through.
@@ -514,6 +521,7 @@ public static class AudioServiceExtensions
       sp.GetRequiredService<ILogger<SourceSelectorService>>(),
       () => sp.GetRequiredService<IAudioManager>(),
       () => sp.GetRequiredService<IRadioBandMemory>(),
+      () => sp.GetRequiredService<IRadioBandSwitch>(),
       sp.GetRequiredService<IEncoderFeedbackSink>(),
       // GetService, not GetRequiredService: nothing registers TimeProvider in production and the
       // constructor default is TimeProvider.System, as with the router below.
@@ -537,6 +545,7 @@ public static class AudioServiceExtensions
       sp.GetRequiredService<IServiceScopeFactory>(),
       () => sp.GetRequiredService<IAudioManager>(),
       () => sp.GetRequiredService<IRadioBandMemory>(),
+      () => sp.GetRequiredService<IRadioBandSwitch>(),
       sp.GetRequiredService<IEncoderFeedbackSink>(),
       sp.GetService<TimeProvider>()));
 

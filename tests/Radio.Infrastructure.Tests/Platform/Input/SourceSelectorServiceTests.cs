@@ -50,6 +50,7 @@ public class SourceSelectorServiceTests
         NullLogger<SourceSelectorService>.Instance,
         () => Audio,
         () => BandMemory,
+        SelectorBandSwitch.Real,
         Hud,
         Time);
     }

@@ -4,7 +4,6 @@ using Radio.Core.Exceptions;
 using Radio.Core.Interfaces.Audio;
 using Radio.Core.Interfaces.Input;
 using Radio.Core.Models.Audio;
-using Radio.Infrastructure.Audio.Services;
 
 namespace Radio.Infrastructure.Platform.Input;
 
@@ -58,6 +57,9 @@ public sealed class SourceSelectorService : IDisposable
   // container build, so the minimal provider in RotaryEncoderRegistrationTests still resolves the
   // router without needing the configuration store IRadioBandMemory reads through.
   private readonly Func<IRadioBandMemory> _bandMemoryFactory;
+  // ARCH-3b: the band change, as a contract, so this class needs no reference to Infrastructure (where
+  // RadioBandSwitch lives). Func<> for the same deferral as the band memory above.
+  private readonly Func<IRadioBandSwitch> _bandSwitchFactory;
   private readonly IEncoderFeedbackSink _hud;
   private readonly TimeProvider _timeProvider;
   private readonly EncoderSelectorState _state = new();
@@ -71,12 +73,14 @@ public sealed class SourceSelectorService : IDisposable
     ILogger<SourceSelectorService> logger,
     Func<IAudioManager> audioManagerFactory,
     Func<IRadioBandMemory> bandMemoryFactory,
+    Func<IRadioBandSwitch> bandSwitchFactory,
     IEncoderFeedbackSink hud,
     TimeProvider? timeProvider = null)
   {
     _logger = logger;
     _audioManagerFactory = audioManagerFactory;
     _bandMemoryFactory = bandMemoryFactory;
+    _bandSwitchFactory = bandSwitchFactory;
     _hud = hud;
     _timeProvider = timeProvider ?? TimeProvider.System;
   }
@@ -247,14 +251,15 @@ public sealed class SourceSelectorService : IDisposable
 
   /// <summary>
   /// Sets the band at that band's last-tuned frequency, through the one band change the API's
-  /// <c>POST /api/radio/band</c> also uses (<see cref="RadioBandSwitch"/>, AUD-105): the band being
+  /// <c>POST /api/radio/band</c> also uses (<c>RadioBandSwitch.SwitchAsync</c>, reached through
+  /// <see cref="IRadioBandSwitch"/>; AUD-105): the band being
   /// left is remembered first, the band and its frequency are one in-band tune, and the band is read
   /// back afterwards (a tuner that stays elsewhere makes it return false, which is not used here). The row for an unsupported band is normally dimmed by <c>SupportedBands</c>
   /// composition and never reaches here; the read-back covers a tuner swapped underneath a composed
   /// list, or one that silently declines.
   /// </summary>
   private Task ApplyBandAsync(IRadioControl radio, RadioBand band) =>
-    RadioBandSwitch.SwitchAsync(radio, _bandMemoryFactory(), band, _logger);
+    _bandSwitchFactory().SwitchAsync(radio, _bandMemoryFactory(), band, _logger);
 
   // --- Composition ----------------------------------------------------------------------------
 
