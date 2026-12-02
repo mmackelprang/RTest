@@ -87,15 +87,23 @@ and `CoverArtPipelineIntegrationTests.CoverArtArchive_ReturnsValidUrl_ForKnownRe
 timeout, passes on re-run, and excluded by `build.yml:58`'s `Category!=Integration` filter, so CI
 never runs it).
 
-⚠ **The Release build baseline is 46 warnings, 0 errors on Windows, and 32 warnings, 0 errors on
-Linux** — both all `IDE0011`. *(Each was one higher until 2026-09-28, when `ENC-22` deleted `SleepService.SetDisplayPowerAsync` and its one `IDE0011` with it — Linux measured side by side against `main` that day; Windows re-measured `--no-incremental` on `main` at `9628387` on 2026-09-29, 46/0, all 46 `IDE0011`.)* The Windows figure was first measured (as 47) on `main` 2026-09-06 while shipping
-`OPS-2`, with an identical warning histogram before and after the change; the Linux figure was
-measured twice on 2026-09-28 (SDK 10.0.401 and 10.0.112, `main` at `d1674e4d`) while setting up the
-Linux dev box. **They differ because `Radio.Infrastructure` builds two target frameworks on Windows
-(`net10.0` + `net10.0-windows10.0.19041.0`) and one on Linux**, so its style warnings are counted
-twice there — it is the same code. Earlier notes citing **53** are stale. The number matters because
-the gate is *equality with the baseline*, not an absolute: a Builder holding the wrong figure for its
-host either waves through new warnings or chases fourteen that were never there.
+⚠ **The Release build baseline is 32 warnings, 0 errors on both Windows and Linux** — all
+`IDE0011`, the same 32 file:line locations on each. *(Windows measured `--no-incremental` 2026-12-02 on
+the `ARCH-2` branch, SDK 10.0.400; Linux 32/0 since 2026-09-28.)*
+
+**Windows was 46 until `ARCH-2` (2026-12-02), and a commit from before it still measures 46.** The 14
+extra were not separate warnings: `Radio.Infrastructure` built two target frameworks on Windows
+(`net10.0` + `net10.0-windows10.0.19041.0`), so each of its 14 cross-platform `IDE0011` sites was
+reported once per TFM. `ARCH-2` moved the WinRT Bluetooth code into `src/Radio.Bluetooth.Windows` and
+made Infrastructure `net10.0` on every host. Measured on `main` `fc65ab7` against the branch: all 14
+warnings that disappeared were the `net10.0-windows` twin of a `net10.0` warning at the same
+file:line; the remaining 32 locations are identical, and the new project adds none. *(History: 47 →
+46 on 2026-09-28, when `ENC-22` deleted `SleepService.SetDisplayPowerAsync` and its one `IDE0011`;
+the Windows figure was first measured, as 47, on 2026-09-06 while shipping `OPS-2`; the Linux figure
+twice on 2026-09-28, SDK 10.0.401 and 10.0.112, `main` at `d1674e4d`. Notes citing **53** are older
+still.)* The number matters because the gate is *equality with the baseline*, not an absolute: a
+Builder holding the wrong figure for its host either waves through new warnings or chases ones that
+were never there.
 
 ⛔ **AND YOU MUST BUILD `--no-incremental` TO MEASURE IT. An incremental Release build reports
 `0 Warning(s)`.** Measured 2026-09-09 while shipping `UI-8`: the incremental run said zero, and
@@ -183,13 +191,14 @@ RadioConsole.sln
 │   ├── Audio/Sources/          # Primary (SDR radio, BT, File, Vinyl, USB) + Event (TTS, AudioFile)
 │   ├── Audio/Outputs/          # Local, GoogleCast, HttpStream
 │   ├── Audio/Fingerprinting/   # SoundFlowAudioTap, FingerprintDbContext (12-table SQLite)
-│   ├── Platform/Bluetooth/     # Linux (BlueZ D-Bus) + Windows (WinRT)
+│   ├── Platform/Bluetooth/     # Linux (BlueZ D-Bus); the Windows implementation is Radio.Bluetooth.Windows
 │   └── Configuration/          # DeviceOptionsResolver, PreferencesPersistence (Radio-specific)
 ├── src/Radio.Configuration     # Standalone NuGet: JSON/SQLite stores, secrets, backup, bridge
 ├── src/Radio.Fingerprinting    # Standalone NuGet: SongRec, MusicBrainz, background ID, repos
 ├── src/Radio.Metrics           # Standalone NuGet: time-series metrics collection + SQLite storage
 ├── src/Radio.AudioAnalysis     # Standalone NuGet: waveform comparison, THD, silence detection
 ├── src/RTLSDRCore              # Standalone NuGet: RTL-SDR software-defined radio library
+├── src/Radio.Bluetooth.Windows # Windows BT (WinRT, WASAPI loopback); Windows TFM only, ARCH-2
 ├── src/Radio.API               # REST controllers, SignalR hubs, middleware
 ├── src/Radio.Web               # Blazor Server UI (Radzen.Blazor)
 ├── tests/                      # 11 xUnit test projects (5,907 tests at v1.0.0, incl. Playwright E2E)
@@ -215,7 +224,8 @@ RadioConsole.sln
 **Layered Architecture:**
 - **Core** - Pure domain (interfaces: IAudioEngine, IAudioSource, IConfigurationStore, IBluetoothService, etc.)
 - **Extracted Libraries** - Standalone NuGet packages: Configuration, Fingerprinting, Metrics, AudioAnalysis, RTLSDRCore
-- **Infrastructure** - SoundFlow wrapper, device management, outputs (Local/Cast/HTTP), sources (SDR radio/File/BT/TTS), Bluetooth (Linux BlueZ + Windows WinRT), DI wiring
+- **Infrastructure** - SoundFlow wrapper, device management, outputs (Local/Cast/HTTP), sources (SDR radio/File/BT/TTS), Bluetooth (Linux BlueZ), DI wiring. `net10.0` only
+- **Radio.Bluetooth.Windows** - the Windows (WinRT/WASAPI) Bluetooth implementation; the one `src/` project whose code needs a Windows TFM. Radio.API references it on its Windows TFM only (`ARCH-2`)
 - **API** - REST endpoints under `/api/*`, SignalR hubs at `/hubs/visualization` and `/hubs/audio`
 - **Web** - Blazor Server UI, 12 pages, shared components, SignalR client
 
@@ -224,7 +234,7 @@ RadioConsole.sln
 - Dual config stores (SQLite/JSON) switchable via appsettings.json
 - Encrypted secrets with tag substitution: `${secret:identifier}`
 - Audio ducking with priority system (1-10 scale)
-- Multi-target framework: `net10.0` (Linux) + `net10.0-windows10.0.19041.0` (WinRT BT)
+- Platform Bluetooth chosen at run time: Linux registers `LinuxBluetoothService`; elsewhere `BluetoothServiceFactory` takes the `IPlatformBluetoothServiceFactory` the host registered (Radio.API: `AddWindowsBluetooth()` under `#if WINDOWS`), else a null service. Radio.API, Radio.Web and four test projects still pick `net10.0-windows10.0.19041.0` when built on Windows
 - Extracted libraries packable as NuGet (`pack-local.ps1`)
 
 **Audio Pipeline:**
@@ -625,12 +635,14 @@ broader `pkill` — a wider match would take the Google Voice bridge with it.
 ## Cross-Platform Requirements
 
 Code must run on Raspberry Pi (Linux). Avoid:
-- Windows-only APIs (WPF, WinForms) outside `#if WINDOWS_TARGET` guards
+- Windows-only APIs (WPF, WinForms, WinRT) anywhere but a Windows-TFM project — today only
+  `src/Radio.Bluetooth.Windows` (and `tools/Radio.Tools.BtSender`). There is no `WINDOWS_TARGET` symbol
+  any more (`ARCH-2`); a Windows-TFM build of Radio.API sees the SDK's `WINDOWS` symbol
 - Platform-specific paths without abstraction
 - Libraries without Linux/ARM64 support
 
 Use: System.Device.Gpio, SoundFlow (MiniAudio), cross-platform .NET APIs
-Exception: WinRT BT APIs and NAudio WASAPI are Windows-only behind conditional compilation.
+Exception: WinRT BT APIs and NAudio WASAPI are Windows-only, in `src/Radio.Bluetooth.Windows`.
 
 ## Code Style
 
@@ -675,8 +687,8 @@ arrived within 200 ms" — is safe, and sometimes unavoidable. Say which one a t
 ## The merge gate — CI is advisory, your local gates are the truth
 
 **`main` branch protection is OFF. CI does not block a merge and is not supposed to.** The
-merge-blocking truth is the Builder's own local gates: `dotnet build -c Release` at the **46-warning,
-0-error** baseline on Windows (32 on Linux — see *Build & Test Commands*), and `dotnet test` green apart from the known-failing set named above.
+merge-blocking truth is the Builder's own local gates: `dotnet build -c Release` at the **32-warning,
+0-error** baseline on both Windows and Linux (Windows was 46 before `ARCH-2` — see *Build & Test Commands*), and `dotnet test` green apart from the known-failing set named above.
 
 This is stated in five workflow files — `build.yml:13`, `audit-configuration.yml:13`,
 `pages-docs.yml:11`, `todo-to-issues.yml:39`, and `llm-review.yml:20` — and **until 2026-09-09 it was

@@ -1315,7 +1315,7 @@ float volume = btEndpoint.AudioEndpointVolume.MasterVolumeLevelScalar; // 0.0-1.
 ```
 
 **Gotchas:**
-- Must be under `#if WINDOWS_TARGET` — NAudio.CoreAudioApi requires Windows
+- Must live in `src/Radio.Bluetooth.Windows` (the Windows-TFM project since `ARCH-2`) — NAudio.CoreAudioApi requires Windows
 - The BT endpoint may not appear immediately after `AudioPlaybackConnection.Open()`
 - `MMDeviceEnumerator` is COM — must be created on an STA thread
 - The endpoint may change if the user switches BT codecs (SBC→AAC)

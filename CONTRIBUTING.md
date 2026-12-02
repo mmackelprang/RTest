@@ -7,10 +7,11 @@ dotnet build RadioConsole.sln -c Release --no-incremental > build.log 2>&1; echo
 grep -E "^\s+[0-9]+ Warning\(s\)|^\s+[0-9]+ Error\(s\)" build.log
 ```
 
-**The gate is equality with the warning baseline, not zero warnings.** The baseline is **46 warnings and 0
-errors on Windows** and **32 warnings and 0 errors on Linux**, all `IDE0011`. The two differ only because
-`Radio.Infrastructure` builds a second, Windows-specific target framework on Windows. A change must not raise
-the count for its host.
+**The gate is equality with the warning baseline, not zero warnings.** The baseline is **32 warnings and 0
+errors on both Windows and Linux**, all `IDE0011`, measured `--no-incremental`. Windows was 46 until `ARCH-2`
+(2026-12-02), because `Radio.Infrastructure` built a second, Windows-specific target framework there and its
+warnings were counted twice; a commit from before that change still measures 46. A change must not raise the
+count.
 
 **Measure with `--no-incremental`.** An incremental build reports `0 Warning(s)`, because MSBuild does not
 re-emit warnings for projects it did not rebuild. That result looks like an improvement, but the count is
@@ -41,7 +42,8 @@ including the rule against racing a wall clock in tests, are in [docs/testing.md
 ## Code style
 
 2-space indentation, enforced by `.editorconfig`; file-scoped namespaces; nullable reference types; explicit
-types preferred. Code must run on Linux: put Windows-only APIs behind `#if WINDOWS_TARGET`. Comments must claim
+types preferred. Code must run on Linux: Windows-only APIs go in `src/Radio.Bluetooth.Windows`, the one `src/` project on a
+Windows TFM (there is no `WINDOWS_TARGET` symbol since `ARCH-2`). Comments must claim
 only what the code actually does.
 
 ## Changes and pull requests

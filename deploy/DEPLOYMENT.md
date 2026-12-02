@@ -261,9 +261,10 @@ from a tarball) — rebuild from a clone to get a real SHA.
 
 ## Cross-Compilation Note
 
-On Windows, Radio.Infrastructure multi-targets (`net10.0` and `net10.0-windows10.0.19041.0`),
-and Radio.API/Radio.Web target the Windows TFM. When cross-compiling from Windows for Linux,
-you **must** pass `-f net10.0` to override the conditional Windows TFM:
+On Windows, Radio.API and Radio.Web target the Windows TFM (`net10.0-windows10.0.19041.0`), and
+Radio.API's Windows TFM also references `Radio.Bluetooth.Windows`. When cross-compiling from Windows for
+Linux, you **must** pass `-f net10.0` to override the conditional Windows TFM; that also leaves
+`Radio.Bluetooth.Windows` out of the restore and the publish (`ARCH-2`):
 
 ```bash
 dotnet publish ... --runtime linux-x64 -f net10.0

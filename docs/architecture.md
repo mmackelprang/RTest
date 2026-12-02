@@ -23,8 +23,13 @@ Radio.Web             Blazor Server UI (Radzen); never touches hardware directly
   [ADR-037](decisions/DECISION-LOG.md)).
 - **Configuration.** The JSON or SQLite stores are bridged into `IConfiguration`. The SQLite store outranks the
   JSON files, and writes trigger `IOptionsMonitor` reloads. See [configuration.md](configuration.md).
-- **Multi-targeting.** `Radio.Infrastructure` builds `net10.0` and, on Windows, also
-  `net10.0-windows10.0.19041.0` for WinRT Bluetooth. Windows-only code sits behind `#if WINDOWS_TARGET`.
+- **Target frameworks.** `Radio.Infrastructure` builds `net10.0` on every host (`ARCH-2`). The Windows
+  Bluetooth implementation (WinRT, WASAPI loopback) is `Radio.Bluetooth.Windows`, on
+  `net10.0-windows10.0.19041.0`, which `Radio.API` references on its Windows TFM only and registers with
+  `AddWindowsBluetooth()` under `#if WINDOWS`. `BluetoothServiceFactory` picks at run time: Linux gets
+  `LinuxBluetoothService`, another OS gets the `IPlatformBluetoothServiceFactory` the host registered, else a
+  null service. `Radio.API`, `Radio.Web` and their test projects still choose the Windows TFM when built on
+  Windows.
 
 ### Audio pipeline
 

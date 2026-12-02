@@ -151,7 +151,10 @@ Architectural and engineering decisions made during development, with context, r
 ## ADR-009: Multi-Target Framework for Windows/Linux
 
 **Date:** 2026-02-10
-**Status:** Accepted
+**Status:** Superseded for `Radio.Infrastructure` by `ARCH-2` (ADR-037 step 2, 2026-12-02): Infrastructure is
+`net10.0` only, the WinRT code is `Radio.Bluetooth.Windows`, and the platform choice is made at run time
+(`IPlatformBluetoothServiceFactory`). The conditional single-target pattern below still holds for Radio.API,
+Radio.Web and their test projects, and so does the `-f net10.0` gotcha.
 **Context:** `Radio.Infrastructure` needs WinRT APIs (Windows BT) and BlueZ D-Bus (Linux BT).
 
 **Decision:** Multi-target `Radio.Infrastructure`:
