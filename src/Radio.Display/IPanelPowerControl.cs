@@ -1,4 +1,4 @@
-namespace Radio.Infrastructure.Platform.Display;
+namespace Radio.Display;
 
 /// <summary>
 /// The one operation <see cref="PanelPowerService"/> needs from the platform: set the panel's power.

@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Radio.Core.Configuration;
 
-namespace Radio.Infrastructure.Platform.Display;
+namespace Radio.Display;
 
 /// <summary>
 /// Sets panel power through Mutter's <c>org.gnome.Mutter.DisplayConfig</c> <c>PowerSaveMode</c>

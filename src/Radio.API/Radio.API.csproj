@@ -40,6 +40,8 @@
     <ProjectReference Include="..\Radio.Audio.Dsp\Radio.Audio.Dsp.csproj" />
     <ProjectReference Include="..\Radio.Configuration\Radio.Configuration.csproj" />
     <ProjectReference Include="..\Radio.Core\Radio.Core.csproj" />
+    <!-- ARCH-3a: Program.cs registers PanelPowerService (Linux only). -->
+    <ProjectReference Include="..\Radio.Display\Radio.Display.csproj" />
     <ProjectReference Include="..\Radio.Infrastructure\Radio.Infrastructure.csproj" />
     <ProjectReference Include="..\Radio.Metrics\Radio.Metrics.csproj" />
     <!-- ARCH-3a: Program.cs calls AddRadioWeather. -->

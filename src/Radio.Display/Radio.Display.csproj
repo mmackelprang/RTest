@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- ARCH-3a (ADR-037): kiosk panel power (ENC-22/ENC-23), moved out of
+       Radio.Infrastructure/Platform/Display. It depends on Radio.Core only. Radio.API's Program.cs registers
+       it, on Linux; Radio.Infrastructure does not reference this project. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- PanelPowerCommandParityTests reads MutterPanelPowerControl.BuildArguments; the service tests use
+         PumpIdle. -->
+    <InternalsVisibleTo Include="Radio.Display.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- PanelPowerService is an IHostedService. -->
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Radio.Core\Radio.Core.csproj" />
+  </ItemGroup>
+</Project>

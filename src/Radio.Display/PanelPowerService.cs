@@ -5,7 +5,7 @@ using Radio.Core.Configuration;
 using Radio.Core.Interfaces;
 using Radio.Core.Interfaces.Input;
 
-namespace Radio.Infrastructure.Platform.Display;
+namespace Radio.Display;
 
 /// <summary>
 /// Powers the kiosk panel off after <see cref="PanelPowerOptions.PanelOffAfterMinutes"/> of

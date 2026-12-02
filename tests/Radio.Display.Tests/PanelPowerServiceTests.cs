@@ -4,9 +4,9 @@ using Microsoft.Extensions.Time.Testing;
 using Radio.Core.Configuration;
 using Radio.Core.Interfaces;
 using Radio.Core.Interfaces.Input;
-using Radio.Infrastructure.Platform.Display;
+using Radio.Display;
 
-namespace Radio.Infrastructure.Tests.Platform.Display;
+namespace Radio.Display.Tests;
 
 /// <summary>
 /// Pins <see cref="PanelPowerService"/> (<c>ENC-22</c>): the timer, the knob wake, and above all the

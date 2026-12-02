@@ -1,7 +1,7 @@
 using System.Text.RegularExpressions;
-using Radio.Infrastructure.Platform.Display;
+using Radio.Display;
 
-namespace Radio.Infrastructure.Tests.Platform.Display;
+namespace Radio.Display.Tests;
 
 /// <summary>
 /// The panel power-on command exists in three places — <see cref="MutterPanelPowerControl"/>, the

@@ -158,19 +158,19 @@ builder.Services.Configure<Radio.Core.Configuration.PanelPowerOptions>(
   builder.Configuration.GetSection(Radio.Core.Configuration.PanelPowerOptions.SectionName));
 if (OperatingSystem.IsLinux())
 {
-  builder.Services.AddSingleton<Radio.Infrastructure.Platform.Display.IPanelPowerControl,
-    Radio.Infrastructure.Platform.Display.MutterPanelPowerControl>();
-  builder.Services.AddSingleton(sp => new Radio.Infrastructure.Platform.Display.PanelPowerService(
-    sp.GetRequiredService<ILogger<Radio.Infrastructure.Platform.Display.PanelPowerService>>(),
+  builder.Services.AddSingleton<Radio.Display.IPanelPowerControl,
+    Radio.Display.MutterPanelPowerControl>();
+  builder.Services.AddSingleton(sp => new Radio.Display.PanelPowerService(
+    sp.GetRequiredService<ILogger<Radio.Display.PanelPowerService>>(),
     sp.GetRequiredService<Microsoft.Extensions.Options.IOptionsMonitor<Radio.Core.Configuration.PanelPowerOptions>>(),
     sp.GetRequiredService<ISleepService>(),
-    sp.GetRequiredService<Radio.Infrastructure.Platform.Display.IPanelPowerControl>(),
+    sp.GetRequiredService<Radio.Display.IPanelPowerControl>(),
     sp.GetService<Radio.Core.Interfaces.Input.IRotaryEncoderService>(),
     sp.GetService<TimeProvider>()));
   builder.Services.AddSingleton<IPanelPowerService>(sp =>
-    sp.GetRequiredService<Radio.Infrastructure.Platform.Display.PanelPowerService>());
+    sp.GetRequiredService<Radio.Display.PanelPowerService>());
   builder.Services.AddHostedService(sp =>
-    sp.GetRequiredService<Radio.Infrastructure.Platform.Display.PanelPowerService>());
+    sp.GetRequiredService<Radio.Display.PanelPowerService>());
 }
 
 // Add the audio engine initialization service (must run first)
