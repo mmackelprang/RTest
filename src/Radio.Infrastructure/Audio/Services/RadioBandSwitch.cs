@@ -105,4 +105,59 @@ public static class RadioBandSwitch
 
     return true;
   }
+
+  /// <summary>
+  /// Tunes <paramref name="radio"/> to a saved band and frequency: a preset, or the station a restart
+  /// comes back to (AUD-108).
+  /// </summary>
+  /// <remarks>
+  /// <para>
+  /// <b>One tune, in the band.</b> Until AUD-108 these callers did <see cref="IRadioControl.SetBandAsync"/>
+  /// and then <see cref="IRadioControl.SetFrequencyAsync"/>, and the second call infers the band from
+  /// the frequency (the first band containing it, edges included). A VHF preset at 101.1 MHz therefore
+  /// recalled onto FM, and a box saved on AIR at 108 MHz came back on FM, which is the defect
+  /// <see cref="SwitchAsync"/> fixed for the band change (AUD-105).
+  /// <see cref="IRadioControl.TuneInBandAsync"/> keeps the band asked for.
+  /// </para>
+  /// <para>
+  /// <b>A frequency outside the band falls back to the old pair</b>, which keeps the frequency and lets
+  /// the receiver choose the band. Unlike <see cref="SwitchAsync"/>, which falls back to the band's
+  /// clamp, the frequency here is the thing being recalled, and a saved band can disagree with it: the
+  /// SDR source reports a custom band as FM, so a station saved there carries FM with a frequency
+  /// outside FM. Before AUD-108 such a recall tuned the frequency; it still does. The fallback is safe
+  /// because <see cref="IRadioControl.TuneInBandAsync"/> range-checks before it tunes anything.
+  /// </para>
+  /// <para>
+  /// The step follows <see cref="IRadioControl.TuneInBandAsync"/>: the band's default when the band
+  /// changes or the current step is not one the band allows, otherwise kept. (The old pair reset it on
+  /// every recall, since <see cref="IRadioControl.SetBandAsync"/> does.) Tuner exceptions propagate.
+  /// </para>
+  /// </remarks>
+  /// <param name="radio">The tuner.</param>
+  /// <param name="band">The saved band.</param>
+  /// <param name="frequency">The saved frequency.</param>
+  /// <param name="logger">Receives a Warning when the frequency is outside the band.</param>
+  /// <param name="cancellationToken">Cancels the tuner calls.</param>
+  public static async Task TuneAsync(
+    IRadioControl radio,
+    RadioBand band,
+    Frequency frequency,
+    ILogger logger,
+    CancellationToken cancellationToken = default)
+  {
+    try
+    {
+      await radio.TuneInBandAsync(band, frequency, cancellationToken);
+      return;
+    }
+    catch (ArgumentOutOfRangeException)
+    {
+      // Thrown before anything is tuned (IRadioControl.TuneInBandAsync), so falling back is safe.
+      logger.LogWarning("The saved {Band} frequency {Hz} Hz is outside the band; tuning it by frequency",
+        band, frequency.Hertz);
+    }
+
+    await radio.SetBandAsync(band, cancellationToken);
+    await radio.SetFrequencyAsync(frequency, cancellationToken);
+  }
 }

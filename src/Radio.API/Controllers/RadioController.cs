@@ -847,8 +847,9 @@ public class RadioController : ControllerBase
         await radioSource.StopScanAsync();
       }
 
-      await radioSource.SetBandAsync(preset.Band);
-      await radioSource.SetFrequencyAsync(new Frequency((long)preset.Frequency));
+      // AUD-108: one tune in the preset's band. Setting the band and then the frequency inferred the
+      // band from the frequency, so a VHF preset inside FM, AIR or WB recalled onto that band.
+      await RadioBandSwitch.TuneAsync(radioSource, preset.Band, new Frequency((long)preset.Frequency), _logger);
 
       return Ok(radioSource.MapToRadioStateDto());
     }
