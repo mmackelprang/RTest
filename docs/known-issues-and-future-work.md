@@ -33,15 +33,18 @@ open. Live work items are tracked in [BUILDER_QUEUE.md](BUILDER_QUEUE.md).
 `AUD-37` (b) above.
 
 **Queued rows:** `AUD-19` (pre-GA by owner ruling; built and held for UAT), `PHN-7`, `PHN-8`, `PHN-9`,
-`AUD-18`, `AUD-20`, `AUD-25`, `AUD-83`, `AUD-86`, `AUD-88`, `AUD-89`, `AUD-90`, `AUD-92`, `AUD-93`, `AUD-95`,
+`AUD-18`, `AUD-20`, `AUD-25`, `AUD-83`, `AUD-86`, `AUD-88`, `AUD-89`, `AUD-90`, `AUD-92`, `AUD-93`,
 `UI-18`, `UI-19`, `UI-33`, `OPS-10`, `AUD-4` and `GV-7`. Each has a dossier in `queue/<ID>.md`.
 
 **Waiting on owner decisions:** `TEST-11` part 2 (map `pipewire-0.3` to `.so.0` in production), `UX-2` (what
 the skeleton shimmer is for), `AUD-75` (the file player's media root on the box), and `PHN-13` M3 (caller-name
 precedence).
 
-**Waiting on owner UAT:** `PHN-13` checks 2 and 3, `PHN-14` (name resolution with no phone connected), and
-`UI-37` (the House Audio tab, held; not merged).
+**Waiting on owner UAT:** `PHN-13` checks 2 and 3, `PHN-14` (name resolution with no phone connected),
+`AUD-110`, `AUD-111` and `AUD-112` (the Cast fixes; `AUD-112` steps 2–4 deferred by the owner), and the three radio tuning fixes shipped and deployed together
+on 2026-12-02 (box on `583483d`): `AUD-108` (preset recall and startup restore stay in the saved band, #829),
+`AUD-109` (stereo is a pilot-lock verdict, #830) and `AUD-95` (a tune into another band takes that band's step,
+#831). Their UAT steps are in each dossier's Outcome section.
 
 **Not re-checked:** `TTS-1` part (iii), which validates the engine and voice on save.
 
