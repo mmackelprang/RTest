@@ -18,7 +18,7 @@
 
 ---
 
-## Shipped rows (143)
+## Shipped rows (137)
 
 ### GV-1 — GV Messages PR1 — Foundation + IA shell.
 
@@ -3698,20 +3698,6 @@ The plan claimed the **Stop button, doorbell preemption, `MaxPlaybackSeconds` (A
 
 🟡 **NEW 2026-10-12 (owner ruling on #800: *"Merge + watchdog row."*; MEASURED once, not reproduced) — FM stereo/RDS-loss watchdog.** At 00:15:19 UTC, after about 7 min on AM, a switch back to FM decoded **no pilot and no RDS** on 97.745, 94.7 and 92.3 MHz while IQ flowed (signalStrength per station). FM→FM retunes did not help; a service restart did. About 50 replays on `0028577` all recovered in 1 s. Instrument every FM (re)start's pilot and RDS outcome with a one-shot diagnostic snapshot, then add a rate-limited watchdog: re-run the band setup, then reopen the device. — [detail](AUD-106.md)
 
-### AUD-19 — History follows the per-field metadata rule: the source's title, artist, album and art win, fingerprinting fills only gaps
-
-| Field | Value |
-|---|---|
-| Status | ✅🔬 [#784](https://github.com/mmackelprang/RTest/pull/784) (squash `30bfd56`), merged 2026-10-05; deployed — the box runs `f3aa2a8` (verified 2026-12-01). **2026-12-01:** the "not deployed, not merged" in the prose below is history. Owner check outstanding: see the dossier. |
-| Plan | _plan TBD — ⚠ **the first question is whether History is even WRONG**, and it must be asked before it is assumed: there is a real argument that history records *what fingerprinting identified*, in which case this row closes as "correct, documented" and that is a legitimate outcome. If it IS wrong, it must call `AUD-1`'s shared per-field predicate rather than re-implement it — two implementations of one rule is how the rule stops being one rule_ · likely auto-mergeable once `AUD-1` lands — no hardware, unit-testable |
-| Spec / handoff | _no spec doc — ⛔ **this row was CITED BY `AUD-1.md:113` BEFORE IT EXISTED**, as *"filed … documented in `docs/known-issues-and-future-work.md`"*; neither was true, and `AUD-1`'s Builder is told to name it in the PR body before merge. **Coordinator error, caught by `UI-12`'s Builder** · ⚠ **`MetadataSource` is provenance and is load-bearing elsewhere** — `AUD-17` was retracted for misreading exactly this column (`Source` records the TITLE's provenance, not the art's) · ⚠ **Beware a vacuous UAT**: with `AUD-12`'s stall or `AUD-18`'s zero-byte tap live, NO identification lands and a broken build looks correct_ · ⭐ **Why separate rather than folded in: different file, different lifecycle, and folding it in roughly doubles the blast radius of a change already on the live audio path** |
-| Depends on | **`AUD-1`** — ⛔ **do not claim first**; this row has no meaning until the per-field rule exists to diverge from |
-| Branch | `fix/aud-19-history-per-field-precedence` |
-
-**Detail: [`queue/AUD-19.md`](AUD-19.md)**
-
-🚧 **BUILT 2026-10-04 — [#784](https://github.com/mmackelprang/RTest/pull/784), HELD for the owner's UAT; not deployed, not merged.** History now keeps the source's title, artist, album and art (AVRCP, file tags) and fills only gaps from fingerprinting, through `SourceMetadataPrecedence`; a differing SongRec title no longer starts a second row. SDR/vinyl/USB unchanged. Old rows not migrated. Owner check and known gaps: dossier. — ⭐ **NEW 2026-09-09 — after `AUD-1` ships, now-playing will obey the per-field metadata rule and History will not.** `PlayHistoryTracker` sets `MetadataSource = Fingerprinting` on *any* landed identification (`:563-573`, `:631-641`) without consulting which branch the source took. — [detail](AUD-19.md)
-
 ### TEST-10 — the BT auto-switch tests rendezvous on the service's own signals instead of racing a wall clock
 
 | Field | Value |
@@ -3726,34 +3712,6 @@ The plan claimed the **Stop button, doorbell preemption, `MaxPlaybackSeconds` (A
 
 ✅ **FIXED by branch `fix/bt-autoswitch-probe-and-race`, ready to archive once merged: 200/200 under CPU saturation on 32 cores, Linux, 2026-11-05.** — 🟡 **NEW 2026-09-09 — `NodeArrivesAfterProbe_SwitchesViaEvent` races a wall clock against a wall clock, and it failed a real merge gate.** The test sleeps `Task.Delay(500)` and assumes the production probe loop (`probeMs: 200`) has since expired and subscribed. **No rendezvous between those two clocks.** Surfaced during `UX-1`'s gate on a branch containing **zero `Radio.Infrastructure` files**. — [detail](TEST-10.md)
 
-### PHN-13 — the banner's Ignore declines the call (RotaryPhone `POST /api/phone/decline`); the Phone page's Reject is renamed Ignore
-
-| Field | Value |
-|---|---|
-| Status | ✅🔬 [#779](https://github.com/mmackelprang/RTest/pull/779) (squash `57bc371`) + [#780](https://github.com/mmackelprang/RTest/pull/780) (squash `22363aa`); deployed and verified at `22363aa` 2026-10-04. Not yet recorded: owner checks 2 (lift, then Ignore) and 3 (the Phone page's Ignore). ⛔ The cell half is open in the RotaryPhone repo. |
-| Plan | _see dossier_ |
-| Spec / handoff | _no spec doc_ |
-| Depends on | `PHN-11` ✅ ([#777](https://github.com/mmackelprang/RTest/pull/777)) |
-| Branch | `feat/phn-13-14-ignore-and-lookup` |
-
-**Detail: [`queue/PHN-13.md`](PHN-13.md)**
-
-✅🔬 **SHIPPED 2026-10-03/04 — [#779](https://github.com/mmackelprang/RTest/pull/779) (squash `57bc371`) + [#780](https://github.com/mmackelprang/RTest/pull/780) (squash `22363aa`, `RotaryPhone:DeclineSupported` on by default); deployed and verified at `22363aa` on 2026-10-04.** Owner real-call test 2026-10-04: **Ignore stops the rotary phone ringing, but the cell keeps ringing.** ⛔ **The cell half is OPEN in the RotaryPhone repo**, not fixed: `RotaryPhone/docs/prompts/2026-10-04-radioconsole-decline-does-not-reject-on-cell.md` asks for the HFP reject on decline. Not yet recorded: owner checks 2 (lift, then Ignore) and 3 (the Phone page's Ignore). — 🟡 **NEW 2026-10-03 (owner) — enable the banner's Ignore now that RotaryPhone has `POST /api/phone/decline`; rename the Phone page's Reject to Ignore.** Owner: *"The 'Ignore' API is done and you have a handoff for it."* RotaryPhone reply: `RotaryPhone/docs/handoffs/radioconsole-decline-endpoint-reply.md` (on their `main`, `PhoneController.cs:165`). ⚠ **Not yet verified on a real call** — RotaryPhone says do not ship `RotaryPhone:DeclineSupported=true` until the owner's console test passes. — _History:_ built 2026-10-03 (with `PHN-14`, one PR): a `409` closes quietly; the hero's Ignore is wired; the flag shipped off in #779 and was turned on by #780. — [detail](PHN-13.md)
-
-### PHN-14 — a caller's name is looked up in both contact sources, and the synced phone book answers with no phone connected
-
-| Field | Value |
-|---|---|
-| Status | ✅🔬 [#779](https://github.com/mmackelprang/RTest/pull/779) (squash `57bc371`); deployed (box at `22363aa`, 2026-10-04). Not yet recorded: the owner's check that a caller's name resolves from the synced phone book with no phone connected. |
-| Plan | _see dossier_ |
-| Spec / handoff | _no spec doc_ |
-| Depends on | `PHN-11` ✅ ([#777](https://github.com/mmackelprang/RTest/pull/777)) |
-| Branch | `feat/phn-13-14-ignore-and-lookup` |
-
-**Detail: [`queue/PHN-14.md`](PHN-14.md)**
-
-✅🔬 **SHIPPED 2026-10-03 in [#779](https://github.com/mmackelprang/RTest/pull/779) (squash `57bc371`) and deployed (box at `22363aa`, 2026-10-04).** Not yet recorded: the owner's check that a caller's name resolves from the synced phone book with no phone connected. — 🟡 **NEW 2026-10-03 (owner) — a caller's name is looked up in BOTH contact sources, and the synced phone contacts answer with no phone connected.** Owner: *"Name appears now. Make sure we look both places and dispatch the ignore fix for the button"*. Measured by the coordinator: `GET /api/bluetooth/pbap/lookup` answers `404 "No device currently connected"` whenever no phone is connected, for every format of a number that IS in the stored synced contacts (three cached devices: 949, 833 and 672 contacts). The owner's name appeared only after a manual RotaryPhone contact was added. — _History:_ built 2026-10-03 (with `PHN-13`, one PR): every stored phone book is searched; both consumers use both sources. — [detail](PHN-14.md)
-
 ### UI-37 — House Audio tab: whole-house rooms and controller settings on the panel
 
 | Field | Value |
@@ -3767,45 +3725,3 @@ The plan claimed the **Stop button, doorbell preemption, `MaxPlaybackSeconds` (A
 **Detail: [`queue/UI-37.md`](UI-37.md)**
 
 🚧 **BUILT 2026-11-05, HELD for owner panel UAT; not deployed, not merged.** The House Audio tab on `/system`: rooms, room settings and Controller settings for the whole-house amp. — [detail](UI-37.md)
-
-### AUD-110 — a queue tap no longer starts a hidden File Player behind the active source
-
-| Field | Value |
-|---|---|
-| Status | ✅🔬 [#822](https://github.com/mmackelprang/RTest/pull/822) (squash `ca6a6f8`). **2026-12-01: deployed** at `6d84440` on 2026-11-28; the box runs `f3aa2a8` (verified 2026-12-01). The "not deployed" in the prose below is history. Owner check on the panel outstanding: tap a queue track while Vinyl or Radio plays: only the file is heard, and the next switch stops it. |
-| Plan | _built from the coordinator's diagnosis; no separate plan_ |
-| Spec / handoff | [detail](AUD-110.md) |
-| Depends on | — |
-| Branch | `fix/aud-110-queue-jump-hidden-file-player` |
-
-**Detail: [`queue/AUD-110.md`](AUD-110.md)**
-
-✅🔬 **SHIPPED 2026-11-28 in [#822](https://github.com/mmackelprang/RTest/pull/822); not deployed — owner check on the panel outstanding (tap a queue track while Vinyl or Radio plays: only the file is heard, and the next switch stops it).** — 🟠 **NEW 2026-11-28 (box log 2026-11-25, deployed `d7e3cd0`; MEASURED) — a queue tap while another source is active starts the cached File Player BESIDE it: two sources audible at once.** `POST /api/queue/jump/{index}` and `jump-playlist/{index}` fell back to the cached File Player when the active source had no queue, then jumped on it, which set `Playing` and routed it into the mixer; the next switch stopped only the active source. — [detail](AUD-110.md)
-
-### AUD-111 — overlapping Cast picks run one at a time instead of failing each other
-
-| Field | Value |
-|---|---|
-| Status | ✅🔬 [#823](https://github.com/mmackelprang/RTest/pull/823) (squash `9a177dc`). **2026-12-01: deployed** at `6d84440` on 2026-11-28; the box runs `f3aa2a8` (verified 2026-12-01). The "not deployed" in the prose below is history. Owner check outstanding: tap one speaker, then another within a few seconds: both succeed, the console ends on the second, no Soundbar fall-back. |
-| Plan | _built from the coordinator's diagnosis; no separate plan_ |
-| Spec / handoff | [detail](AUD-111.md) |
-| Depends on | — |
-| Branch | `fix/aud-111-cast-connect-serialize` |
-
-**Detail: [`queue/AUD-111.md`](AUD-111.md)**
-
-✅🔬 **SHIPPED 2026-11-28 in [#823](https://github.com/mmackelprang/RTest/pull/823); not deployed — owner check outstanding (tap one speaker, then another within a few seconds: both succeed, the console ends on the second, no Soundbar fall-back).** — 🟡 **NEW 2026-11-28 (box log 2026-11-25, deployed `d7e3cd0`; MEASURED) — two Cast picks a few seconds apart fail each other and drop the console to local.** A second `POST /api/devices/cast/connect` arrived while the first was inside `StartAsync` (state `Ready`, so the Connecting check passed it), superseded its connection; the first answered 502 and switched to local, which tore down the second (500). — [detail](AUD-111.md)
-
-### AUD-112 — a Cast speaker that cannot play DirectChannel falls back to HttpMp3
-
-| Field | Value |
-|---|---|
-| Status | ✅🔬 [#825](https://github.com/mmackelprang/RTest/pull/825) (squash `0c2e198`). **2026-12-01: deployed** at `6d84440` on 2026-11-28; the box runs `f3aa2a8` (verified 2026-12-01). The "not deployed" in the prose below is history. **Owner UAT step 1 PASSED 2026-11-28:** the Office speaker (Google Home Mini) played audio via the HttpMp3 fallback; the Warning and `cast.streamingDecision` `unsupported-model` were verified on the box. Steps 2–4 deferred by the owner (step 4 is `AUD-92`'s ping-RTT check). |
-| Plan | _built from the coordinator's measurement; no separate plan_ |
-| Spec / handoff | [detail](AUD-112.md) |
-| Depends on | — |
-| Branch | `fix/aud-112-castlite-fallback` |
-
-**Detail: [`queue/AUD-112.md`](AUD-112.md)**
-
-✅🔬 **SHIPPED 2026-11-28 in [#825](https://github.com/mmackelprang/RTest/pull/825); not deployed, and not live until the owner switches the box back to `StreamingMode: DirectChannel` — owner UAT outstanding (Office speaker → audio via the HttpMp3 fallback, one Warning, `cast.streamingDecision` in the diagnostics; AudioCast1 → stays DirectChannel, its capability unknown until then).** — 🟠 **NEW 2026-11-28 (MEASURED) — a Cast speaker without Web Audio is silent on DirectChannel while the console reports Streaming.** The Office speaker is a Google Home Mini running CastLite: `typeof AudioContext` is `"undefined"` there, and the receiver plays PCM only through Web Audio. A DirectChannel cast to such a speaker now falls back to HttpMp3 on the Default Media Receiver: by model before launch (`DirectChannelUnsupportedModels`), or by the v12 receiver's `webAudio: false` report after launch. Also makes the receiver's `pong` deliverable (AUD-92 option 2). — [detail](AUD-112.md)

@@ -1,6 +1,6 @@
 # `PHN-13` — enable the banner's Ignore; rename the Phone page's Reject to Ignore
 
-[← Builder Queue index](../../docs/BUILDER_QUEUE.md)
+[← Builder Queue index](../BUILDER_QUEUE.md)
 
 ✅🔬 **SHIPPED** in [#779](https://github.com/mmackelprang/RTest/pull/779) (squash `57bc371`, with [`PHN-14`](PHN-14.md)) and [#780](https://github.com/mmackelprang/RTest/pull/780) (squash `22363aa`,
 `RotaryPhone:DeclineSupported` on by default). **Deployed and verified at `22363aa` on 2026-10-04.** The owner's real-call
@@ -107,7 +107,7 @@ call reached the paired cell, and the owner tapped **Ignore** on the console:
 - ⛔ **the cell kept ringing.** Decline does not reject the call on the cell. This is a **RotaryPhone-side gap**,
   reported in `D:\prj\RotaryPhone\docs\prompts\2026-10-04-radioconsole-decline-does-not-reject-on-cell.md`
   (it asks for the HFP reject on `hci1`). **Not fixed.** It is tracked in
-  [`CROSS-REPO-HANDOFFS.md`](../../docs/queue/CROSS-REPO-HANDOFFS.md) and in the punch list's 2026-10-04 status.
+  [`CROSS-REPO-HANDOFFS.md`](CROSS-REPO-HANDOFFS.md) and in the punch list's 2026-10-04 status.
 
 **Not yet recorded:** owner checks 2 (lift the handset, then tap Ignore) and 3 (the Phone page's Ignore), and M3
 (the lookup precedence question, an owner call). The row stays ✅🔬 in the queue until they are recorded and

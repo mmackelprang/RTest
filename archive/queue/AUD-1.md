@@ -110,7 +110,7 @@ the mirror image: it guards its tag reads with `!IsNullOrEmpty` (`:1951`), so th
 ever the sentinel. **One shared predicate must cover null, empty, whitespace, sentinel and absent key**,
 or it serves one source and not the other.
 
-**2. The History panel divergence is a SEPARATE row** — [`AUD-19`](AUD-19.md), to be named in this
+**2. The History panel divergence is a SEPARATE row** — [`AUD-19`](../../docs/queue/AUD-19.md), to be named in this
 row's PR body **before** merge. `PlayHistoryTracker` re-points its rows at the fingerprint record
 regardless of which branch the source took, so after this row ships, now-playing obeys the rule and
 history does not. **Left undocumented, that reads as a failed fix.**
@@ -157,7 +157,7 @@ identification is wrong or when AVRCP carried a better title (*"Enter Sandman (R
 
 This resolves a standing contradiction between two documents that **could not both be acted on**:
 `HANDOFF-GA-PUNCH-LIST.md` §5 (*"P2 — Post-GA"*) listed `AUD-1` as post-GA, while the queue scheduled
-[`AUD-19`](AUD-19.md) **behind** it — i.e. treated it as buildable now. **Both are now pre-GA.**
+[`AUD-19`](../../docs/queue/AUD-19.md) **behind** it — i.e. treated it as buildable now. **Both are now pre-GA.**
 
 ⛔ **THE TRAP THAT MUST SURVIVE THIS RULING — DO NOT RENAME THE FLAG WHEN SPLITTING IT.** The SQLite
 config store outranks both JSON layers and already holds `fingerprinting:useShazamForAllSources|true`.
