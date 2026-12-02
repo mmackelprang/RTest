@@ -34,6 +34,13 @@ public static class WindowsBluetoothServiceCollectionExtensions
 /// Builds <see cref="WindowsBluetoothService"/> with the arguments
 /// <c>BluetoothServiceFactory</c> passed it directly before <c>ARCH-2</c>.
 /// </summary>
+/// <remarks>
+/// One thing did change: the logger category follows the type's new namespace, so it is now
+/// <c>Radio.Bluetooth.Windows.WindowsBluetoothService</c> (its A2DP, SMTC and WASAPI helpers log through
+/// the same logger). That is outside the <c>Radio.Infrastructure.Platform.Bluetooth</c> Warning override in
+/// <c>src/Radio.API/appsettings.json</c>, so on a Windows host its Information lines reach the file sink
+/// under the <c>Radio</c> override. The deployed box runs Linux and never constructs this type.
+/// </remarks>
 public sealed class WindowsBluetoothServiceFactory : IPlatformBluetoothServiceFactory
 {
   /// <inheritdoc />

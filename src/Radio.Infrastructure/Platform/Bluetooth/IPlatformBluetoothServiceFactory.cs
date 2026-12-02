@@ -21,10 +21,11 @@ namespace Radio.Infrastructure.Platform.Bluetooth;
 /// is not Linux.
 /// </para>
 /// <para>
-/// It is never consulted on Linux: <c>AddSoundFlowAudio</c> registers
+/// It is never called on Linux: <c>AddSoundFlowAudio</c> registers
 /// <see cref="LinuxBluetoothService"/> there and the <see cref="IBluetoothService"/> registration
-/// returns it without calling the factory, and <see cref="BluetoothServiceFactory.Select"/>
-/// ranks Linux first in any case.
+/// returns it without calling <see cref="BluetoothServiceFactory.Create"/>, and if <c>Create</c> is
+/// called directly there, <see cref="BluetoothServiceFactory.Select"/> ranks Linux first (<c>Create</c>
+/// resolves this interface before that check, but does not call it).
 /// </para>
 /// </remarks>
 public interface IPlatformBluetoothServiceFactory

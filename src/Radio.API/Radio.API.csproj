@@ -41,8 +41,8 @@
     <ProjectReference Include="..\Radio.Metrics\Radio.Metrics.csproj" />
   </ItemGroup>
   <!-- ARCH-2: the Windows Bluetooth implementation, on the Windows TFM only. Conditioned on the TFM, not on
-       the build host, so a net10.0 publish from a Windows host (Deploy-ToLinux.ps1 passes -f net10.0)
-       neither restores nor ships it. Program.cs registers it under #if WINDOWS, the symbol the SDK
+       the build host, so a net10.0 restore and publish from a Windows host (Deploy-ToLinux.ps1 restores with
+       -p:TargetFramework=net10.0 and publishes with -f net10.0) neither restores nor ships it. Program.cs registers it under #if WINDOWS, the symbol the SDK
        defines for a Windows TFM. -->
   <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows10.0.19041.0'">
     <ProjectReference Include="..\Radio.Bluetooth.Windows\Radio.Bluetooth.Windows.csproj" />

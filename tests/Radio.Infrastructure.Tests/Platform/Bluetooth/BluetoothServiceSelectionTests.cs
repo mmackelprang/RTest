@@ -62,15 +62,15 @@ public class BluetoothServiceSelectionTests
     platform.VerifyNoOtherCalls();
   }
 
-  [SkippableFact]
-  public void Create_OffLinux_WithAPlatformFactory_ReturnsItsService_WithTheArgumentsItWasGiven()
+  [Fact]
+  public async Task Create_WithAPlatformFactory_TakesItOffLinux_AndIgnoresItOnLinux()
   {
-    // On Linux, Create builds a real LinuxBluetoothService (D-Bus, PipeWire), which a unit test does
-    // not do; Select's truth table above covers the Linux ranking on every host.
-    Skip.If(OperatingSystem.IsLinux(), "Linux takes LinuxBluetoothService; the ranking is covered by Select's theory.");
-
+    // Runs on the real OS, so each gate covers its own arm: the Windows gate proves the platform
+    // factory is called with the arguments Create was given; the Linux gate proves Linux still gets
+    // LinuxBluetoothService and never calls the factory. LinuxBluetoothService's constructor only
+    // assigns fields (no D-Bus, no PipeWire), as AdapterScopingTests already relies on.
     var expected = new Mock<IBluetoothService>().Object;
-    var options = Options.Create(new BluetoothOptions { Enabled = true });
+    var options = Options.Create(new BluetoothOptions { Enabled = true, AutoReconnect = false });
     var loggerFactory = NullLoggerFactory.Instance;
     var metrics = new Mock<IMetricsCollector>().Object;
     var platform = new Mock<IPlatformBluetoothServiceFactory>();
@@ -81,24 +81,43 @@ public class BluetoothServiceSelectionTests
 
     var service = BluetoothServiceFactory.Create(sp, options, loggerFactory, deviceManager: null, metrics);
 
-    Assert.Same(expected, service);
-    platform.Verify(p => p.Create(loggerFactory, options, null, metrics, null, null), Times.Once);
+    if (OperatingSystem.IsLinux())
+    {
+      var linux = Assert.IsType<LinuxBluetoothService>(service);
+      platform.Verify(p => p.Create(It.IsAny<Microsoft.Extensions.Logging.ILoggerFactory>(), It.IsAny<IOptions<BluetoothOptions>>(),
+        It.IsAny<Radio.Infrastructure.Audio.SoundFlow.SoundFlowDeviceManager?>(), It.IsAny<IMetricsCollector?>(),
+        It.IsAny<Radio.Infrastructure.Audio.SoundFlow.SoundFlowPlaybackService?>(),
+        It.IsAny<Radio.Infrastructure.Audio.AlbumArtCacheService?>()), Times.Never);
+      await linux.DisposeAsync();
+    }
+    else
+    {
+      Assert.Same(expected, service);
+      platform.Verify(p => p.Create(loggerFactory, options, null, metrics, null, null), Times.Once);
+    }
   }
 
-  [SkippableFact]
-  public void Create_OffLinux_WithoutAPlatformFactory_ReturnsNullService()
+  [Fact]
+  public async Task Create_WithoutAPlatformFactory_IsTheNullServiceOffLinux_AndLinuxBluetoothServiceOnLinux()
   {
     // Before ARCH-2 a net10.0 build on Windows got a WindowsBluetoothService compiled without its WinRT
-    // parts; that class is no longer in this assembly, so a host that registers nothing gets the null
-    // service. Radio.API registers the Windows factory, so it is unaffected.
-    Skip.If(OperatingSystem.IsLinux(), "Linux takes LinuxBluetoothService; the ranking is covered by Select's theory.");
-
+    // parts; that class is no longer in this assembly, so a non-Linux host that registers nothing gets
+    // the null service. Radio.API registers the Windows factory, so it is unaffected.
     var sp = new ServiceCollection().BuildServiceProvider();
 
     var service = BluetoothServiceFactory.Create(
-      sp, Options.Create(new BluetoothOptions { Enabled = true }), NullLoggerFactory.Instance, deviceManager: null);
+      sp, Options.Create(new BluetoothOptions { Enabled = true, AutoReconnect = false }), NullLoggerFactory.Instance,
+      deviceManager: null);
 
-    Assert.IsType<NullBluetoothService>(service);
+    if (OperatingSystem.IsLinux())
+    {
+      var linux = Assert.IsType<LinuxBluetoothService>(service);
+      await linux.DisposeAsync();
+    }
+    else
+    {
+      Assert.IsType<NullBluetoothService>(service);
+    }
   }
 
   [Fact]

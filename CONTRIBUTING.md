@@ -42,8 +42,8 @@ including the rule against racing a wall clock in tests, are in [docs/testing.md
 ## Code style
 
 2-space indentation, enforced by `.editorconfig`; file-scoped namespaces; nullable reference types; explicit
-types preferred. Code must run on Linux: Windows-only APIs go in `src/Radio.Bluetooth.Windows`, the one `src/` project on a
-Windows TFM (there is no `WINDOWS_TARGET` symbol since `ARCH-2`). Comments must claim
+types preferred. Code must run on Linux: Windows-only APIs go in `src/Radio.Bluetooth.Windows`, the one `src/` project whose
+code needs a Windows TFM (there is no `WINDOWS_TARGET` symbol since `ARCH-2`). Comments must claim
 only what the code actually does.
 
 ## Changes and pull requests

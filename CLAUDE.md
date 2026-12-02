@@ -635,8 +635,9 @@ broader `pkill` — a wider match would take the Google Voice bridge with it.
 ## Cross-Platform Requirements
 
 Code must run on Raspberry Pi (Linux). Avoid:
-- Windows-only APIs (WPF, WinForms, WinRT) anywhere but a Windows-TFM project — today only
-  `src/Radio.Bluetooth.Windows` (and `tools/Radio.Tools.BtSender`). There is no `WINDOWS_TARGET` symbol
+- Windows-only APIs (WPF, WinForms, WinRT) anywhere but a project whose code needs a Windows TFM — today
+  only `src/Radio.Bluetooth.Windows` (and `tools/Radio.Tools.BtSender`). Radio.API and Radio.Web also build
+  the Windows TFM on a Windows host, but their code must stay cross-platform. There is no `WINDOWS_TARGET` symbol
   any more (`ARCH-2`); a Windows-TFM build of Radio.API sees the SDK's `WINDOWS` symbol
 - Platform-specific paths without abstraction
 - Libraries without Linux/ARM64 support
