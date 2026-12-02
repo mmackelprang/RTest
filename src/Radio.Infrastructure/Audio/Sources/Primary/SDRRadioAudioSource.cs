@@ -395,9 +395,9 @@ public class SDRRadioAudioSource : PrimaryAudioSourceBase, Radio.Core.Interfaces
   /// AUD-95: the receiver infers the band from the frequency, so this tune can change band. The step
   /// follows the receiver's band as <see cref="TuneInBandAsync"/> does (see <see cref="FollowBandStep"/>),
   /// so a tune into another band takes that band's default step and a tune inside the current band
-  /// keeps the user's step. The step is checked before any exception is thrown: a refused tune can
-  /// still leave the receiver on the new band, because the receiver records the band before it sets
-  /// the sample rate and the frequency.
+  /// keeps the user's step. The step is checked before the tune's result is turned into an
+  /// exception: a refused tune can still leave the receiver on the new band, because the receiver
+  /// records the band before it sets the frequency and resumes streaming.
   /// </remarks>
   public async Task SetFrequencyAsync(Frequency frequency, CancellationToken cancellationToken = default)
   {
@@ -623,7 +623,12 @@ public class SDRRadioAudioSource : PrimaryAudioSourceBase, Radio.Core.Interfaces
   public async Task SetBandAsync(RadioBand band, CancellationToken cancellationToken = default)
   {
     var rtlBandType = MapBandTypeToRTLSDR(band);
+    RTLSDRCore.Enums.BandType bandBefore = _radioReceiver.CurrentBand.Type;
     TuneResult result = await Task.Run(() => _radioReceiver.TrySetBand(rtlBandType), cancellationToken);
+
+    // A refused switch can still leave the receiver on the new band (AUD-95 review): the step
+    // follows it there before the result is turned into an exception.
+    FollowBandStep(bandBefore);
     if (result == TuneResult.Unsupported)
     {
       throw NoHfDirectSampling($"The {band} band");
@@ -666,6 +671,11 @@ public class SDRRadioAudioSource : PrimaryAudioSourceBase, Radio.Core.Interfaces
 
     RTLSDRCore.Enums.BandType bandBefore = _radioReceiver.CurrentBand.Type;
     TuneResult result = await Task.Run(() => _radioReceiver.TrySetBand(rtlBandType, frequency.Hertz), cancellationToken);
+
+    // The band's default step when the band changed, or (AUD-105 review) when the step is not one
+    // the band allows; the same rule as a frequency-only tune (AUD-95). Before the result is turned
+    // into an exception, since a refused switch can still leave the receiver on the new band.
+    bool bandChanged = FollowBandStep(bandBefore);
     if (result == TuneResult.Unsupported)
     {
       throw NoHfDirectSampling($"The {band} band");
@@ -677,9 +687,7 @@ public class SDRRadioAudioSource : PrimaryAudioSourceBase, Radio.Core.Interfaces
         $"The receiver failed to switch to the {band} band at {frequency.ToDisplayString()}");
     }
 
-    // The band's default step when the band changed, or (AUD-105 review) when the step is not one
-    // the band allows; the same rule as a frequency-only tune (AUD-95).
-    if (FollowBandStep(bandBefore))
+    if (bandChanged)
     {
       MetricsCollector?.Increment("radio.band_changes", 1.0, new Dictionary<string, string>
       {
@@ -1177,8 +1185,8 @@ public class SDRRadioAudioSource : PrimaryAudioSourceBase, Radio.Core.Interfaces
         // through SetFrequencyStepAsync must be. A step the band does not allow (e.g. one saved
         // before AUD-95, when a frequency-only tune into another band kept the old band's step and
         // the preferences loop saved it) falls back to the band's default instead of failing the
-        // restore. Logged once per restore. While the radio is the active source the preferences loop saves the step in use,
-        // so the default replaces the stale value at its next save.
+        // restore. Logged once per restore. While the radio is the active source the preferences
+        // loop saves the step in use, so the default replaces the stale value at its next save.
         RTLSDRCore.Models.RadioBand restoredBand = _radioReceiver.CurrentBand;
         if (IsAllowedStep(restoredBand, (long)savedStepHz))
         {

@@ -147,6 +147,47 @@ public class SDRRadioAudioSourceFrequencyTuneStepTests
   }
 
   [Fact]
+  public async Task SameBand_WithAStepTheBandDoesNotAllow_TakesTheBandsDefault()
+  {
+    // The AUD-105 review's clause: the constructor's step is FM's (RadioOptions.DefaultFMStepMHz)
+    // whatever band the receiver is on, and 100 kHz is not one of WB's steps.
+    _receiver.SetBand(BandType.Weather, 162_400_000);
+    Assert.Equal(100_000, _source.FrequencyStep.Hertz);
+
+    await _source.SetFrequencyAsync(new Frequency(162_475_000));
+
+    Assert.Equal(BandType.Weather, _receiver.CurrentBand.Type);
+    Assert.Equal(DefaultStep(BandType.Weather), _source.FrequencyStep.Hertz);
+  }
+
+  [Fact]
+  public async Task ARefusedInBandTuneThatStillChangedTheBand_StillTakesTheNewBandsStep()
+  {
+    await OnWeatherAsync();
+    _device.Setup(d => d.IsStreaming).Returns(true);
+    _device.Setup(d => d.StartStreaming()).Returns(false);
+
+    await Assert.ThrowsAsync<TunerRefusedException>(() =>
+      _source.TuneInBandAsync(RadioBand.FM, new Frequency(101_500_000)));
+
+    Assert.Equal(BandType.FM, _receiver.CurrentBand.Type);
+    Assert.Equal(DefaultStep(BandType.FM), _source.FrequencyStep.Hertz);
+  }
+
+  [Fact]
+  public async Task ARefusedBandSwitchThatStillChangedTheBand_StillTakesTheNewBandsStep()
+  {
+    await OnWeatherAsync();
+    _device.Setup(d => d.IsStreaming).Returns(true);
+    _device.Setup(d => d.StartStreaming()).Returns(false);
+
+    await Assert.ThrowsAsync<TunerRefusedException>(() => _source.SetBandAsync(RadioBand.FM));
+
+    Assert.Equal(BandType.FM, _receiver.CurrentBand.Type);
+    Assert.Equal(DefaultStep(BandType.FM), _source.FrequencyStep.Hertz);
+  }
+
+  [Fact]
   public async Task Aud108Fallback_ASavedFrequencyOutsideItsBand_EndsOnTheTunedBandsStep()
   {
     // RadioBandSwitch.TuneAsync falls back to SetBandAsync + SetFrequencyAsync when the saved
