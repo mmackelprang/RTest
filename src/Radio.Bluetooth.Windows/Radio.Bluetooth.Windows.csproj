@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- ARCH-2 (ADR-037): the Windows Bluetooth implementation, moved out of Radio.Infrastructure so that
+       Infrastructure builds one target framework on every host. It is the only project under src/ whose
+       own code needs a Windows TFM (WinRT, WASAPI, BluetoothAPIs.dll). Radio.API references it on its
+       Windows TFM only, so a net10.0 / linux-x64 publish (Deploy-ToLinux.ps1) neither restores nor ships
+       it. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <!-- RadioConsole.sln is built on Linux (CI, the WSL gate); without this, restoring a Windows TFM there
+         fails with NETSDK1100. Same setting as tools/Radio.Tools.BtSender. -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Both moved here from Radio.Infrastructure, where only the Windows implementation used them. -->
+    <PackageReference Include="InTheHand.Net.Bluetooth" Version="4.2.2" />
+    <!-- NAudio for WASAPI loopback capture and endpoint volume control -->
+    <PackageReference Include="NAudio" Version="2.2.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Radio.Infrastructure\Radio.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

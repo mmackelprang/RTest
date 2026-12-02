@@ -11,6 +11,19 @@ using Radio.Metrics;
 
 namespace Radio.Infrastructure.Platform.Bluetooth;
 
+/// <summary>
+/// Picks the <see cref="IBluetoothService"/> for hosts where the Linux registration in
+/// <c>AudioServiceExtensions.AddSoundFlowAudio</c> did not already supply one, i.e. every
+/// OS but Linux.
+/// </summary>
+/// <remarks>
+/// Until <c>ARCH-2</c> this chose at compile time: the Windows TFM of Radio.Infrastructure
+/// compiled only <c>WindowsBluetoothService</c> under <c>#if WINDOWS_TARGET</c>. Radio.Infrastructure
+/// is now <c>net10.0</c> only and the Windows implementation lives in Radio.Bluetooth.Windows,
+/// which Infrastructure cannot reference, so the choice is made at run time from what the host
+/// registered: a host that wants a platform implementation registers an
+/// <see cref="IPlatformBluetoothServiceFactory"/> (Radio.API does, on its Windows TFM only).
+/// </remarks>
 public static class BluetoothServiceFactory
 {
   public static IBluetoothService Create(
@@ -28,31 +41,48 @@ public static class BluetoothServiceFactory
       var playbackService = serviceProvider.GetService<SoundFlowPlaybackService>();
       var albumArtCache = serviceProvider.GetService<AlbumArtCacheService>();
       var mgmtMonitor = serviceProvider.GetService<BluetoothMgmtMonitor>();
+      var platformFactory = serviceProvider.GetService<IPlatformBluetoothServiceFactory>();
 
-#if WINDOWS_TARGET
-      // Windows TFM: only WindowsBluetoothService is compiled
-      return new WindowsBluetoothService(
-        loggerFactory.CreateLogger<WindowsBluetoothService>(), options, deviceManager,
-        metricsCollector, playbackService, albumArtCache);
-#else
-      // net8.0 TFM: select by runtime OS detection
-      if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
+      switch (Select(RuntimeInformation.IsOSPlatform(OSPlatform.Linux), platformFactory != null))
       {
-          return new LinuxBluetoothService(loggerFactory.CreateLogger<LinuxBluetoothService>(), options, deviceManager, metricsCollector, playbackService, mgmtMonitor);
+          case BluetoothServiceChoice.Linux:
+              return new LinuxBluetoothService(loggerFactory.CreateLogger<LinuxBluetoothService>(), options, deviceManager, metricsCollector, playbackService, mgmtMonitor);
+          case BluetoothServiceChoice.Platform:
+              return platformFactory!.Create(
+                loggerFactory, options, deviceManager, metricsCollector, playbackService, albumArtCache);
+          default:
+              return new NullBluetoothService();
       }
-      else if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-      {
-          return new WindowsBluetoothService(
-            loggerFactory.CreateLogger<WindowsBluetoothService>(), options, deviceManager,
-            metricsCollector, playbackService, albumArtCache);
-      }
-      else
-      {
-          // Fallback or platform specific implementation
-          return new NullBluetoothService();
-      }
-#endif
   }
+
+  /// <summary>
+  /// The selection rule, separated from construction so it can be tested on any host: Linux
+  /// always gets <see cref="LinuxBluetoothService"/>, even when a platform factory is
+  /// registered; any other OS gets the registered platform factory's service, or the null
+  /// service when none is registered. <see cref="BluetoothOptions.Enabled"/> is checked
+  /// before this is called.
+  /// <para>
+  /// <b>Test seam (kind A — visibility).</b> <c>internal</c> so
+  /// <c>BluetoothServiceSelectionTests</c> can run the whole rule on every host; production
+  /// reaches it unchanged through <see cref="Create"/>.
+  /// </para>
+  /// </summary>
+  internal static BluetoothServiceChoice Select(bool isLinux, bool hasPlatformFactory)
+  {
+      if (isLinux)
+      {
+          return BluetoothServiceChoice.Linux;
+      }
+      return hasPlatformFactory ? BluetoothServiceChoice.Platform : BluetoothServiceChoice.Null;
+  }
+}
+
+/// <summary>Which implementation <see cref="BluetoothServiceFactory.Select"/> chose.</summary>
+internal enum BluetoothServiceChoice
+{
+  Null,
+  Linux,
+  Platform,
 }
 
 internal sealed class NullBluetoothService : IBluetoothService

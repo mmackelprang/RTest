@@ -55,6 +55,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Radio.Configuration.Tests",
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Radio.Fingerprinting.Tests", "tests\Radio.Fingerprinting.Tests\Radio.Fingerprinting.Tests.csproj", "{8BF0F36E-0812-44AE-8567-595F11CB0BB8}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Radio.Bluetooth.Windows", "src\Radio.Bluetooth.Windows\Radio.Bluetooth.Windows.csproj", "{C1FEBE9E-717E-4221-BC7A-6C9647637E7C}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -341,6 +343,18 @@ Global
 		{8BF0F36E-0812-44AE-8567-595F11CB0BB8}.Release|x64.Build.0 = Release|Any CPU
 		{8BF0F36E-0812-44AE-8567-595F11CB0BB8}.Release|x86.ActiveCfg = Release|Any CPU
 		{8BF0F36E-0812-44AE-8567-595F11CB0BB8}.Release|x86.Build.0 = Release|Any CPU
+		{C1FEBE9E-717E-4221-BC7A-6C9647637E7C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C1FEBE9E-717E-4221-BC7A-6C9647637E7C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C1FEBE9E-717E-4221-BC7A-6C9647637E7C}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{C1FEBE9E-717E-4221-BC7A-6C9647637E7C}.Debug|x64.Build.0 = Debug|Any CPU
+		{C1FEBE9E-717E-4221-BC7A-6C9647637E7C}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{C1FEBE9E-717E-4221-BC7A-6C9647637E7C}.Debug|x86.Build.0 = Debug|Any CPU
+		{C1FEBE9E-717E-4221-BC7A-6C9647637E7C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C1FEBE9E-717E-4221-BC7A-6C9647637E7C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C1FEBE9E-717E-4221-BC7A-6C9647637E7C}.Release|x64.ActiveCfg = Release|Any CPU
+		{C1FEBE9E-717E-4221-BC7A-6C9647637E7C}.Release|x64.Build.0 = Release|Any CPU
+		{C1FEBE9E-717E-4221-BC7A-6C9647637E7C}.Release|x86.ActiveCfg = Release|Any CPU
+		{C1FEBE9E-717E-4221-BC7A-6C9647637E7C}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -369,5 +383,6 @@ Global
 		{60DB543F-7498-4404-A9B5-E09988B60F9C} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{22F2CDB8-4450-4C72-8667-80BB20F60B3F} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{8BF0F36E-0812-44AE-8567-595F11CB0BB8} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{C1FEBE9E-717E-4221-BC7A-6C9647637E7C} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal

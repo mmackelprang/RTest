@@ -1,4 +1,3 @@
-#if !WINDOWS_TARGET
 using System;
 using System.Diagnostics;
 using System.Threading;
@@ -21,9 +20,12 @@ namespace Radio.Infrastructure.Audio.SoundFlow;
 /// </para>
 ///
 /// <para>
-/// Linux-only — gated behind <c>#if !WINDOWS_TARGET</c>. The Windows BT input
-/// path is WasapiLoopbackCapture, which has no equivalent clock-skew problem
-/// (the loopback source is the same clock as playback).
+/// Linux-only at run time: its one production caller is <c>PipeWireNativeStream</c>, the
+/// Linux BT capture path, and it P/Invokes <c>libsamplerate.so.0</c>. It is compiled on
+/// every host: <c>ARCH-2</c> made Radio.Infrastructure single-TFM, which removed the
+/// <c>#if !WINDOWS_TARGET</c> that used to leave it out of the Windows TFM. The Windows BT
+/// input path is WASAPI loopback capture (Radio.Bluetooth.Windows), which has no
+/// equivalent clock-skew problem (the loopback source is the same clock as playback).
 /// </para>
 /// </summary>
 internal sealed class SrcVariableResampler : IDisposable
@@ -225,4 +227,3 @@ internal sealed class SrcVariableResampler : IDisposable
     }
   }
 }
-#endif

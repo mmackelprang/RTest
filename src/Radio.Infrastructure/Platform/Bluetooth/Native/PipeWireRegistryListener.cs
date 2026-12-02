@@ -1,4 +1,3 @@
-#if !WINDOWS_TARGET
 using System;
 using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
@@ -545,4 +544,3 @@ internal sealed class PipeWireRegistryListener : IDisposable
     IsHealthy = false;
   }
 }
-#endif

@@ -1,15 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('Windows'))">net10.0;net10.0-windows10.0.19041.0</TargetFrameworks>
-    <TargetFrameworks Condition="!$([MSBuild]::IsOSPlatform('Windows'))">net10.0</TargetFrameworks>
+    <!-- One TFM on every host since ARCH-2. The Windows TFM existed only for the WinRT Bluetooth code,
+         which is now src/Radio.Bluetooth.Windows; the WINDOWS_TARGET constant went with it. -->
+    <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-  </PropertyGroup>
-  <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0-windows10.0.19041.0'">
-    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
-    <DefineConstants>$(DefineConstants);WINDOWS_TARGET</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Radio.Infrastructure.Tests" />
@@ -19,19 +16,12 @@
          in-process TestServer, which only Radio.API.Tests can host; it needs the client's internal
          connection seam. -->
     <InternalsVisibleTo Include="Radio.API.Tests" />
-  </ItemGroup>
-  <!-- Conditional compilation: exclude platform-specific Bluetooth files -->
-  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
-    <Compile Remove="Platform\Bluetooth\Windows\**" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows10.0.19041.0'">
-    <Compile Remove="Platform\Bluetooth\Linux\**" />
-    <Compile Remove="Platform\Bluetooth\LinuxBluetoothService.cs" />
-    <Compile Remove="Platform\Bluetooth\Native\**" />
+    <!-- ARCH-2: the Windows Bluetooth implementation moved out of this assembly and still uses
+         SerializedMiniAudioEngine, AlbumArtCacheService.DetectMimeFromBytes and IBluetoothLoopbackCapture. -->
+    <InternalsVisibleTo Include="Radio.Bluetooth.Windows" />
   </ItemGroup>
   <!-- Common packages -->
   <ItemGroup>
-    <PackageReference Include="InTheHand.Net.Bluetooth" Version="4.2.2" />
     <PackageReference Include="NAudio.Lame.CrossPlatform" Version="2.2.1" />
     <PackageReference Include="SoundFlow" Version="1.4.1" />
     <PackageReference Include="SharpCaster" Version="3.0.0" />
@@ -54,13 +44,8 @@
          full core for its whole uptime (measured on the box 2026-10-06). 2.6.x rewrote that loop. -->
     <PackageReference Include="HidSharp" Version="2.6.4" />
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.14" />
-  </ItemGroup>
-  <!-- Windows-only: NAudio for WASAPI loopback capture and endpoint volume control -->
-  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows10.0.19041.0'">
-    <PackageReference Include="NAudio" Version="2.2.1" />
-  </ItemGroup>
-  <!-- Linux-only: Tmds.DBus for BlueZ D-Bus interop -->
-  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
+    <!-- Tmds.DBus for BlueZ D-Bus interop (the Linux Bluetooth service). It was conditioned on the
+         net10.0 TFM, which is now the only one. -->
     <PackageReference Include="Tmds.DBus" Version="0.93.0" />
   </ItemGroup>
   <ItemGroup>

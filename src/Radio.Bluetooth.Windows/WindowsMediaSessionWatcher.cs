@@ -5,7 +5,7 @@ using Radio.Infrastructure.Audio;
 using Windows.Media.Control;
 using Windows.Storage.Streams;
 
-namespace Radio.Infrastructure.Platform.Bluetooth.Windows;
+namespace Radio.Bluetooth.Windows;
 
 /// <summary>
 /// Monitors Windows System Media Transport Controls (SMTC) for track metadata.

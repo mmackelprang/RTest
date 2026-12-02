@@ -1,4 +1,3 @@
-#if !WINDOWS_TARGET
 using System;
 using System.Buffers;
 using System.Diagnostics;
@@ -697,4 +696,3 @@ internal sealed class PipeWireNativeStream : IBtCaptureStream
     _resampler?.Dispose();
   }
 }
-#endif

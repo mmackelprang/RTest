@@ -4,7 +4,7 @@ using Windows.Devices.Bluetooth;
 using Windows.Devices.Enumeration;
 using Windows.Media.Audio;
 
-namespace Radio.Infrastructure.Platform.Bluetooth.Windows;
+namespace Radio.Bluetooth.Windows;
 
 /// <summary>
 /// Manages Windows AudioPlaybackConnection to enable A2DP sink (receive audio from phone).

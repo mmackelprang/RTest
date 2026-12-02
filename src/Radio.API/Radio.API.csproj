@@ -40,6 +40,13 @@
     <ProjectReference Include="..\Radio.Infrastructure\Radio.Infrastructure.csproj" />
     <ProjectReference Include="..\Radio.Metrics\Radio.Metrics.csproj" />
   </ItemGroup>
+  <!-- ARCH-2: the Windows Bluetooth implementation, on the Windows TFM only. Conditioned on the TFM, not on
+       the build host, so a net10.0 publish from a Windows host (Deploy-ToLinux.ps1 passes -f net10.0)
+       neither restores nor ships it. Program.cs registers it under #if WINDOWS, the symbol the SDK
+       defines for a Windows TFM. -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-windows10.0.19041.0'">
+    <ProjectReference Include="..\Radio.Bluetooth.Windows\Radio.Bluetooth.Windows.csproj" />
+  </ItemGroup>
   <ItemGroup>
     <!-- Expose `internal` helpers (UpdateCurrentMatchAnchor and friends) to the
          test project so unit tests can exercise the private/internal anchor

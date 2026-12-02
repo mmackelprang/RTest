@@ -1,4 +1,3 @@
-#if !WINDOWS_TARGET
 using System;
 
 namespace Radio.Infrastructure.Platform.Bluetooth.Native;
@@ -33,4 +32,3 @@ internal interface IBtCaptureStream : IDisposable
   /// <param name="nowTimestamp">A <see cref="System.Diagnostics.Stopwatch.GetTimestamp"/> value.</param>
   void EmitDiagnostics(long nowTimestamp);
 }
-#endif
