@@ -1,6 +1,6 @@
-using Radio.Infrastructure.Audio.Visualization;
+using Radio.Audio.Dsp.Visualization;
 
-namespace Radio.Infrastructure.Tests.Audio.Visualization;
+namespace Radio.Audio.Dsp.Tests.Visualization;
 
 public class LevelMeterTests
 {

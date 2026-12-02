@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- ARCH-3a (ADR-037): the visualization DSP (FFT spectrum, log-spaced display bands, level meter,
+       waveform), moved out of Radio.Infrastructure/Audio/Visualization. It depends on Radio.Core only.
+       The SoundFlow tap that feeds it (VisualizationTapModifier) stays in Infrastructure as the adapter,
+       and Infrastructure's AddVisualization registers VisualizerService, so the edge runs
+       Infrastructure -> Radio.Audio.Dsp and never back.
+       Radio.AudioAnalysis sits beside this project rather than inside it: no code crosses between the
+       two in either direction, AudioAnalysis is a packed, zero-dependency NuGet library, and folding it
+       in would give that package a Radio.Core dependency. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Radio.Audio.Dsp.Tests" />
+    <!-- FmAudioDropoutDiagnosticTests (an SDR pipeline test that stays in Infrastructure.Tests)
+         constructs the internal WaveformAnalyzer directly. -->
+    <InternalsVisibleTo Include="Radio.Infrastructure.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Radio.Core\Radio.Core.csproj" />
+  </ItemGroup>
+</Project>

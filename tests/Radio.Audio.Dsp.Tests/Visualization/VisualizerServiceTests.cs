@@ -3,9 +3,9 @@ using Microsoft.Extensions.Options;
 using Moq;
 using Radio.Core.Configuration;
 using Radio.Core.Interfaces.Audio;
-using Radio.Infrastructure.Audio.Visualization;
+using Radio.Audio.Dsp.Visualization;
 
-namespace Radio.Infrastructure.Tests.Audio.Visualization;
+namespace Radio.Audio.Dsp.Tests.Visualization;
 
 public class VisualizerServiceTests
 {

@@ -1,4 +1,4 @@
-namespace Radio.Infrastructure.Audio.Visualization;
+namespace Radio.Audio.Dsp.Visualization;
 
 /// <summary>
 /// Groups linear FFT bins into log-spaced display bands, scaled in dB, for the spectrum and ring

@@ -15,7 +15,7 @@ using Radio.Infrastructure.Audio.Fingerprinting;
 using Radio.Infrastructure.Audio.Outputs;
 using Radio.Infrastructure.Audio.Services;
 using Radio.Infrastructure.Audio.SoundFlow;
-using Radio.Infrastructure.Audio.Visualization;
+using Radio.Audio.Dsp.Visualization;
 using Radio.Infrastructure.Configuration;
 using Radio.Configuration.Abstractions;
 using Radio.Infrastructure.Bluetooth;

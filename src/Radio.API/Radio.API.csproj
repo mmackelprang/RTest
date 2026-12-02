@@ -35,6 +35,9 @@
     <PackageReference Include="Serilog.AspNetCore" Version="8.0.3" />
   </ItemGroup>
   <ItemGroup>
+    <!-- ARCH-3a: VisualizationModels names LogSpectrumBands. Infrastructure references it too; this one is
+         direct because Radio.API's own code uses it. -->
+    <ProjectReference Include="..\Radio.Audio.Dsp\Radio.Audio.Dsp.csproj" />
     <ProjectReference Include="..\Radio.Configuration\Radio.Configuration.csproj" />
     <ProjectReference Include="..\Radio.Core\Radio.Core.csproj" />
     <ProjectReference Include="..\Radio.Infrastructure\Radio.Infrastructure.csproj" />

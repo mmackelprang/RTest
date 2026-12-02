@@ -3,7 +3,7 @@ using Microsoft.Extensions.Options;
 using Radio.Core.Configuration;
 using Radio.Core.Interfaces.Audio;
 
-namespace Radio.Infrastructure.Audio.Visualization;
+namespace Radio.Audio.Dsp.Visualization;
 
 /// <summary>
 /// Visualization service that provides spectrum analysis, level metering, and waveform display.

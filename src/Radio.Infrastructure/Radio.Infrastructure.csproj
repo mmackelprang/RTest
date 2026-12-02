@@ -49,6 +49,9 @@
     <PackageReference Include="Tmds.DBus" Version="0.93.0" />
   </ItemGroup>
   <ItemGroup>
+    <!-- ARCH-3a: AddVisualization (DependencyInjection/AudioServiceExtensions.cs) registers VisualizerService
+         from here. Radio.Audio.Dsp references Radio.Core only, so the edge runs one way. -->
+    <ProjectReference Include="..\Radio.Audio.Dsp\Radio.Audio.Dsp.csproj" />
     <ProjectReference Include="..\Radio.Configuration\Radio.Configuration.csproj" />
     <ProjectReference Include="..\Radio.Core\Radio.Core.csproj" />
     <ProjectReference Include="..\Radio.Fingerprinting\Radio.Fingerprinting.csproj" />

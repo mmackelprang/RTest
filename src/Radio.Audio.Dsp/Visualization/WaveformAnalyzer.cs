@@ -1,4 +1,4 @@
-namespace Radio.Infrastructure.Audio.Visualization;
+namespace Radio.Audio.Dsp.Visualization;
 
 /// <summary>
 /// Waveform analyzer that buffers time-domain samples for visualization.

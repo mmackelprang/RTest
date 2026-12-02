@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Radio.Infrastructure.Audio.Visualization;
+namespace Radio.Audio.Dsp.Visualization;
 
 /// <summary>
 /// Performs FFT-based spectrum analysis on audio samples.

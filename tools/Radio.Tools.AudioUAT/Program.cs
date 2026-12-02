@@ -8,7 +8,7 @@ using Radio.Infrastructure.Audio.Outputs;
 using Radio.Infrastructure.Audio.Services;
 using Radio.Infrastructure.Audio.SoundFlow;
 using Radio.Infrastructure.Audio.Sources.Events;
-using Radio.Infrastructure.Audio.Visualization;
+using Radio.Audio.Dsp.Visualization;
 using Radio.Infrastructure.DependencyInjection;
 using Radio.Tools.AudioUAT;
 using Radio.Tools.AudioUAT.Phases.Phase10;

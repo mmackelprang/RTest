@@ -1,4 +1,4 @@
-namespace Radio.Infrastructure.Audio.Visualization;
+namespace Radio.Audio.Dsp.Visualization;
 
 /// <summary>
 /// Audio level meter providing peak and RMS measurements.

@@ -424,7 +424,7 @@ public class FmAudioDropoutDiagnosticTests
     var logger = new Mock<ILogger>();
     var generator = new TestableGenerator(_engineMock.Object, format, logger.Object);
 
-    var waveformAnalyzer = new Radio.Infrastructure.Audio.Visualization.WaveformAnalyzer(
+    var waveformAnalyzer = new Radio.Audio.Dsp.Visualization.WaveformAnalyzer(
       sampleCount: 2048, sampleRate: AudioSampleRate);
 
     const int gapCallback = 15;
