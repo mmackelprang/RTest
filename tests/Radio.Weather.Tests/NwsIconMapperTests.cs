@@ -1,6 +1,6 @@
-using Radio.Infrastructure.Weather;
+using Radio.Weather;
 
-namespace Radio.Infrastructure.Tests.Weather;
+namespace Radio.Weather.Tests;
 
 /// <summary>
 /// Coverage for the 18-entry NWS → IconKey mapping table pinned by the

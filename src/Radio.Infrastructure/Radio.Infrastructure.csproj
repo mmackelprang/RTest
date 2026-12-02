@@ -37,7 +37,6 @@
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.3" />
     <PackageReference Include="SQLitePCLRaw.core" Version="3.0.3" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.0" />
-    <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="10.0.0" />
     <PackageReference Include="TagLibSharp" Version="2.3.0" />
     <!-- 2.6.x, not 2.1.0: 2.1.0's Linux "HID Manager" thread spun on its udev monitor socket — poll()
          reported POLLIN ~34,000 times a second and the socket was never read — costing radio-api a

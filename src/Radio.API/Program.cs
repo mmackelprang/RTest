@@ -11,6 +11,7 @@ using Radio.Core.Interfaces;
 using Radio.Configuration.Bridge;
 using Radio.Infrastructure.DependencyInjection;
 using Radio.Metrics;
+using Radio.Weather;
 using Scalar.AspNetCore;
 using Serilog;
 
@@ -126,7 +127,7 @@ builder.Services.AddWindowsBluetooth();
 builder.Services.AddRadioServices();
 // Weather (NWS) service backing the sleep-screen 3-day forecast. Registers
 // IWeatherService + IMemoryCache + named HttpClients ("nws", "weather-zippopotam")
-// and binds Display:Weather → WeatherDisplayOptions. See ADR-022.
+// and binds Display:Weather → WeatherDisplayOptions. See ADR-022. Lives in Radio.Weather (ARCH-3a).
 builder.Services.AddRadioWeather(builder.Configuration);
 
 // GV media fetch + bounded on-disk cache + the API-side X-RotaryPhone-Auth handler (ADR-029 D3/D8).

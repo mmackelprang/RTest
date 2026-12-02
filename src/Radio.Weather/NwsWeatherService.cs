@@ -7,9 +7,9 @@ using Microsoft.Extensions.Options;
 using Radio.Core.Configuration;
 using Radio.Core.Interfaces;
 using Radio.Core.Models;
-using Radio.Infrastructure.Weather.Dtos;
+using Radio.Weather.Dtos;
 
-namespace Radio.Infrastructure.Weather;
+namespace Radio.Weather;
 
 /// <summary>
 /// <see cref="IWeatherService"/> implementation that talks to the US National

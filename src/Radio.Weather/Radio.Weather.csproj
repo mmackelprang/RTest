@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- ARCH-3a (ADR-037): the NWS weather client behind the sleep screen's forecast (ADR-022), moved out of
+       Radio.Infrastructure/Weather with its DI extension (AddRadioWeather). It depends on Radio.Core only.
+       Radio.API's Program.cs registers it; Radio.Infrastructure does not reference this project. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The service tests reach the internal mappers, the NWS DTOs and the cache seams. -->
+    <InternalsVisibleTo Include="Radio.Weather.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Same versions Radio.Infrastructure declares. Caching.Memory moved here: nothing left in
+         Infrastructure uses it. -->
+    <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Radio.Core\Radio.Core.csproj" />
+  </ItemGroup>
+</Project>

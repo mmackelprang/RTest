@@ -2,7 +2,7 @@ using System.Net.Http.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 
-namespace Radio.Infrastructure.Weather;
+namespace Radio.Weather;
 
 /// <summary>
 /// Resolves a US ZIP code to its centroid (lat, lon) and place name.

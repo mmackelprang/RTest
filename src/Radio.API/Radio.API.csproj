@@ -42,6 +42,8 @@
     <ProjectReference Include="..\Radio.Core\Radio.Core.csproj" />
     <ProjectReference Include="..\Radio.Infrastructure\Radio.Infrastructure.csproj" />
     <ProjectReference Include="..\Radio.Metrics\Radio.Metrics.csproj" />
+    <!-- ARCH-3a: Program.cs calls AddRadioWeather. -->
+    <ProjectReference Include="..\Radio.Weather\Radio.Weather.csproj" />
   </ItemGroup>
   <!-- ARCH-2: the Windows Bluetooth implementation, on the Windows TFM only. Conditioned on the TFM, not on
        the build host, so a net10.0 restore and publish from a Windows host (Deploy-ToLinux.ps1 restores with

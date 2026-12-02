@@ -2,9 +2,9 @@ using System.Net;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Moq.Protected;
-using Radio.Infrastructure.Weather;
+using Radio.Weather;
 
-namespace Radio.Infrastructure.Tests.Weather;
+namespace Radio.Weather.Tests;
 
 /// <summary>
 /// Tests for the fallback-table-then-network ZIP-to-coords resolver.

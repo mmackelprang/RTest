@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Radio.Infrastructure.Weather.Dtos;
+namespace Radio.Weather.Dtos;
 
 /// <summary>
 /// Subset of the <c>GET /points/{lat},{lon}</c> response shape we consume.

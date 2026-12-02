@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Radio.Infrastructure.Weather.Dtos;
+namespace Radio.Weather.Dtos;
 
 /// <summary>
 /// Subset of the NWS forecast endpoint response. We only bind the fields we

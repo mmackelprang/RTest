@@ -6,10 +6,10 @@ using Moq;
 using Moq.Protected;
 using Radio.Core.Configuration;
 using Radio.Core.Models;
-using Radio.Infrastructure.Weather;
-using Radio.Infrastructure.Weather.Dtos;
+using Radio.Weather;
+using Radio.Weather.Dtos;
 
-namespace Radio.Infrastructure.Tests.Weather;
+namespace Radio.Weather.Tests;
 
 /// <summary>
 /// Tests for the NWS weather service. Cover the static aggregation +

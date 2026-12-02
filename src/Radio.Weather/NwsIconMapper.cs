@@ -1,4 +1,4 @@
-namespace Radio.Infrastructure.Weather;
+namespace Radio.Weather;
 
 /// <summary>
 /// Maps an NWS icon URL (e.g. <c>https://api.weather.gov/icons/land/day/sct?size=medium</c>)

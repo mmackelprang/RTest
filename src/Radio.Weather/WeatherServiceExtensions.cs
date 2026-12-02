@@ -3,12 +3,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Radio.Core.Configuration;
 using Radio.Core.Interfaces;
-using Radio.Infrastructure.Weather;
 
-namespace Radio.Infrastructure.DependencyInjection;
+namespace Radio.Weather;
 
 /// <summary>
-/// DI wiring for the NWS weather service (ADR-022 §2.4).
+/// DI wiring for the NWS weather service (ADR-022 §2.4). Radio.API's <c>Program.cs</c> calls it. It moved
+/// here with the weather code (<c>ARCH-3a</c>) from Radio.Infrastructure, which does not reference this project.
 /// </summary>
 public static class WeatherServiceExtensions
 {
