@@ -196,7 +196,7 @@ if ($showConfig -eq 'y') {
         "Microsoft": "Warning",
         "System": "Warning",
         "Radio.Infrastructure.Audio": "Debug",
-        "Radio.Infrastructure.Audio.Services.VisualizerService": "Debug",
+        "Radio.Audio.Dsp.Visualization.VisualizerService": "Debug",
         "Radio.Infrastructure.Audio.Services.AudioManager": "Debug"
       }
     }

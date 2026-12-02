@@ -42,7 +42,8 @@ dotnet test --filter "FullyQualifiedName~TestClassName.TestMethodName"
 #   Libraries.slnf  the five extracted packages + Core, with their tests, minus Radio.Fingerprinting.Tests
 #                   (it references Radio.Infrastructure until ARCH-4)
 #   Leaves.slnf     Core + the projects carved out of Infrastructure by ARCH-3a (Radio.Audio.Dsp,
-#                   Radio.Weather, Radio.Display) and Radio.AudioAnalysis, with their tests — no Infrastructure
+#                   Radio.Weather, Radio.Display) and Radio.AudioAnalysis, with those four test projects
+#                   (not Radio.Core.Tests) — no Infrastructure
 dotnet build Web.slnf -c Release
 dotnet test Web.slnf -c Release
 

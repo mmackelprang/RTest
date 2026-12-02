@@ -714,8 +714,8 @@ public sealed class NwsWeatherService : IWeatherService
   /// Test-only seam: inject a forecast cache entry with a controlled
   /// FetchedAtUtc so the stale-while-revalidate path can be exercised
   /// without waiting out the real fresh-TTL. Exposed via
-  /// <c>[InternalsVisibleTo("Radio.Infrastructure.Tests")]</c> on the
-  /// Infrastructure csproj — see <c>NwsWeatherServiceTests.GetForecastAsync_StaleEntry_RefreshFails_ReturnsStale</c>.
+  /// <c>InternalsVisibleTo Radio.Weather.Tests</c> in
+  /// <c>Radio.Weather.csproj</c> — see <c>NwsWeatherServiceTests.GetForecastAsync_StaleEntry_RefreshFails_ReturnsStale</c>.
   ///
   /// Keeping this as an explicit named method (rather than promoting the
   /// private CachedForecast record to internal) means the test depends on a

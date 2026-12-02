@@ -39,7 +39,7 @@ if ($hasSampleLogs -eq 'y') {
     Write-Host ""
     Write-Host "  Enable debug logging:" -ForegroundColor Cyan
     Write-Host "    Edit appsettings.Development.json:" -ForegroundColor White
-    Write-Host '    "Radio.Infrastructure.Audio.Services.VisualizerService": "Debug"' -ForegroundColor Gray
+    Write-Host '    "Radio.Audio.Dsp.Visualization.VisualizerService": "Debug"' -ForegroundColor Gray
     Write-Host ""
     Write-Host "  Then restart RadioConsole" -ForegroundColor White
 }
@@ -212,7 +212,7 @@ Write-Host ""
 if ($hasSampleLogs -ne 'y') {
     Write-Host "1. Enable debug logging for VisualizerService" -ForegroundColor White
     Write-Host "   Add to appsettings.Development.json:" -ForegroundColor Gray
-    Write-Host '   "Radio.Infrastructure.Audio.Services.VisualizerService": "Debug"' -ForegroundColor Gray
+    Write-Host '   "Radio.Audio.Dsp.Visualization.VisualizerService": "Debug"' -ForegroundColor Gray
     Write-Host ""
 }
 

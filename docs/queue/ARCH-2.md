@@ -46,7 +46,7 @@ new baseline is in `CLAUDE.md`, and both platforms' gates are green at their (ne
 
 ✅🔬 **Shipped in [#834](https://github.com/mmackelprang/RTest/pull/834); deployed 2026-12-02 (box on `5cff831`).
 Owner box checks passed except a phone connecting and playing, still outstanding (§ Box check, at the end).**
-*(Below, "not deployed" describes the merge.)* Windows figures from SDK
+Windows figures from SDK
 10.0.400, one run at a time, `main` `fc65ab7` against the branch. The linux-x64 publish changes (two
 unused assemblies leave it, see below), so the box gets a different `Radio.API` on its next deploy: hence 🔬.
 

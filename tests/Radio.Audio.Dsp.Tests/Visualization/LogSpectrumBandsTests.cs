@@ -143,7 +143,7 @@ public class LogSpectrumBandsTests
     Assert.Equal((expFloor, expCeiling, expCurve, expTilt), (s.FloorDbfs, s.CeilingDbfs, s.Curve, s.TiltDbPerOctave));
   }
 
-  /// <summary>The two copies of the defaults (Core options, Infrastructure constants) must agree.</summary>
+  /// <summary>The two copies of the defaults (Core options, Radio.Audio.Dsp constants) must agree.</summary>
   [Fact]
   public void OptionDefaults_MatchTheBandDefaults()
   {
