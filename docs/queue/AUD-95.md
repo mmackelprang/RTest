@@ -47,3 +47,26 @@ Either way, a user-set step within the same band must survive a frequency tune.
 A unit test on `SDRRadioAudioSource` with the fake receiver: WB → FM frequency tune leaves step 100 kHz;
 FM 100 kHz step set to 200 kHz, then an FM-to-FM frequency tune keeps 200 kHz. On the box (muted): WB,
 then a preset on FM, then `/api/radio/state` reads `step: 100000`.
+
+## Outcome (2026-12-02)
+
+✅🔬 **Shipped, owner UAT outstanding.** Merged as [#831](https://github.com/mmackelprang/RTest/pull/831)
+(squash `583483d`). Deployed 2026-12-02 together with `AUD-108` and `AUD-109`: the box runs `583483d` on both the
+API (`:5000`) and Web (`:5002`), verified via `/api/health/version`.
+
+- New `FollowBandStep` in `SDRRadioAudioSource`. After `SetFrequencyAsync`, `TuneInBandAsync` or `SetBandAsync`,
+  the step resets to the new band's default when the band changed or the current step is not allowed in it.
+- A user-set step within the same band is kept (fix option 1, generalised to all three tune paths).
+
+**Deferred, not filed:**
+
+- `SaveLastStationAsync` does not save the step. Leaving the radio within 30 s of a band switch can save the new
+  band with the old step; restore then falls back to the band default.
+- Direct frequency entry sends no band, so 120 MHz typed while on VHF lands on AIR. That is band inference
+  (`FindBandForFrequency`), not the step.
+
+**Owner UAT (on the box, muted is fine):**
+
+1. Tune WB, then `POST /api/radio/frequency` to an FM frequency without `band`: `/api/radio/state` reads
+   `step: 100000`.
+2. On FM, set the step to 200000, then tune to another FM frequency: the step stays 200000.
