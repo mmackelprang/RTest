@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Radio.Core.Models.Audio;
 using Radio.Infrastructure.Audio.Services;
-using Radio.Infrastructure.Tests.Platform.Input;
+using Radio.Input.Tests;
 
 namespace Radio.Infrastructure.Tests.Audio.Services;
 

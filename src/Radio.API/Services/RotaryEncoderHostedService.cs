@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Options;
 using Radio.Core.Configuration;
 using Radio.Core.Interfaces.Input;
-using Radio.Infrastructure.Platform.Input;
+using Radio.Input;
 
 namespace Radio.API.Services;
 

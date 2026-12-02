@@ -5,7 +5,7 @@ namespace Radio.Core.Configuration;
 ///
 /// <para>
 /// These live in Core because the two halves run in different processes: the synthesis is in
-/// Radio.Infrastructure (Radio.API), the rendering is in Radio.Web. The handoff asks the synthesis
+/// Radio.Input (hosted by Radio.API), the rendering is in Radio.Web. The handoff asks the synthesis
 /// to reuse <c>RadioControlPanel.LongPressThresholdMs</c>, which is a private const in a Razor
 /// component in the Web project — reachable as a value, not as a reference. This is that value,
 /// with the component repointed at it so there is one definition rather than two that agree today.

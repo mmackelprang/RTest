@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- ARCH-3b (ADR-037): the rotary encoders (HID reader, decoder, config codec and verifier, action router,
+       HUD feedback, long press) and the SOURCE and PRESETS selectors, moved out of
+       Radio.Infrastructure/Platform/Input with their DI extension (AddRotaryEncoders). It depends on
+       Radio.Core and Radio.Configuration only. Its one former edge into the rest of Infrastructure,
+       RadioBandSwitch, is reached through IRadioBandSwitch (Radio.Core), which Infrastructure implements.
+       Infrastructure references this project: AddSoundFlowAudio still calls AddRotaryEncoders. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The tests reach the internal decoder, config codec and verifier, and the test seams on
+         HidRotaryEncoderService (firmware check, read-back) and the router (wake settle). -->
+    <InternalsVisibleTo Include="Radio.Input.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- 2.6.x, not 2.1.0: 2.1.0's Linux "HID Manager" thread spun on its udev monitor socket — poll()
+         reported POLLIN ~34,000 times a second and the socket was never read — costing radio-api a
+         full core for its whole uptime (measured on the box 2026-10-06). 2.6.x rewrote that loop.
+         Moved here from Radio.Infrastructure, where nothing else used it. -->
+    <PackageReference Include="HidSharp" Version="2.6.4" />
+    <!-- Same versions Radio.Infrastructure declares: IOptionsMonitor, and Configure<T>(IConfigurationSection)
+         for AddRotaryEncoders. -->
+    <PackageReference Include="Microsoft.Extensions.Options" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- RotaryEncoderDesignedConfig reads the owner's direction overrides through IConfigurationManager. -->
+    <ProjectReference Include="..\Radio.Configuration\Radio.Configuration.csproj" />
+    <ProjectReference Include="..\Radio.Core\Radio.Core.csproj" />
+  </ItemGroup>
+</Project>

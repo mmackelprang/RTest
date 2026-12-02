@@ -155,7 +155,7 @@ public class EncoderHudEventArgs : EventArgs
 }
 
 /// <summary>
-/// Where the router publishes on-screen feedback. Implemented in Radio.Infrastructure and consumed
+/// Where the router publishes on-screen feedback. Implemented in Radio.Input and consumed
 /// by Radio.API, which is what turns it into a SignalR broadcast.
 /// </summary>
 public interface IEncoderFeedbackSink

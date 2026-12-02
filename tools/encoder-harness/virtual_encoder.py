@@ -106,8 +106,8 @@ WIRE PROTOCOL
 Read from the shipped implementation, not from a document -- docs/integrations.md
 carried a wrong 8-byte format for months. Sources of truth:
 
-  src/Radio.Infrastructure/Platform/Input/RotaryEncoderDecoder.cs
-  src/Radio.Infrastructure/Platform/Input/RotaryEncoderConfigCodec.cs
+  src/Radio.Input/RotaryEncoderDecoder.cs
+  src/Radio.Input/RotaryEncoderConfigCodec.cs
 
 Input Report 0x01, 37 bytes on the wire (1 report ID + 36 payload). Offsets below
 are BUFFER offsets, i.e. payload offset + 1:
@@ -1067,7 +1067,7 @@ def selftest():
     """Check frame construction against the shared golden vectors.
 
     The same file is read by
-    tests/Radio.Infrastructure.Tests/Platform/Input/VirtualEncoderHarnessProtocolTests.cs,
+    tests/Radio.Input.Tests/VirtualEncoderHarnessProtocolTests.cs,
     which decodes these exact frames with the shipped RotaryEncoderDecoder. That is
     what stops this harness and the decoder drifting apart: one artifact, two
     readers, and a C# test that fails if either side moves.

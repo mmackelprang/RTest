@@ -4,7 +4,7 @@
     "",
     "READ BY TWO THINGS, WHICH IS THE POINT:",
     "  tools/encoder-harness/virtual_encoder.py --selftest   (builds these frames)",
-    "  tests/Radio.Infrastructure.Tests/Platform/Input/VirtualEncoderHarnessProtocolTests.cs",
+    "  tests/Radio.Input.Tests/VirtualEncoderHarnessProtocolTests.cs",
     "      (decodes these frames with the shipped RotaryEncoderDecoder)",
     "",
     "If the harness's byte layout ever drifts from the decoder's, one of those two fails.",
