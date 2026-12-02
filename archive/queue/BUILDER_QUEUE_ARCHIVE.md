@@ -18,7 +18,7 @@
 
 ---
 
-## Shipped rows (135)
+## Shipped rows (137)
 
 ### GV-1 — GV Messages PR1 — Foundation + IA shell.
 
@@ -3697,3 +3697,31 @@ The plan claimed the **Stop button, doorbell preemption, `MaxPlaybackSeconds` (A
 **Detail: [`queue/AUD-106.md`](AUD-106.md)**
 
 🟡 **NEW 2026-10-12 (owner ruling on #800: *"Merge + watchdog row."*; MEASURED once, not reproduced) — FM stereo/RDS-loss watchdog.** At 00:15:19 UTC, after about 7 min on AM, a switch back to FM decoded **no pilot and no RDS** on 97.745, 94.7 and 92.3 MHz while IQ flowed (signalStrength per station). FM→FM retunes did not help; a service restart did. About 50 replays on `0028577` all recovered in 1 s. Instrument every FM (re)start's pilot and RDS outcome with a one-shot diagnostic snapshot, then add a rate-limited watchdog: re-run the band setup, then reopen the device. — [detail](AUD-106.md)
+
+### TEST-10 — the BT auto-switch tests rendezvous on the service's own signals instead of racing a wall clock
+
+| Field | Value |
+|---|---|
+| Status | ✅ [#808](https://github.com/mmackelprang/RTest/pull/808) (squash `6916428`, *"auto-switch survives a cancelled probe and a node that lands mid-probe (TEST-10)"*). |
+| Plan | _plan TBD — ⭐ **`CLAUDE.md` § Test Timing ALREADY DOCUMENTS THIS EXACT SHAPE, and `TEST-4`/`BluetoothCaptureWatchdogTests` is the worked precedent** (13/200 under CPU saturation, once red on `main` at `2a81f56`; the test-only fix parked the watchdog on entry to every poll so polls were **counted rather than timed** → 200/200). **Read that file's class-level `<remarks>` first** · ⛔ **DO NOT raise the delay** — `CLAUDE.md`: *"raising a timeout converts a flaky test into a SLOW flaky test; the failure rate drops but never reaches zero"* · ⚠ **Check the SIBLING tests in the same file** — the one above it does `await Task.Delay(150)` against the same probe loop. **Fixing one and leaving three is how this returns**_ · likely auto-mergeable — test-only, no hardware |
+| Spec / handoff | _no spec doc — ⚠ **it fails in the DANGEROUS direction**: `CLAUDE.md` notes a timing dependency is only hazardous when starvation can flip the assertion to **fail**, and a bounded negative check that starvation merely weakens is safe. **This one flips to fail** · ⭐ **Why P2 and not P1**: it passed **3/3 in isolation** and on **three prior full-suite runs** of the same branch, and the branch that caught it touched only docs, CSS, `.gitattributes` and one `Radio.Web.Tests` regex — **it cannot have been caused by that change** · ⛔ **But it is NOT in the documented known-failing set**, so it must not decay into background noise the way a known flake does — **that is the whole reason this row exists** · ⭐ **Assert the fix by REPEAT COUNT UNDER LOAD, not one green run** — `TEST-4`'s standard was **200 iterations under CPU saturation**, before and after. **A single pass proves nothing: the test already passes most of the time, which IS the problem**_ |
+| Depends on | — _(no row dependency. ⚠ **Sibling of `TEST-4`**, same file family, same anti-pattern, same fix technique.)_ |
+| Branch | `fix/test-10-autoswitch-probe-rendezvous` |
+
+**Detail: [`queue/TEST-10.md`](TEST-10.md)**
+
+✅ **FIXED by branch `fix/bt-autoswitch-probe-and-race`, ready to archive once merged: 200/200 under CPU saturation on 32 cores, Linux, 2026-11-05.** — 🟡 **NEW 2026-09-09 — `NodeArrivesAfterProbe_SwitchesViaEvent` races a wall clock against a wall clock, and it failed a real merge gate.** The test sleeps `Task.Delay(500)` and assumes the production probe loop (`probeMs: 200`) has since expired and subscribed. **No rendezvous between those two clocks.** Surfaced during `UX-1`'s gate on a branch containing **zero `Radio.Infrastructure` files**. — [detail](TEST-10.md)
+
+### UI-37 — House Audio tab: whole-house rooms and controller settings on the panel
+
+| Field | Value |
+|---|---|
+| Status | ✅ [#809](https://github.com/mmackelprang/RTest/pull/809) (squash `e28ba4f`), merged 2026-11-06; owner panel UAT passed 2026-11-06. Deployed — the box runs `f3aa2a8` (verified 2026-12-01). The "not deployed, not merged" in the prose below is history. |
+| Plan | _built from the `RNET-CONSOLE-UI` design_ |
+| Spec / handoff | [`integrations.md` § 4](../../docs/integrations.md) |
+| Depends on | **`feat/house-audio-routes` on the controller** |
+| Branch | `feat/house-audio-tab` |
+
+**Detail: [`queue/UI-37.md`](UI-37.md)**
+
+🚧 **BUILT 2026-11-05, HELD for owner panel UAT; not deployed, not merged.** The House Audio tab on `/system`: rooms, room settings and Controller settings for the whole-house amp. — [detail](UI-37.md)
