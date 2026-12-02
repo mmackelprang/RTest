@@ -485,7 +485,8 @@ This ADR does **not** cover and intentionally defers:
 - Zero new NuGet dependencies; everything is in the shared framework.
 - The `IWeatherService` interface is small enough that any future provider
   swap (Open-Meteo for international, OpenWeatherMap for richer data) is a
-  one-class change in `Radio.Infrastructure/Weather/`.
+  one-class change in `Radio.Infrastructure/Weather/` (since `ARCH-3a`, 2026-12-02:
+  `src/Radio.Weather/`).
 - The `Display:*` config namespace gives us a clean home for future
   display-related toggles that aren't audio-output-scoped.
 - Forecast data shape (with both °F and °C, with separate `IconKey`, with

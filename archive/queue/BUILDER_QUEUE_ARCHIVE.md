@@ -18,7 +18,7 @@
 
 ---
 
-## Shipped rows (137)
+## Shipped rows (138)
 
 ### GV-1 — GV Messages PR1 — Foundation + IA shell.
 
@@ -3725,3 +3725,17 @@ The plan claimed the **Stop button, doorbell preemption, `MaxPlaybackSeconds` (A
 **Detail: [`queue/UI-37.md`](UI-37.md)**
 
 🚧 **BUILT 2026-11-05, HELD for owner panel UAT; not deployed, not merged.** The House Audio tab on `/system`: rooms, room settings and Controller settings for the whole-house amp. — [detail](UI-37.md)
+
+### ARCH-1 — Web stops referencing Infrastructure; per-area solution filters
+
+| Field | Value |
+|---|---|
+| Status | ✅ [#833](https://github.com/mmackelprang/RTest/pull/833) (squash `fc65ab7`), merged 2026-12-02. Deployed with `5cff831`; owner box check passed 2026-12-02 (`:5002/api/health/version` on `5cff831`, `radio-web` active, kiosk live with 14 connections, new `web-20261202.txt` lines with 0 `[ERR]`/`[FTL]`, both hubs connected). The "not deployed" in the prose below is history. |
+| Plan | _scope in dossier_ |
+| Spec / handoff | [ADR-037](../../docs/decisions/DECISION-LOG.md) |
+| Depends on | — |
+| Branch | `refactor/arch-1-web-graph` |
+
+**Detail: [`queue/ARCH-1.md`](ARCH-1.md)**
+
+✅🔬 **SHIPPED 2026-12-02 in [#833](https://github.com/mmackelprang/RTest/pull/833); not deployed — owner box check outstanding (after a deploy: `radio-web` active, `:5002/api/health/version` on the merge SHA, kiosk live, new lines in `/opt/radio-console/logs/web-*.txt`).** `Radio.Web` no longer references `Radio.Infrastructure`; `Serilog` 4.4.0 pinned directly in Web and `RTLSDRCore` referenced directly by `Radio.Web.Tests`, both of which had arrived through it. Web's publish output loses 27 files (the audio stack), no remaining package changes version. `Web.slnf`, `Tuner.slnf`, `Libraries.slnf` added. Test-project references checked: `Radio.IntegrationTests` → Configuration and Fingerprinting were unused (both still transitive) and are removed; the two candidates the plan named are used and stay. — **Web stops referencing Infrastructure; per-area solution filters** (ADR-037 step 1). — [detail](ARCH-1.md)

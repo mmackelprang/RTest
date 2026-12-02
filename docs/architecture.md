@@ -7,6 +7,8 @@ Radio.Core            Domain interfaces, models and events. No dependencies.
   ▲
 Extracted libraries   RTLSDRCore, Radio.AudioAnalysis, Radio.Metrics, Radio.Configuration,
   ▲                   Radio.Fingerprinting (each packable as NuGet, each with its own test project)
+Components            Radio.Audio.Dsp (visualization DSP), Radio.Weather (NWS), Radio.Display (panel power):
+  ▲                   carved out of Infrastructure by ARCH-3a, each on Radio.Core only, with its own tests
 Radio.Infrastructure  SoundFlow engine wrapper, mixer, device manager; sources (SDR radio, Bluetooth,
   ▲                   file, vinyl, USB, TTS, audio file); outputs (local, Google Cast, HTTP stream);
   │                   Bluetooth (BlueZ D-Bus / WinRT), PipeWire interop, encoders, DI wiring
@@ -30,6 +32,11 @@ Radio.Web             Blazor Server UI (Radzen); never touches hardware directly
   `LinuxBluetoothService`, another OS gets the `IPlatformBluetoothServiceFactory` the host registered, else a
   null service. `Radio.API`, `Radio.Web` and their test projects still choose the Windows TFM when built on
   Windows.
+- **Carved components (`ARCH-3a`).** `Radio.Audio.Dsp` holds the visualization DSP; Infrastructure references
+  it, because `AddVisualization` registers `VisualizerService` and the SoundFlow tap (`VisualizationTapModifier`,
+  still in Infrastructure) feeds it through `IVisualizerService`. `Radio.Weather` and `Radio.Display` are
+  registered by `Radio.API`'s `Program.cs` (`AddRadioWeather`, and `PanelPowerService` on Linux), and
+  Infrastructure does not reference either. `Radio.AudioAnalysis` stays its own package beside `Radio.Audio.Dsp`.
 
 ### Audio pipeline
 

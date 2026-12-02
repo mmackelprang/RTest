@@ -41,6 +41,8 @@ dotnet test --filter "FullyQualifiedName~TestClassName.TestMethodName"
 #   Tuner.slnf      RTLSDRCore + tests
 #   Libraries.slnf  the five extracted packages + Core, with their tests, minus Radio.Fingerprinting.Tests
 #                   (it references Radio.Infrastructure until ARCH-4)
+#   Leaves.slnf     Core + the projects carved out of Infrastructure by ARCH-3a (Radio.Audio.Dsp,
+#                   Radio.Weather, Radio.Display) and Radio.AudioAnalysis, with their tests — no Infrastructure
 dotnet build Web.slnf -c Release
 dotnet test Web.slnf -c Release
 
@@ -199,9 +201,12 @@ RadioConsole.sln
 ├── src/Radio.AudioAnalysis     # Standalone NuGet: waveform comparison, THD, silence detection
 ├── src/RTLSDRCore              # Standalone NuGet: RTL-SDR software-defined radio library
 ├── src/Radio.Bluetooth.Windows # Windows BT (WinRT, WASAPI loopback); Windows TFM only, ARCH-2
+├── src/Radio.Audio.Dsp         # Visualization DSP: FFT spectrum, display bands, levels, waveform (ARCH-3a)
+├── src/Radio.Weather           # NWS weather client + AddRadioWeather (ARCH-3a)
+├── src/Radio.Display           # Kiosk panel power over Mutter, ENC-22/23 (ARCH-3a)
 ├── src/Radio.API               # REST controllers, SignalR hubs, middleware
 ├── src/Radio.Web               # Blazor Server UI (Radzen.Blazor)
-├── tests/                      # 11 xUnit test projects (5,907 tests at v1.0.0, incl. Playwright E2E)
+├── tests/                      # 14 xUnit test projects (5,907 tests at v1.0.0, incl. Playwright E2E)
 │   ├── Radio.Metrics.Tests         # Metrics package tests
 │   ├── Radio.Configuration.Tests   # Configuration package tests
 │   ├── Radio.Fingerprinting.Tests  # Fingerprinting package tests
@@ -209,6 +214,9 @@ RadioConsole.sln
 │   ├── Radio.AudioAnalysis.Tests   # Audio analysis package tests
 │   ├── Radio.Core.Tests            # Core domain tests
 │   ├── Radio.Infrastructure.Tests  # Infrastructure integration tests
+│   ├── Radio.Audio.Dsp.Tests       # Visualization DSP tests (split from Infrastructure.Tests, ARCH-3a)
+│   ├── Radio.Weather.Tests         # Weather tests (split from Infrastructure.Tests, ARCH-3a)
+│   ├── Radio.Display.Tests         # Panel power tests (split from Infrastructure.Tests, ARCH-3a)
 │   ├── Radio.API.Tests             # API controller tests
 │   ├── Radio.Web.Tests             # Web UI component tests
 │   ├── Radio.Web.E2ETests          # Playwright end-to-end tests (needs browsers + a running app)

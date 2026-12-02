@@ -2,8 +2,18 @@
 
 [← Builder Queue index](../BUILDER_QUEUE.md)
 
-🔒 **Filed 2026-12-02** with [ADR-037](../decisions/DECISION-LOG.md). Depends on [`ARCH-2`](ARCH-2.md). No plan
+🚧 **Filed 2026-12-02** with [ADR-037](../decisions/DECISION-LOG.md). Depends on [`ARCH-2`](ARCH-2.md). No plan
 yet; this dossier is the scope the owner approved.
+
+## Split into three PRs (owner, 2026-12-02)
+
+| Slice | Scope | State |
+|---|---|---|
+| **3a** | `Radio.Audio.Dsp` (scope item 1) and Weather/Display (item 3) | Branch `refactor/arch-3a-dsp-weather-display`, PR open, not merged. Outcome below. |
+| **3b** | `Radio.Input` (item 2) | Not started. Its `RadioBandSwitch` edge (Why, above) has to be resolved first. |
+| **3c** | `Radio.Audio.Cast` (item 4) | Not started. |
+
+The row stays 🚧 until 3c merges.
 
 ## Why
 
@@ -50,3 +60,63 @@ to a solution filter.
 - Tree-scanning tests (seam lint, `NoRawMiniAudioEngineConstruction`) that assume a path under
   `src/Radio.Infrastructure/`.
 - DI registration order in `DependencyInjection`.
+
+## 3a — `Radio.Audio.Dsp`, `Radio.Weather`, `Radio.Display`
+
+### Decisions
+
+**`Radio.Audio.Dsp` holds Visualization only; `Radio.AudioAnalysis` sits beside it, neither merged nor
+referenced.** Checked before deciding:
+
+- No code crosses between the two. Visualization (`VisualizerService`, `SpectrumAnalyzer`, `LogSpectrumBands`,
+  `LevelMeter`, `WaveformAnalyzer`) uses `System.Numerics`, `Microsoft.Extensions.Logging`/`Options` and
+  `Radio.Core` (`IVisualizerService`, `VisualizerOptions`, `AudioEngineOptions`). AudioAnalysis uses nothing outside
+  the BCL. Nothing in `src/` references AudioAnalysis at all: its users are `Radio.AudioAnalysis.Tests`,
+  `Radio.Infrastructure.Tests` (two diagnostics test files) and `Radio.IntegrationTests`.
+- AudioAnalysis is one of the five packed libraries (`pack-local.ps1`, the CI pack step), described as having zero
+  dependencies. Merging Visualization into it would give the package a `Radio.Core` dependency; merging it into
+  `Radio.Audio.Dsp` would end the package or rename it. A reference would be one nothing uses.
+- So AudioAnalysis's project, package identity, packing, CI step and tests are untouched. ADR-037's target shape
+  ("Visualization + AudioAnalysis") is amended to say so.
+
+**Visualization needs nothing from Infrastructure beyond `Radio.Core` contracts.** `VisualizationTapModifier`
+(`Audio/SoundFlow`) stays in Infrastructure as the adapter; it calls `IVisualizerService` (Core).
+`AddVisualization` stays in `AudioServiceExtensions`, unchanged and called from the same place, so Infrastructure
+references `Radio.Audio.Dsp` and the edge runs one way.
+
+**Weather and Display are two projects.** They share no code and no dependency (an HTTP client with a memory
+cache, against a `gdbus` process driver that is an `IHostedService`), and a second consumer would want one without
+the other.
+
+**Registration, and why there is no cycle.** Neither new project references Infrastructure.
+
+| Project | References | Registered by | Infrastructure → it? |
+|---|---|---|---|
+| `Radio.Audio.Dsp` | `Radio.Core` | `AddVisualization` in Infrastructure's `AudioServiceExtensions` (unchanged) | Yes |
+| `Radio.Weather` | `Radio.Core`; `Microsoft.Extensions.Caching.Memory`, `.Http`, `.Options.ConfigurationExtensions` 10.0.0 | `AddRadioWeather`, which moved with it; `Radio.API`'s `Program.cs` was already its only caller, same line | No |
+| `Radio.Display` | `Radio.Core`; `Microsoft.Extensions.Hosting.Abstractions` 10.0.0 | `Radio.API`'s `Program.cs`, Linux only, same lines (already the only site) | No |
+
+`Radio.API` references all three directly (its own code names their types); the AudioUAT tool references
+`Radio.Audio.Dsp` (it registers `VisualizerService` itself). `Microsoft.Extensions.Caching.Memory` left
+Infrastructure with Weather: nothing else there used it.
+
+**Namespaces follow the assemblies**: `Radio.Audio.Dsp.Visualization`, `Radio.Weather` (+ `.Dtos`),
+`Radio.Display`, as `ARCH-2` did for `Radio.Bluetooth.Windows`. That changes logger categories; see Behaviour
+changes below.
+
+**Solution filter.** `Leaves.slnf`: `Radio.Core`, the three new projects, `Radio.AudioAnalysis`, and their four
+test projects. Input and Cast join it, or get their own, as 3b/3c carve them.
+
+**Tree-scanning tests.** Every test that walks the tree (`NoRawMiniAudioEngineConstructionTests`,
+`RotaryEncoderProvisioningPromisesTests`, and in `Radio.Core.Tests` `LogSafetyLint`, `TestSeamLabelLint`,
+`AsyncEventFanOutLint`) enumerates all of `src/`, so the moved files are still scanned. The ones pinned to one path
+(`PlaybackKeyLint`, `EventSourceStopIsNotActivityGuardedLint`, `FilePlayerSeekReachesTheEngineLint`,
+`PlaybackDeviceLifecycleGatingTests`, `AudioHotPathLoggingLintTests`) name `Audio/Sources`, `Audio/SoundFlow` or
+`Platform/Bluetooth` files, none of which moved. No test, script or workflow named a moved file's path. `PanelPowerCommandParityTests`
+moved with Display and still finds the repo root by `RadioConsole.sln`.
+
+**`InternalsVisibleTo`.** `Radio.Audio.Dsp` → `Radio.Audio.Dsp.Tests` and `Radio.Infrastructure.Tests`
+(`FmAudioDropoutDiagnosticTests`, an SDR pipeline test that stays, constructs the internal `WaveformAnalyzer`).
+`Radio.Weather` → `Radio.Weather.Tests` (internal mappers, DTOs, cache seams). `Radio.Display` →
+`Radio.Display.Tests` (`BuildArguments`, `PumpIdle`). The live-NWS test in `Radio.IntegrationTests` uses public
+types only.

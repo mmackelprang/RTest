@@ -13,6 +13,9 @@ This document describes the testing infrastructure and practices for the Radio C
 | `tests/Radio.AudioAnalysis.Tests` | 35 | Unit tests for Radio.AudioAnalysis NuGet package |
 | `tests/Radio.Core.Tests` | 221 | Unit tests for core domain models and interfaces |
 | `tests/Radio.Infrastructure.Tests` | 2,443 | Unit tests for infrastructure implementations (audio, BT, platform) |
+| `tests/Radio.Audio.Dsp.Tests` | — | Visualization DSP (spectrum, bands, levels, waveform); split from Infrastructure.Tests by `ARCH-3a` |
+| `tests/Radio.Weather.Tests` | — | NWS weather client; split from Infrastructure.Tests by `ARCH-3a` |
+| `tests/Radio.Display.Tests` | — | Kiosk panel power; split from Infrastructure.Tests by `ARCH-3a` |
 | `tests/Radio.API.Tests` | 704 | Unit tests for API controllers, hubs, and middleware |
 | `tests/Radio.Web.Tests` | 1,870 | Unit tests for Blazor components and Web services |
 | `tests/Radio.IntegrationTests` | 35 | Cross-cutting integration tests (SignalR, audio data flow) |

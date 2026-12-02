@@ -1,8 +1,8 @@
 # `ARCH-1` — Web stops referencing Infrastructure; per-area solution filters
 
-[← Builder Queue index](../BUILDER_QUEUE.md)
+[← Builder Queue index](../../docs/BUILDER_QUEUE.md)
 
-**Filed 2026-12-02** with [ADR-037](../decisions/DECISION-LOG.md) (owner-approved plan to split the monolith).
+**Filed 2026-12-02** with [ADR-037](../../docs/decisions/DECISION-LOG.md) (owner-approved plan to split the monolith).
 First of five: `ARCH-1` → `ARCH-2` → `ARCH-3` → `ARCH-4` → `ARCH-5`. No dependencies.
 
 ## Scope
@@ -20,7 +20,8 @@ First of five: `ARCH-1` → `ARCH-2` → `ARCH-3` → `ARCH-4` → `ARCH-5`. No 
 
 ## Outcome (2026-12-02)
 
-✅🔬 **Shipped in [#833](https://github.com/mmackelprang/RTest/pull/833), not deployed.** Measured on Windows
+✅ **Shipped in [#833](https://github.com/mmackelprang/RTest/pull/833); deployed with `5cff831` and box-checked by the
+owner 2026-12-02 (§ Box check, at the end).** *(Was ✅🔬 "not deployed" until then.)* Measured on Windows
 (SDK 10.0.400) unless a line says Linux, one run at a time.
 
 ### 1. Web → Infrastructure
@@ -108,6 +109,17 @@ the output. Two Warnings, both expected for a fresh local run: `HttpsRedirection
 determine the https port` (no HTTPS endpoint) and `XmlKeyManager: No XML encryptor configured` (a new key ring).
 Stopped by PID. The Linux check is in the PR body.
 
-⚠ **Box check outstanding (owner's call to deploy):** after a deploy, `radio-web` is active, `/api/health/version`
-on `:5002` reports the merge SHA, the kiosk reaches the UI, and `/opt/radio-console/logs/web-*.txt` gets new
-lines.
+*(As filed:)* ⚠ **Box check outstanding (owner's call to deploy):** after a deploy, `radio-web` is active,
+`/api/health/version` on `:5002` reports the merge SHA, the kiosk reaches the UI, and
+`/opt/radio-console/logs/web-*.txt` gets new lines.
+
+### Box check (owner, 2026-12-02, after deploying `5cff831`)
+
+✅ **Passed; row archived.** The deploy carried `ARCH-1` and `ARCH-2` together (`5cff831` is `ARCH-2`'s merge,
+on top of this row's `fc65ab7`).
+
+- `/api/health/version` reports `5cff831` on both `:5000` (API) and `:5002` (Web); the deploy's own verification
+  passed for both.
+- `radio-api` and `radio-web` active. Kiosk live: 14 established connections to `:5002`, `radio-kiosk` active.
+- `/opt/radio-console/logs/web-20261202.txt` got new lines at deploy time (17:56:27 local), with 0 `[ERR]` or
+  `[FTL]` lines, and both hubs connected (`AudioVisualizationHub`, `AudioStateHub`).
