@@ -8,6 +8,7 @@
       "src\\Radio.Metrics\\Radio.Metrics.csproj",
       "src\\Radio.Configuration\\Radio.Configuration.csproj",
       "src\\Radio.Fingerprinting\\Radio.Fingerprinting.csproj",
+      "tests\\Radio.Core.Tests\\Radio.Core.Tests.csproj",
       "tests\\RTLSDRCore.Tests\\RTLSDRCore.Tests.csproj",
       "tests\\Radio.AudioAnalysis.Tests\\Radio.AudioAnalysis.Tests.csproj",
       "tests\\Radio.Metrics.Tests\\Radio.Metrics.Tests.csproj",

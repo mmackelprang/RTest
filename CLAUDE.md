@@ -39,7 +39,7 @@ dotnet test --filter "FullyQualifiedName~TestClassName.TestMethodName"
 # Build/test one area only (ARCH-1). For iteration; the gate is still RadioConsole.sln.
 #   Web.slnf        Core, Configuration, Web, Web.Tests (+ RTLSDRCore, which Web.Tests uses) — no Infrastructure
 #   Tuner.slnf      RTLSDRCore + tests
-#   Libraries.slnf  the five extracted packages + Core + tests, minus Radio.Fingerprinting.Tests
+#   Libraries.slnf  the five extracted packages + Core, with their tests, minus Radio.Fingerprinting.Tests
 #                   (it references Radio.Infrastructure until ARCH-4)
 dotnet build Web.slnf -c Release
 dotnet test Web.slnf -c Release
