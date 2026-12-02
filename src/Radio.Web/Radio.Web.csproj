@@ -14,13 +14,20 @@
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Web talks to the audio stack over HTTP and SignalR only, so it references the shared contracts
+         and the configuration library and nothing else. ARCH-1 removed a ProjectReference to
+         Radio.Infrastructure that no code used: it made every Infrastructure edit rebuild Web and
+         copied the audio stack's assemblies and native libraries into Web's publish output. -->
     <ProjectReference Include="..\Radio.Core\Radio.Core.csproj" />
     <ProjectReference Include="..\Radio.Configuration\Radio.Configuration.csproj" />
-    <ProjectReference Include="..\Radio.Infrastructure\Radio.Infrastructure.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.14" />
     <PackageReference Include="Radzen.Blazor" Version="6.6.4" />
+    <!-- Direct pin, not a new dependency: Serilog 4.4.0 used to arrive through Radio.Infrastructure.
+         Without that reference NuGet resolves the highest floor the sinks below declare (4.2.0), which
+         would have downgraded the logger the web host runs with (ARCH-1). -->
+    <PackageReference Include="Serilog" Version="4.4.0" />
     <PackageReference Include="Serilog.AspNetCore" Version="8.0.3" />
     <PackageReference Include="Serilog.Sinks.Async" Version="2.1.0" />
     <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
