@@ -18,7 +18,9 @@ Radio.Web             Blazor Server UI (Radzen); never touches hardware directly
 - **Two processes.** `Radio.API` (port 5000) owns the audio engine and every device. `Radio.Web` (port 5002)
   is a client of the API: it calls REST through typed API clients and subscribes to the SignalR hubs
   (`/hubs/audio`, `/hubs/visualization`). The phone features come from the separate RotaryPhone service, which
-  `Radio.Web` consumes over REST and SignalR and never hosts in-process.
+  `Radio.Web` consumes over REST and SignalR and never hosts in-process. The `Radio.Web` project references
+  only `Radio.Core` and `Radio.Configuration`, so it builds without the audio stack (`ARCH-1`,
+  [ADR-037](decisions/DECISION-LOG.md)).
 - **Configuration.** The JSON or SQLite stores are bridged into `IConfiguration`. The SQLite store outranks the
   JSON files, and writes trigger `IOptionsMonitor` reloads. See [configuration.md](configuration.md).
 - **Multi-targeting.** `Radio.Infrastructure` builds `net10.0` and, on Windows, also

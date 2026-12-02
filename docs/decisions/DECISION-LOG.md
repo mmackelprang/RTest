@@ -1307,4 +1307,84 @@ that can be the echo of our own pause, so an app closed while the console was aw
 
 ---
 
+## ADR-037: Break the monolith into components, in this repo, by project reference
+
+**Date:** 2026-12-02
+**Status:** Accepted (owner approval 2026-12-02). Executed as queue rows `ARCH-1`…`ARCH-5`, one PR each.
+`ARCH-1` ships with this record.
+
+**Context:** Measured 2026-12-02 on `main` `c94c493`. ⚠ **The figures are line counts and `using` /
+namespace matching, not a compiler dependency graph.** They say where code sits and which folders name
+which; they do not prove that a folder could build without another.
+
+- `Radio.Infrastructure` is about 62k lines, 59% of non-test `src/`. By folder: `Audio/Services` 11.4k,
+  `Audio/Sources` 9.8k, `Platform/Bluetooth` + `Bluetooth` 10.2k, `Audio/Outputs` 8.7k, `Audio/SoundFlow`
+  7.2k, `Platform/Input` 4.9k, `Audio/Fingerprinting` 1.5k, `Audio/Visualization` 1.2k, `Weather` +
+  `Display` 2.2k.
+- `Audio/Services` and `Audio/Sources` name each other. `Audio/SoundFlow` is the hub: Services, Sources,
+  Outputs, Diagnostics and Bluetooth all use it. Visualization, Input, Weather and Display are named only
+  by `DependencyInjection`.
+- `Radio.Infrastructure` builds two target frameworks on Windows (`net10.0` and
+  `net10.0-windows10.0.19041.0`) only for WinRT Bluetooth. That is why the Windows build baseline (46
+  warnings) differs from Linux (32).
+- `Radio.Web` had a `ProjectReference` to `Radio.Infrastructure` and used none of it. Its code imports
+  only `Radio.Web`, `Radio.Core` and `Radio.Configuration`; the only mentions were strings and two
+  `<see cref>` doc comments.
+- `Radio.Core` holds every domain's contracts. `Interfaces/Audio` alone has 33 files: radio, Bluetooth,
+  TTS, fingerprint repositories, presets, play history.
+- `Radio.Fingerprinting`, described as a standalone package, uses `Radio.Core` in 8 files, so it is not
+  standalone.
+- `Radio.Infrastructure.Tests` is the long pole: 2,739 tests, 3m15s on Windows, 47s on Linux.
+
+**Decision:** Split the code into components with project references inside this repo. Target shape:
+
+- `Radio.Audio.Abstractions` (contracts), with on top of it: `Radio.Audio.SoundFlow` (engine),
+  `Radio.Audio.Dsp` (Visualization + AudioAnalysis), `Radio.Audio.Cast` (GoogleCast, DirectChannel,
+  HttpStream, LAME), `Radio.Bluetooth` plus `Radio.Bluetooth.Windows` (the only Windows-TFM project),
+  `Radio.Tuner` (RTLSDRCore + the SDR source, band switching, presets, band map) and
+  `Radio.Recognition` (Fingerprinting made standalone, plus the tap adapter).
+- `Radio.Input`.
+- `Radio.Console.Host`: what is left (AudioManager, ducking, announcements, play history, DI composition).
+- `Radio.API` and `Radio.Web` on top, with Web depending on `Radio.Core` and `Radio.Configuration` only.
+
+**Packaging:** project references are how the console builds. A component gets a NuGet package (the
+existing `pack-local.ps1` and local feed) only once a second app — House Audio, RotaryPhone — actually
+consumes it.
+
+**Order, one PR each, cheapest first:**
+
+1. `ARCH-1`: drop Web → Infrastructure; trim test-project references that are not used; add per-area
+   solution filters; measure.
+2. `ARCH-2`: Windows Bluetooth into its own project, so Infrastructure is single-TFM; re-measure the
+   Windows warning baseline.
+3. `ARCH-3`: carve out the leaves only DI uses (Visualization, Input, Weather/Display, then Cast), each
+   with its tests split out of `Radio.Infrastructure.Tests`.
+4. `ARCH-4`: Recognition standalone — `Radio.Fingerprinting` gets its own small contracts and the host
+   adapts them to `Radio.Core`.
+5. `ARCH-5`: the audio core — contracts out of `Radio.Core`, the Sources ↔ Services cycle broken,
+   SoundFlow, Tuner and Bluetooth moved out. Highest risk: the Bluetooth capture path and the SDR source
+   reach into the engine. Each carve starts by building the moved project alone. Measure what `ARCH-1`
+   and `ARCH-2` saved before committing to it.
+
+**Alternatives considered:**
+- **Convert internal dependencies to `PackageReference`.** Rejected: every cross-component change
+  becomes a version bump, a publish and a consume, and most `AUD` rows touch the engine and a source
+  together.
+
+**Consequences:**
+- The `.sln` stays the whole-console build and the merge gate. Solution filters (`*.slnf`) are for
+  iteration on one area; they are not a gate.
+- `ARCH-2` changes the Windows warning baseline, so `CLAUDE.md`'s figure moves in that PR, measured
+  `--no-incremental`.
+- Moving tests between projects changes per-project counts in the gate's summary lines. Each `ARCH` PR
+  states the before and after per project, so a lost test cannot hide in a moved one.
+- A project that leaves a host stops arriving transitively. `ARCH-1` found two cases, both fixed with a
+  direct reference: `Radio.Web.Tests` uses `RTLSDRCore`, and `Radio.Web`'s Serilog would have resolved
+  4.2.0 instead of 4.4.0. Each later carve checks the same two things: what the compiler reports, and
+  the publish output's package versions, which the compiler does not.
+- ⚠ The dependency facts above come from text matching. A carve that finds a reference the text missed
+  stops and re-plans; it does not add a reference back the other way.
+
+---
+
 <!-- NEW ENTRIES GO ABOVE THIS LINE -->
