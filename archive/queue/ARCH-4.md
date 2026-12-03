@@ -2,7 +2,7 @@
 
 [← Builder Queue index](../../docs/BUILDER_QUEUE.md)
 
-🔒 **Filed 2026-12-02** with [ADR-037](../../docs/decisions/DECISION-LOG.md). Depends on [`ARCH-3`](../../docs/queue/ARCH-3.md). No plan
+🔒 **Filed 2026-12-02** with [ADR-037](../../docs/decisions/DECISION-LOG.md). Depends on [`ARCH-3`](ARCH-3.md). No plan
 yet; this dossier is the scope the owner approved.
 
 ✅ **Shipped and closed 2026-12-03:** merged by the owner as `7282211` ([#838](https://github.com/mmackelprang/RTest/pull/838)), deployed and verified the same day, box checks passed (§ Box check, at the end). *(The 🚧 line below is history.)*

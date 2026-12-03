@@ -2,7 +2,7 @@
 
 [← Builder Queue index](../BUILDER_QUEUE.md)
 
-📋 **Filed 2026-12-02** by the `ARCH-4` Builder, from the `ARCH-3c` gates ([`ARCH-3`](ARCH-3.md) § 3c, Gates). **Seen once,
+📋 **Filed 2026-12-02** by the `ARCH-4` Builder, from the `ARCH-3c` gates ([`ARCH-3`](../../archive/queue/ARCH-3.md) § 3c, Gates). **Seen once,
 not reproduced; cause not investigated.** No plan.
 
 ## What was seen
