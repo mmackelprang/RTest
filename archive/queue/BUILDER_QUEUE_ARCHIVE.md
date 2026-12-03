@@ -18,7 +18,7 @@
 
 ---
 
-## Shipped rows (141)
+## Shipped rows (142)
 
 ### GV-1 — GV Messages PR1 — Foundation + IA shell.
 
@@ -3781,3 +3781,17 @@ The plan claimed the **Stop button, doorbell preemption, `MaxPlaybackSeconds` (A
 **Detail: [`queue/ARCH-3.md`](ARCH-3.md)**
 
 ✅🔬 **SHIPPED AS THREE PRs (owner split, 2026-12-02): 3a `Radio.Audio.Dsp` + Weather/Display (merged in [#835](https://github.com/mmackelprang/RTest/pull/835), `f772c89`); 3b Input (merged in [#836](https://github.com/mmackelprang/RTest/pull/836), `bc5c61a`); 3c Cast (merged in [#837](https://github.com/mmackelprang/RTest/pull/837), `e741a6f`). Box checks: 3c Cast passed (owner, 2026-12-03, on `39c9b23`). Outstanding (owner): 3a (visualizer, sleep forecast) and 3b (encoders), dossier.** 3a: `src/Radio.Audio.Dsp` (Visualization; `Radio.AudioAnalysis` sits beside it, unmerged), `src/Radio.Weather`, `src/Radio.Display`, each with its tests split out of `Radio.Infrastructure.Tests` (290 moved, none lost) and `Leaves.slnf`. 3b: `src/Radio.Input` with `tests/Radio.Input.Tests` (315 moved, none lost); its `RadioBandSwitch` edge goes through `IRadioBandSwitch` (`Radio.Core`), which Infrastructure implements; registration order unchanged. 3c: `src/Radio.Audio.Cast` with `tests/Radio.Audio.Cast.Tests` (251 moved, none lost); `ICastDeviceCache` (Cast) and the tap-diagnostics interfaces and `AudioOutputBase` (`Radio.Core`) replace its three Infrastructure edges; `Radio.Audio.Cast` held at Warning like the `Radio.Infrastructure.Audio` it came from. — **Carve out the leaves only DI uses — Visualization, Input, Weather/Display, then Cast — each with its tests split out of `Radio.Infrastructure.Tests`** (ADR-037 step 3). — [detail](ARCH-3.md)
+
+### ARCH-5 — Split the audio core: 5.0 + 5a in-place seams, 5b Radio.Audio.SoundFlow (5c/5d/5f parked)
+
+| Field | Value |
+|---|---|
+| Status | ✅ Two PRs: 5a [#840](https://github.com/mmackelprang/RTest/pull/840) (`39c9b23`), 5b [#844](https://github.com/mmackelprang/RTest/pull/844) (`997aca4`), merged 2026-12-03. Each deployed the same day; box checks passed (owner: 5a live UAT on `39c9b23`; 5b audio checks on `997aca4`). 5c, 5d, 5f parked; 5g not done; 5e not scheduled (dossier § Not done). |
+| Plan | [plan](ARCH-5-plan.md) |
+| Spec / handoff | [ADR-037](../../docs/decisions/DECISION-LOG.md) |
+| Depends on | ARCH-4 |
+| Branch | `refactor/arch-5a-seams` (5a), `refactor/arch-5b-engine` (5b) |
+
+**Detail: [`queue/ARCH-5.md`](ARCH-5.md)**
+
+✅ **RE-SCOPED 2026-12-03 by its plan (owner: "continue"): 5.0 re-measure + 5a in-place seams now (break the engine ↔ Bluetooth and Sources ↔ Services cycles inside Infrastructure); 5b engine carve optional; Tuner, Bluetooth, Abstractions parked until a second consumer exists or the open Bluetooth/SDR rows close. 5.0 + 5a SHIPPED 2026-12-03 (merged in [#840](https://github.com/mmackelprang/RTest/pull/840), `39c9b23`; deployed; owner live UAT passed all four box checks the same day); the engine layer compiles alone. 5b (the engine carve, `Radio.Audio.SoundFlow`) SHIPPED 2026-12-03 on the owner's "Dispatch 5b" (merged in [#844](https://github.com/mmackelprang/RTest/pull/844), `997aca4`; deployed; owner box checks passed the same day). CLOSED 2026-12-03: 5c Tuner, 5d Bluetooth and 5f Abstractions parked, 5g not done, 5e not scheduled (dossier § Not done).** — **Split the audio core: contracts out of `Radio.Core`, the Sources ↔ Services cycle broken, SoundFlow / Tuner / Bluetooth moved out. Highest risk; measure `ARCH-1`/`ARCH-2` savings first** (ADR-037 step 5). — [detail](ARCH-5.md)
