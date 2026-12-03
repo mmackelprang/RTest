@@ -46,8 +46,9 @@
     <ProjectReference Include="..\Radio.Core\Radio.Core.csproj" />
     <!-- ARCH-3a: Program.cs registers PanelPowerService (Linux only). -->
     <ProjectReference Include="..\Radio.Display\Radio.Display.csproj" />
-    <!-- ARCH-4: PlayHistoryController, AudioStateUpdateService and AudioDtoMapper name the recognition types
-         that moved out of Radio.Core (play history, track metadata, fingerprint status). Infrastructure
+    <!-- ARCH-4: PlayHistoryController, AudioStateUpdateService, AudioDtoMapper, AudioEngineInitializationService
+         and FingerprintStatusDto (a cref) name the recognition types that moved out of Radio.Core (play history,
+         track metadata, fingerprint status). Infrastructure
          references it too; this one is direct because Radio.API's own code uses it. -->
     <ProjectReference Include="..\Radio.Fingerprinting\Radio.Fingerprinting.csproj" />
     <ProjectReference Include="..\Radio.Infrastructure\Radio.Infrastructure.csproj" />

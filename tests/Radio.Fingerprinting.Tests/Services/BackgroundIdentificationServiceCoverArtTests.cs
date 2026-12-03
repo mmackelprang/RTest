@@ -4,8 +4,6 @@ using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
 using Radio.Fingerprinting.Events;
-using Radio.Core.Interfaces.Audio;
-using Radio.Core.Models.Audio;
 using Radio.Fingerprinting.Abstractions;
 using Radio.Fingerprinting.Services;
 using Radio.Fingerprinting.Models;
@@ -48,6 +46,19 @@ public class BackgroundIdentificationServiceCoverArtTests
     TrackIdentifiedEventArgs raised = await RunOneMatchAsync(services => services.AddSingleton(cache.Object));
 
     Assert.Equal(CdnUrl, raised.Track.CoverArtUrl);
+  }
+
+  /// <summary>A cache that throws costs the art its local copy, not the identification.</summary>
+  [Fact]
+  public async Task Match_WhenTheCacheThrows_StillRaisesTheMatch_WithTheCdnUrl()
+  {
+    var cache = new Mock<ICoverArtCache>();
+    cache.Setup(c => c.SaveFromUrlAsync(CdnUrl)).ThrowsAsync(new HttpRequestException("CDN unreachable"));
+
+    TrackIdentifiedEventArgs raised = await RunOneMatchAsync(services => services.AddSingleton(cache.Object));
+
+    Assert.Equal(CdnUrl, raised.Track.CoverArtUrl);
+    Assert.Equal("Boys of Summer", raised.Track.Title);
   }
 
   [Fact]

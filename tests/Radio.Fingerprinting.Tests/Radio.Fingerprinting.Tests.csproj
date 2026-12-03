@@ -32,7 +32,10 @@
          fingerprints.db schema (the recognition tables and the host's). It stays in Radio.Infrastructure, so it is
          compiled in by link rather than referenced: the tests keep running against the real DDL, not a copy that
          could drift, without the Infrastructure reference. One file; its own dependencies are the package's
-         IFingerprintDataConnection and Radio.Core's path resolver. -->
+         IFingerprintDataConnection and Radio.Core's path resolver. ⚠ The copy keeps Infrastructure's full type
+         name, so adding an Infrastructure reference here (direct or transitive) would make it a duplicate type
+         (CS0436, an error under TreatWarningsAsErrors): drop this link if that reference ever comes back. -->
+
     <Compile Include="..\..\src\Radio.Infrastructure\Audio\Fingerprinting\Data\FingerprintDbContext.cs" Link="Shared\FingerprintDbContext.cs" />
   </ItemGroup>
   <ItemGroup>

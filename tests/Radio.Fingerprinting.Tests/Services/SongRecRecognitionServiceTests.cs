@@ -2,8 +2,6 @@ using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Moq;
-using Radio.Core.Configuration;
-using Radio.Core.Models.Audio;
 using Xunit;
 using Radio.Fingerprinting.Services;
 using Radio.Fingerprinting;
