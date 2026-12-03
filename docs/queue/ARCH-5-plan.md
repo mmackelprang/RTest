@@ -2,10 +2,14 @@
 
 [← ARCH-5 dossier](ARCH-5.md) · [← Builder Queue index](../BUILDER_QUEUE.md)
 
-⚠ **Draft, not approved.** Written overnight 2026-12-02/03 by a read-only planning agent, against `f6f2ec8`
-(the head of PR #838, `ARCH-4`, **not yet merged**: the type moves it makes out of `Radio.Core` are assumed
-here). It **recommends re-scoping the row** the owner approved on 2026-12-02; nothing below is executed
-until the owner rules on § 5.
+Written overnight 2026-12-02/03 by a read-only planning agent, against `f6f2ec8` (the head of PR #838,
+`ARCH-4`, since merged as `7282211`). It **recommends re-scoping the row** the owner approved on 2026-12-02.
+
+**Ruling, 2026-12-03:** the owner merged `ARCH-4` and said "continue" without answering § 5 item by item.
+Taken as **the § 4 recommendation**: 5.0 + 5a (steps 1–4) now. 5a step 5 (the Cast disconnect contract)
+waits for 5b, since it only matters once the engine is its own project. 5b stays optional, and 5c, 5d, 5f
+and 5g are parked as § 3 says. Question 8 is answered: types moved, ADR-037 amended (#838). Questions 2–7
+stay open and block nothing in 5a.
 
 ## 0. Method and limits
 
