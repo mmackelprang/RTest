@@ -8,7 +8,7 @@ using SoundFlow.Enums;
 using SoundFlow.Structs;
 using Xunit;
 
-namespace Radio.Infrastructure.Tests.Audio.SoundFlow;
+namespace Radio.Audio.SoundFlow.Tests;
 
 /// <summary>
 /// LOG-7: <see cref="BufferedSoundGenerator{T}"/>'s render callback records, and a timer reports.

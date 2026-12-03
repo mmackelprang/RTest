@@ -2,7 +2,7 @@ using Microsoft.Extensions.Time.Testing;
 using Radio.Audio.SoundFlow;
 using Xunit;
 
-namespace Radio.Infrastructure.Tests.Audio.SoundFlow;
+namespace Radio.Audio.SoundFlow.Tests;
 
 /// <summary>
 /// AUD-79: a reader that has caught up with a writer that is still writing waits for the next block.

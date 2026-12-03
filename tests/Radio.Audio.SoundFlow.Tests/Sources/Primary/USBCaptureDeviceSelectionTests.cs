@@ -1,7 +1,7 @@
 using Xunit;
 using static Radio.Audio.SoundFlow.Sources.Primary.USBAudioSourceBase;
 
-namespace Radio.Infrastructure.Tests.Audio.Sources.Primary;
+namespace Radio.Audio.SoundFlow.Tests.Sources.Primary;
 
 /// <summary>
 /// AUD-13: a USB source binds only to a physical input whose name contains its configured port. An empty

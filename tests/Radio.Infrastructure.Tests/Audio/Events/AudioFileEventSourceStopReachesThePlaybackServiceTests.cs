@@ -1,5 +1,5 @@
 using Radio.Infrastructure.Audio.Sources.Events;
-using Radio.Infrastructure.Tests.Audio.SoundFlow;
+using Radio.Audio.SoundFlow.Tests;
 using Radio.Infrastructure.Tests.External;
 
 namespace Radio.Infrastructure.Tests.Audio.Events;

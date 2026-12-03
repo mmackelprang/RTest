@@ -1,7 +1,7 @@
 using Radio.Core.Interfaces.Audio;
 using Radio.Audio.SoundFlow;
 
-namespace Radio.Infrastructure.Tests.Audio.SoundFlow;
+namespace Radio.Audio.SoundFlow.Tests;
 
 /// <summary>
 /// ARCH-3c: <c>DirectCastStreamingService</c> logs the output tap's state when a stream starts, and each

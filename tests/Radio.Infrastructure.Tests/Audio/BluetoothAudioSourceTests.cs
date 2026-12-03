@@ -1791,7 +1791,7 @@ public class BluetoothAudioSourceTests : IAsyncDisposable
     var capture = (global::SoundFlow.Abstracts.Devices.AudioCaptureDevice)NewCaptureDeviceMock();
     var probe = new CaptureAcquisitionProbe();
     var btMock = BuildBtMock(capture, probe);
-    using var playback = Radio.Infrastructure.Tests.Audio.SoundFlow.DeviceFreePlaybackService.Create();
+    using var playback = Radio.Audio.SoundFlow.Tests.DeviceFreePlaybackService.Create();
     await using var source = BuildSourceWithActive(btMock, () => radio, playback);
     await source.InitializeAsync(CancellationToken.None);
     Assert.Equal(1, probe.Calls);
@@ -1810,7 +1810,7 @@ public class BluetoothAudioSourceTests : IAsyncDisposable
     IAudioSource? active = null;
     var capture = (global::SoundFlow.Abstracts.Devices.AudioCaptureDevice)NewCaptureDeviceMock();
     var btMock = BuildBtMock(capture, new CaptureAcquisitionProbe());
-    using var playback = Radio.Infrastructure.Tests.Audio.SoundFlow.DeviceFreePlaybackService.Create();
+    using var playback = Radio.Audio.SoundFlow.Tests.DeviceFreePlaybackService.Create();
     await using var source = BuildSourceWithActive(btMock, () => active, playback);
     active = source;
     await source.InitializeAsync(CancellationToken.None);
@@ -1997,7 +1997,7 @@ public class BluetoothAudioSourceTests : IAsyncDisposable
       null!, format, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
     generator.AddSamples(new float[96000]);
     var btMock = BuildBtMock(generator, new CaptureAcquisitionProbe());
-    using var playback = Radio.Infrastructure.Tests.Audio.SoundFlow.DeviceFreePlaybackService.Create();
+    using var playback = Radio.Audio.SoundFlow.Tests.DeviceFreePlaybackService.Create();
     IAudioSource? active = null;
     await using var source = BuildSourceWithActive(btMock, () => active, playback);
     active = source;
@@ -2024,7 +2024,7 @@ public class BluetoothAudioSourceTests : IAsyncDisposable
     generator.AddSamples(new float[96000]);
     Assert.True(generator.GetDiagnostics().BufferCount > 0);
     var btMock = BuildBtMock(generator, new CaptureAcquisitionProbe());
-    using var playback = Radio.Infrastructure.Tests.Audio.SoundFlow.DeviceFreePlaybackService.Create();
+    using var playback = Radio.Audio.SoundFlow.Tests.DeviceFreePlaybackService.Create();
     IAudioSource? active = null;
     await using var source = BuildSourceWithActive(btMock, () => active, playback);
     active = source;

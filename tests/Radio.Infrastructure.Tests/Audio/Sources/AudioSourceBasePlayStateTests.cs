@@ -5,7 +5,7 @@ using Radio.Audio.SoundFlow.Sources;
 using Radio.Audio.SoundFlow.Sources.Primary;
 using Radio.Infrastructure.Audio.Sources.Events;
 using Radio.Infrastructure.Audio.Sources.Primary;
-using Radio.Infrastructure.Tests.Audio;
+using Radio.Audio.SoundFlow.Tests;
 using Xunit;
 
 namespace Radio.Infrastructure.Tests.Audio.Sources;

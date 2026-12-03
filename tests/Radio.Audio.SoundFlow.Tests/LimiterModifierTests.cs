@@ -1,7 +1,7 @@
 using Radio.Audio.SoundFlow;
 using Xunit;
 
-namespace Radio.Infrastructure.Tests.Audio.SoundFlow;
+namespace Radio.Audio.SoundFlow.Tests;
 
 public class LimiterModifierTests
 {

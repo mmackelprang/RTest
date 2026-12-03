@@ -10,11 +10,14 @@
       "src\\Radio.Configuration\\Radio.Configuration.csproj",
       "src\\Radio.Metrics\\Radio.Metrics.csproj",
       "src\\Radio.Audio.Cast\\Radio.Audio.Cast.csproj",
+      "src\\Radio.Fingerprinting\\Radio.Fingerprinting.csproj",
+      "src\\Radio.Audio.SoundFlow\\Radio.Audio.SoundFlow.csproj",
       "tests\\Radio.AudioAnalysis.Tests\\Radio.AudioAnalysis.Tests.csproj",
       "tests\\Radio.Audio.Dsp.Tests\\Radio.Audio.Dsp.Tests.csproj",
       "tests\\Radio.Weather.Tests\\Radio.Weather.Tests.csproj",
       "tests\\Radio.Display.Tests\\Radio.Display.Tests.csproj",
-      "tests\\Radio.Audio.Cast.Tests\\Radio.Audio.Cast.Tests.csproj"
+      "tests\\Radio.Audio.Cast.Tests\\Radio.Audio.Cast.Tests.csproj",
+      "tests\\Radio.Audio.SoundFlow.Tests\\Radio.Audio.SoundFlow.Tests.csproj"
     ]
   }
 }

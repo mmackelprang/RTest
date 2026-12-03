@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace Radio.Infrastructure.Tests.Audio.SoundFlow;
+namespace Radio.Audio.SoundFlow.Tests;
 
 /// <summary>
 /// Guards the one part of the native-device serialization that cannot be enforced by

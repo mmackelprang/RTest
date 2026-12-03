@@ -28,12 +28,18 @@
     <!-- Radio.Bluetooth.Windows: WindowsBluetoothService constructs SerializedMiniAudioEngine (ARCH-2 had the same
          grant from Infrastructure for it). -->
     <InternalsVisibleTo Include="Radio.Bluetooth.Windows" />
-    <!-- Radio.Infrastructure.Tests: the engine tests stay there until ARCH-5e, and use the test seams and internal
-         types: SoundFlowPlaybackService's and SoundFlowDeviceManager's internal members, TappedOutputStream,
-         NativeAudioDeviceGate, SerializedMiniAudioEngine, USBAudioSourceBase.CaptureDeviceMatch, BufferedSoundGenerator's
-         diagnostics, and the source bases' internal members (LatestTrackBoundaryUtc, MarkActivated and others).
+    <!-- Radio.Infrastructure.Tests (re-measured ARCH-6, after the engine's own tests left): tests of the concrete
+         sources and AudioManager still reach the engine's internals. MarkActivated (BluetoothAudioSourceTests,
+         FilePlayerAudioSourceTests, AudioManagerActivationStampTests), PrimaryAudioSourceBase.LatestTrackBoundaryUtc
+         (AudioManagerActivationStampTests), SoundFlowPlaybackService.RegisterComponentForTests
+         (DuckingReachesTheActiveSourceTests) and SerializedMiniAudioEngine (USBAudioSourceTests).
          Radio.API.Tests and Radio.IntegrationTests build without a grant. -->
     <InternalsVisibleTo Include="Radio.Infrastructure.Tests" />
+    <!-- Radio.Audio.SoundFlow.Tests (ARCH-6): the engine's own tests. SoundFlowPlaybackService.RegisterComponentForTests,
+         SoundFlowDeviceManager.UpdateDeviceCache, TappedOutputStream (CreateReader, GetAvailableForReader),
+         NativeAudioDeviceGate, SerializedMiniAudioEngine, USBAudioSourceBase.CaptureDeviceMatch and SelectCaptureDevice,
+         and BufferedSoundGenerator's IsDue. -->
+    <InternalsVisibleTo Include="Radio.Audio.SoundFlow.Tests" />
   </ItemGroup>
   <ItemGroup>
     <!-- The version Radio.Infrastructure declares too, for its own SoundFlow code (the concrete sources,

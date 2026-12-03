@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace Radio.Infrastructure.Tests.Audio.SoundFlow;
+namespace Radio.Audio.SoundFlow.Tests;
 
 /// <summary>
 /// Enforces the central premise of the native-device serialization design: serialization is a

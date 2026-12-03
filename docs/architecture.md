@@ -68,8 +68,10 @@ Radio.Web             Blazor Server UI (Radzen); never touches hardware directly
   `Radio.Metrics` and `Radio.Fingerprinting` only. `SDRSoundGenerator` and every concrete source stayed in
   Infrastructure, which references the engine and still registers it in `AddSoundFlowAudio`, unchanged.
   `InternalsVisibleTo` Infrastructure (the sources override two `internal virtual` members of
-  `PrimaryAudioSourceBase`), `Radio.Bluetooth.Windows` and `Radio.Infrastructure.Tests`, which holds the engine's
-  tests until `ARCH-5e`. Logger categories `Radio.Audio.SoundFlow.*`, at Information as before.
+  `PrimaryAudioSourceBase`), `Radio.Bluetooth.Windows`, `Radio.Audio.SoundFlow.Tests` (the engine's own tests, moved
+  there by `ARCH-6`; it references no Infrastructure) and `Radio.Infrastructure.Tests` (the concrete sources' and
+  `AudioManager`'s tests still reach engine internals). Logger categories `Radio.Audio.SoundFlow.*`, at Information
+  as before.
 
 ### Audio pipeline
 

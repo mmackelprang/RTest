@@ -1,6 +1,6 @@
 using System.Reflection;
 
-namespace Radio.Infrastructure.Tests.Audio;
+namespace Radio.Audio.SoundFlow.Tests;
 
 /// <summary>
 /// Unit tests for the TappedOutputStream class.

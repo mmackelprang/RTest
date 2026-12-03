@@ -1,6 +1,6 @@
 using Radio.Audio.SoundFlow;
 
-namespace Radio.Infrastructure.Tests.Audio.SoundFlow;
+namespace Radio.Audio.SoundFlow.Tests;
 
 /// <summary>
 /// Covers the no-player-registered contract of the transport methods added by ADR-029 PR 1, plus the

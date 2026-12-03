@@ -7,7 +7,7 @@ using Radio.Audio.SoundFlow;
 using Radio.Configuration.Abstractions;
 using Radio.Configuration.Models;
 
-namespace Radio.Infrastructure.Tests.Audio;
+namespace Radio.Audio.SoundFlow.Tests;
 
 /// <summary>
 /// Unit tests for SoundFlowDeviceManager device display settings

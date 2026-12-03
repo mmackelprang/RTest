@@ -1369,7 +1369,8 @@ Registration stays in Infrastructure's `AddSoundFlowAudio`, unchanged. Two `inte
 `PrimaryAudioSourceBase` are overridden across the new boundary, through `InternalsVisibleTo`, and a test pins
 that the overrides keep the base's slot. The engine's Information carve-out
 (`Radio.Infrastructure.Audio.SoundFlow`) became `Radio.Audio.SoundFlow`, same level. The engine's tests stay in
-`Radio.Infrastructure.Tests` until `ARCH-5e` (`ARCH-5` dossier, § 5b).
+`Radio.Infrastructure.Tests` until `ARCH-5e` (`ARCH-5` dossier, § 5b). *(Update 2026-12-03: the engine part of 5e
+was filed and done as `ARCH-6`; its tests are in `tests/Radio.Audio.SoundFlow.Tests`.)*
 
 **Context:** Measured 2026-12-02 on `main` `c94c493`. ⚠ **The figures are line counts and `using` /
 namespace matching, not a compiler dependency graph.** They say where code sits and which folders name

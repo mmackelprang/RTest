@@ -9,7 +9,7 @@ using Radio.Core.Models.Audio;
 using Radio.Infrastructure.Audio;
 using Radio.Audio.SoundFlow;
 using Radio.Infrastructure.Audio.Sources.Primary;
-using Radio.Infrastructure.Tests.Audio.SoundFlow;
+using Radio.Audio.SoundFlow.Tests;
 using Radio.Fingerprinting.Models;
 
 namespace Radio.Infrastructure.Tests.Audio.Sources.Primary;

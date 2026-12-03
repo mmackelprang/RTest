@@ -46,8 +46,8 @@ dotnet test --filter "FullyQualifiedName~TestClassName.TestMethodName"
 #                   (not Radio.Core.Tests) — no Infrastructure. Radio.Input (ARCH-3b) is not in it:
 #                   Radio.Input.Tests references Infrastructure for the real band switch. Radio.Audio.Cast
 #                   (ARCH-3c) and its tests are, with Radio.Configuration and Radio.Metrics, which it uses.
-#                   Radio.Audio.SoundFlow (ARCH-5b) is in no .slnf: its tests stay in Infrastructure.Tests
-#                   until ARCH-5e
+#                   Radio.Audio.SoundFlow (ARCH-5b) and Radio.Audio.SoundFlow.Tests (ARCH-6) are, with
+#                   Radio.Fingerprinting, which the engine uses (the tests also use AudioAnalysis and Dsp)
 dotnet build Web.slnf -c Release
 dotnet test Web.slnf -c Release
 
@@ -214,19 +214,20 @@ RadioConsole.sln
 ├── src/Radio.Audio.SoundFlow   # Audio engine: mixer, device manager, playback service, generators, tap, source bases (ARCH-5b)
 ├── src/Radio.API               # REST controllers, SignalR hubs, middleware
 ├── src/Radio.Web               # Blazor Server UI (Radzen.Blazor)
-├── tests/                      # 16 xUnit test projects (5,907 tests at v1.0.0, incl. Playwright E2E)
+├── tests/                      # 17 xUnit test projects (5,907 tests at v1.0.0, incl. Playwright E2E)
 │   ├── Radio.Metrics.Tests         # Metrics package tests
 │   ├── Radio.Configuration.Tests   # Configuration package tests
 │   ├── Radio.Fingerprinting.Tests  # Fingerprinting package tests
 │   ├── RTLSDRCore.Tests            # RTL-SDR package tests
 │   ├── Radio.AudioAnalysis.Tests   # Audio analysis package tests
 │   ├── Radio.Core.Tests            # Core domain tests
-│   ├── Radio.Infrastructure.Tests  # Infrastructure integration tests; also Radio.Audio.SoundFlow's until ARCH-5e
+│   ├── Radio.Infrastructure.Tests  # Infrastructure integration tests (the concrete sources, services, BT)
 │   ├── Radio.Audio.Dsp.Tests       # Visualization DSP tests (split from Infrastructure.Tests, ARCH-3a)
 │   ├── Radio.Weather.Tests         # Weather tests (split from Infrastructure.Tests, ARCH-3a)
 │   ├── Radio.Display.Tests         # Panel power tests (split from Infrastructure.Tests, ARCH-3a)
 │   ├── Radio.Input.Tests           # Encoder + selector tests (split from Infrastructure.Tests, ARCH-3b)
 │   ├── Radio.Audio.Cast.Tests      # Cast output tests (split from Infrastructure.Tests, ARCH-3c)
+│   ├── Radio.Audio.SoundFlow.Tests # Audio engine tests (split from Infrastructure.Tests, ARCH-6)
 │   ├── Radio.API.Tests             # API controller tests
 │   ├── Radio.Web.Tests             # Web UI component tests
 │   ├── Radio.Web.E2ETests          # Playwright end-to-end tests (needs browsers + a running app)
@@ -243,7 +244,7 @@ RadioConsole.sln
 - **Core** - Pure domain (interfaces: IAudioEngine, IAudioSource, IConfigurationStore, IBluetoothService, etc.)
 - **Extracted Libraries** - Standalone NuGet packages: Configuration, Fingerprinting, Metrics, AudioAnalysis, RTLSDRCore
 - **Infrastructure** - the concrete sources (SDR radio/File/BT/TTS), the local output, the audio services, Bluetooth (Linux BlueZ), DI wiring. `net10.0` only
-- **Radio.Audio.SoundFlow** - the audio engine: the SoundFlow wrapper (`SoundFlowAudioEngine`, device manager, master mixer, `SoundFlowPlaybackService`), `BufferedSoundGenerator` and the modifiers, `TappedOutputStream`, `SerializedMiniAudioEngine` and its native-device gate, and the source base classes (`Sources/`: `AudioSourceBase`, `PrimaryAudioSourceBase`, `USBAudioSourceBase`, `EventAudioSourceBase`, `SourceMetadataPrecedence`). References Core, Configuration, Metrics and Fingerprinting only; its Cast tear-down reaches `DisconnectAsync` through `IDisconnectableAudioOutput` (Core). `SDRSoundGenerator` stayed in Infrastructure. Registered by Infrastructure's `AddSoundFlowAudio`, unchanged; it exports no `Add*`. `InternalsVisibleTo` Infrastructure, `Radio.Bluetooth.Windows` and Infrastructure.Tests, whose engine tests stay there until `ARCH-5e`. Logger categories `Radio.Audio.SoundFlow.*`, with the Information carve-out that was `Radio.Infrastructure.Audio.SoundFlow`'s (`ARCH-5b`)
+- **Radio.Audio.SoundFlow** - the audio engine: the SoundFlow wrapper (`SoundFlowAudioEngine`, device manager, master mixer, `SoundFlowPlaybackService`), `BufferedSoundGenerator` and the modifiers, `TappedOutputStream`, `SerializedMiniAudioEngine` and its native-device gate, and the source base classes (`Sources/`: `AudioSourceBase`, `PrimaryAudioSourceBase`, `USBAudioSourceBase`, `EventAudioSourceBase`, `SourceMetadataPrecedence`). References Core, Configuration, Metrics and Fingerprinting only; its Cast tear-down reaches `DisconnectAsync` through `IDisconnectableAudioOutput` (Core). `SDRSoundGenerator` stayed in Infrastructure. Registered by Infrastructure's `AddSoundFlowAudio`, unchanged; it exports no `Add*`. `InternalsVisibleTo` Infrastructure, `Radio.Bluetooth.Windows`, `Radio.Audio.SoundFlow.Tests` (the engine's own tests, moved out of Infrastructure.Tests by `ARCH-6`; no Infrastructure reference) and Infrastructure.Tests (the concrete sources' and `AudioManager`'s tests still use engine internals). Logger categories `Radio.Audio.SoundFlow.*`, with the Information carve-out that was `Radio.Infrastructure.Audio.SoundFlow`'s (`ARCH-5b`)
 - **Radio.Input** - rotary encoders (HID), the action router and the SOURCE/PRESETS selectors. References Core and Configuration only; reaches band switching through `IRadioBandSwitch` (Core), which Infrastructure implements. Registered by `AddRotaryEncoders`, which Infrastructure's `AddSoundFlowAudio` calls (`ARCH-3b`)
 - **Radio.Audio.Cast** - the Cast outputs: `GoogleCastOutput` (HttpMp3 on the Default Media Receiver, DirectChannel, AUD-112's per-device fallback), `HttpStreamOutput` (the LAME MP3 stream), DirectChannel streaming, per-device volume memory. References Core, Configuration and Metrics only. Its former Infrastructure edges are contracts: `ICastDeviceCache` (Cast; `CastDeviceCacheRepository` in Infrastructure implements it), `IOutputTapDiagnosticsSource`/`IOutputTapReaderDiagnostics` and `AudioOutputBase` (Core). Registered by Infrastructure's `AddAudioOutputs`, unchanged. Logger categories `Radio.Audio.Cast.*`, held at Warning in `appsettings.json` like the `Radio.Infrastructure.Audio` they came from (`ARCH-3c`)
 - **Radio.Bluetooth.Windows** - the Windows (WinRT/WASAPI) Bluetooth implementation; the one `src/` project whose code needs a Windows TFM. Radio.API references it on its Windows TFM only (`ARCH-2`)

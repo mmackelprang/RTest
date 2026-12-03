@@ -2,7 +2,7 @@ using System.Reflection;
 using Radio.Audio.SoundFlow;
 using SoundFlow.Backends.MiniAudio;
 
-namespace Radio.Infrastructure.Tests.Audio.SoundFlow;
+namespace Radio.Audio.SoundFlow.Tests;
 
 /// <summary>
 /// Tests for <see cref="NativeAudioDeviceGate"/> and <see cref="SerializedMiniAudioEngine"/> —

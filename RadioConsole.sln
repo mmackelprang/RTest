@@ -79,6 +79,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Radio.Audio.Cast.Tests", "t
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Radio.Audio.SoundFlow", "src\Radio.Audio.SoundFlow\Radio.Audio.SoundFlow.csproj", "{CBBD875D-04FD-4291-A7E3-CCDDD0839937}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Radio.Audio.SoundFlow.Tests", "tests\Radio.Audio.SoundFlow.Tests\Radio.Audio.SoundFlow.Tests.csproj", "{173D2689-AD14-45F8-B06A-E13BDBFCA0D6}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -509,6 +511,18 @@ Global
 		{CBBD875D-04FD-4291-A7E3-CCDDD0839937}.Release|x64.Build.0 = Release|Any CPU
 		{CBBD875D-04FD-4291-A7E3-CCDDD0839937}.Release|x86.ActiveCfg = Release|Any CPU
 		{CBBD875D-04FD-4291-A7E3-CCDDD0839937}.Release|x86.Build.0 = Release|Any CPU
+		{173D2689-AD14-45F8-B06A-E13BDBFCA0D6}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{173D2689-AD14-45F8-B06A-E13BDBFCA0D6}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{173D2689-AD14-45F8-B06A-E13BDBFCA0D6}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{173D2689-AD14-45F8-B06A-E13BDBFCA0D6}.Debug|x64.Build.0 = Debug|Any CPU
+		{173D2689-AD14-45F8-B06A-E13BDBFCA0D6}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{173D2689-AD14-45F8-B06A-E13BDBFCA0D6}.Debug|x86.Build.0 = Debug|Any CPU
+		{173D2689-AD14-45F8-B06A-E13BDBFCA0D6}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{173D2689-AD14-45F8-B06A-E13BDBFCA0D6}.Release|Any CPU.Build.0 = Release|Any CPU
+		{173D2689-AD14-45F8-B06A-E13BDBFCA0D6}.Release|x64.ActiveCfg = Release|Any CPU
+		{173D2689-AD14-45F8-B06A-E13BDBFCA0D6}.Release|x64.Build.0 = Release|Any CPU
+		{173D2689-AD14-45F8-B06A-E13BDBFCA0D6}.Release|x86.ActiveCfg = Release|Any CPU
+		{173D2689-AD14-45F8-B06A-E13BDBFCA0D6}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -549,5 +563,6 @@ Global
 		{A78A780B-F356-4CC6-AAA8-475A63746DFF} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{468866CD-4DDF-4D02-9B3F-4E4022AEB3BA} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{CBBD875D-04FD-4291-A7E3-CCDDD0839937} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{173D2689-AD14-45F8-B06A-E13BDBFCA0D6} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 EndGlobal
