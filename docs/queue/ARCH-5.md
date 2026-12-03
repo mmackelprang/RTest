@@ -2,8 +2,14 @@
 
 [← Builder Queue index](../BUILDER_QUEUE.md)
 
-🔒 **Filed 2026-12-02** with [ADR-037](../decisions/DECISION-LOG.md). Depends on [`ARCH-4`](ARCH-4.md). No plan
-yet; this dossier is the scope the owner approved. **Highest risk of the five.**
+🔒 **Filed 2026-12-02** with [ADR-037](../decisions/DECISION-LOG.md). Depends on [`ARCH-4`](ARCH-4.md). This
+dossier is the scope the owner approved. **Highest risk of the five.**
+
+📝 **2026-12-03: the plan is in [ARCH-5-plan.md](ARCH-5-plan.md).** It re-scopes the row: do the
+re-measure (5.0) and in-place seams (5a) now, make the engine carve (5b) optional, and park Tuner, Bluetooth
+and Abstractions until a second consumer exists or the open Bluetooth/SDR fix rows close. **The owner said
+"continue" on 2026-12-03, taken as that recommendation**; 5.0 + 5a are in progress. The scope below is the
+original approval, kept for the record.
 
 ## Why
 
