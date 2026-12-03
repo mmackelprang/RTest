@@ -17,6 +17,7 @@ This document describes the testing infrastructure and practices for the Radio C
 | `tests/Radio.Weather.Tests` | — | NWS weather client; split from Infrastructure.Tests by `ARCH-3a` |
 | `tests/Radio.Display.Tests` | — | Kiosk panel power; split from Infrastructure.Tests by `ARCH-3a` |
 | `tests/Radio.Input.Tests` | — | Rotary encoders and the SOURCE/PRESETS selectors; split from Infrastructure.Tests by `ARCH-3b` (references Infrastructure for the real band switch) |
+| `tests/Radio.Audio.Cast.Tests` | — | Google Cast output (connect, DirectChannel fallback, console volume, lifecycle), HTTP MP3 stream, volume store; split from Infrastructure.Tests by `ARCH-3c` (references `Radio.Audio.Cast` only) |
 | `tests/Radio.API.Tests` | 704 | Unit tests for API controllers, hubs, and middleware |
 | `tests/Radio.Web.Tests` | 1,870 | Unit tests for Blazor components and Web services |
 | `tests/Radio.IntegrationTests` | 35 | Cross-cutting integration tests (SignalR, audio data flow) |

@@ -10,10 +10,10 @@ yet; this dossier is the scope the owner approved.
 | Slice | Scope | State |
 |---|---|---|
 | **3a** | `Radio.Audio.Dsp` (scope item 1) and Weather/Display (item 3) | Merged in [#835](https://github.com/mmackelprang/RTest/pull/835) (`f772c89`). Outcome below. |
-| **3b** | `Radio.Input` (item 2) | Branch `refactor/arch-3b-input`, [#836](https://github.com/mmackelprang/RTest/pull/836) open, not merged. Its `RadioBandSwitch` edge (Why, below) is resolved by a contract; outcome below. |
-| **3c** | `Radio.Audio.Cast` (item 4) | Not started. |
+| **3b** | `Radio.Input` (item 2) | Merged in [#836](https://github.com/mmackelprang/RTest/pull/836) (`bc5c61a`). Its `RadioBandSwitch` edge (Why, below) is resolved by a contract; outcome below. |
+| **3c** | `Radio.Audio.Cast` (item 4) | Branch `refactor/arch-3c-cast`, PR open, not merged. The compiler found three Infrastructure edges, each covered by a contract, so the stop condition did not apply; outcome below. |
 
-The row stays 🚧 until 3c merges.
+With 3c the scope is done; the row is ✅🔬 until the owner's box checks for 3a, 3b and 3c are recorded.
 
 ## Why
 
@@ -31,7 +31,8 @@ registers Input: a reference cycle. Band switching moves only in `ARCH-5` (Tuner
 move Input's DI registration to the API host; carve `RadioBandSwitch` (or an interface for it) out first; or
 move Input after Tuner, in `ARCH-5`. *(3b resolved it with a contract in `Radio.Core`, `IRadioBandSwitch`; see 3b below.)*
 `Audio/Outputs` (8.7k: GoogleCast, DirectChannel, HttpStream, LAME) is next, but it uses `Audio/SoundFlow`,
-so it needs the engine's contracts reachable without the rest of Infrastructure.
+so it needs the engine's contracts reachable without the rest of Infrastructure. *(Measured in 3c: two diagnostics members, for
+log lines, were all it used of the engine; see 3c below.)*
 
 ## Scope
 
@@ -456,3 +457,197 @@ registration"; the `SwitchAsync` summary; the ADR amendment's probe included `Hi
 5. Long-press PRESETS saves the current station.
 6. `/api/integrations/encoders` (or System Config → Integrations) reports the encoder connected; the file sink
    shows the encoder's lines under `[Radio.Input.`.
+
+## 3c — `Radio.Audio.Cast`
+
+### The edges, measured by the compiler
+
+The dossier's stop condition was "if it needs more of the engine than an interface". Measured at `bc5c61a`: the
+Cast files of `Audio/Outputs` (everything but `LocalAudioOutput.cs`) compiled in a scratch project that referenced
+`Radio.Core`, `Radio.Configuration` and `Radio.Metrics` only, plus their own packages (SharpCaster 3.0.0,
+NAudio.Lame.CrossPlatform 2.2.1, Microsoft.Data.Sqlite, Microsoft.Extensions.Options/Http), with no
+`InternalsVisibleTo` from anything. Each pass stubbed what the last one reported, so the next could bind method
+bodies; the last pass also generated XML docs, to catch `cref`s.
+
+| Pass | Errors (all outbound edges into Infrastructure) |
+|---|---|
+| 1 | `using Radio.Infrastructure.Audio.Fingerprinting.Data` (`CastDeviceCacheRepository.cs:3`), `using Radio.Infrastructure.Audio.SoundFlow` (`DirectCastStreamingService.cs:6`) |
+| 2 | `FingerprintDbContext` (`CastDeviceCacheRepository.cs:12,16`; it calls `GetConnectionAsync` three times) |
+| 3 | `SoundFlowAudioEngine` (`DirectCastStreamingService.cs:270`, then `GetOutputTapDiagnostics()` and the `OutputTapDiagnostics` struct at `:272`); `TappedOutputStreamReader` (`:297`, `:447`; `ReaderId` and `Available`) |
+| 4 (docs on) | CS1574: `<see cref="Services.AudioPreferencePersistence"/>` (`CastDeviceVolumeStore.cs:37`) |
+
+Nothing else: no mixer, no SoundFlow type, no `TappedOutputStream` member beyond those two reader properties, no
+Infrastructure internal. The audio itself already arrives through `Radio.Core`
+(`IAudioEngine.CreateStreamReader`/`GetMixedOutputStream`). The two engine edges are **diagnostics only**: each
+is an `is` test that, when it matches, writes a log line (the tap state when DirectChannel starts; a reader's id
+and available bytes at start and for the first five chunks). So the stop condition does not apply, and 3c went
+ahead.
+
+Inbound (Infrastructure naming Cast types) is fine for a one-way reference: `AddAudioOutputs` registers the outputs,
+`CastConsoleVolumeFollower` (AUD-81) holds a `GoogleCastOutput`, and `SoundFlowAudioEngine` tests its Cast output for
+`GoogleCastOutput` (the console-mute release on deactivation).
+
+### Decisions
+
+- **`ICastDeviceCache`, in `Radio.Audio.Cast`; `CastDeviceCacheRepository` stays in Infrastructure and implements
+  it.** The table it reads lives in the fingerprint database, so the repository stays with `FingerprintDbContext`.
+  The interface is the three members `GoogleCastOutput` calls (`GetAllAsync`, `SaveAllAsync`, `RemoveStaleAsync`).
+  ⚠ `GoogleCastOutput`'s constructor takes it as an **optional** parameter, so with no registration the container
+  would pass `null` and the output would fall back to its JSON file without a word. `AddAudioOutputs` forwards it to
+  the existing repository singleton, and `CastDeviceCacheRegistrationTests` pins that (checked by deleting the
+  line: it fails).
+- **`IOutputTapDiagnosticsSource` and `IOutputTapReaderDiagnostics`, in `Radio.Core`** (`Interfaces/Audio`), with
+  `OutputTapDiagnostics` moved there unchanged from `TappedOutputStream.cs`. `SoundFlowAudioEngine` and
+  `TappedOutputStreamReader` implement them, and `DirectCastStreamingService` tests for the interfaces where it tested
+  for the classes. Nothing else implements them, so the tests match exactly when they matched before.
+  `OutputTapDiagnosticsContractTests` pins both (checked by removing each interface: both fail). Defined in Core, not
+  in Cast, so the engine does not come to depend on the Cast assembly; ARCH-5 move candidates
+  (`Radio.Audio.Abstractions`).
+- **`AudioOutputBase` moved unchanged to `Radio.Core`** (namespace `Radio.Core.Interfaces.Audio`, beside
+  `IAudioOutput`). It is the base of `LocalAudioOutput`, which stays, and of the two Cast outputs. In
+  `Radio.Audio.Cast` it would have made the local speaker output depend on the Cast assembly, and the engine project
+  ARCH-5 carves would have inherited that. It logs only through the derived class's `Logger`, so its lines keep the
+  derived categories. An ARCH-5 move candidate. Every file that used it already imported `Radio.Core.Interfaces.Audio`.
+- **`CastConsoleVolumeFollower` and `CastConsoleVolumeCurve` stay in Infrastructure** (`Audio/Services`): the follower
+  listens to the SoundFlow master mixer. It wires itself in through the internal
+  `GoogleCastOutput.AttachConsoleFollower`, so `Radio.Audio.Cast` grants `InternalsVisibleTo` to
+  `Radio.Infrastructure` (the same arrangement as Infrastructure → `Radio.Bluetooth.Windows`, ARCH-2).
+- **What moved:** `GoogleCastOutput.cs` (with `ChromecastDeviceInfo`, `CachedCastDevice`, `CastNowPlayingMetadata` and
+  the other types declared in it), `DirectCastStreamingService`, `DirectCastAudioChannel`, `HttpStreamOutput`,
+  `WavChunkEncoder`, `CastDeviceVolumeStore.cs` (`ICastDeviceVolumeStore`, `ConfigStoreCastDeviceVolumeStore`),
+  `SharpCasterCallbackGuard`, `ICastDeviceCache`. Namespace `Radio.Audio.Cast`. Each file differs from its original
+  only in its `namespace` line, except `GoogleCastOutput.cs` (the seam's constructor parameter type, and the LOG-2
+  comment above `_consoleLogger`, which now names `Radio.Audio.Cast`), `DirectCastStreamingService.cs` (the seam) and
+  `CastDeviceVolumeStore.cs` (the `cref`).
+- **Packages:** SharpCaster 3.0.0 and NAudio.Lame.CrossPlatform 2.2.1 moved from Infrastructure to
+  `Radio.Audio.Cast`; nothing else in Infrastructure used them. `Radio.Bluetooth.Windows` declares its own `NAudio`,
+  and `tools/CastDebug` its own SharpCaster (not in the solution).
+
+| Project | References | Registered by | Infrastructure → it? |
+|---|---|---|---|
+| `Radio.Audio.Cast` | `Radio.Core`, `Radio.Configuration`, `Radio.Metrics`; SharpCaster 3.0.0, NAudio.Lame.CrossPlatform 2.2.1 (both moved), Microsoft.Extensions.Options 10.0.0 | `AddAudioOutputs` in Infrastructure's `AudioServiceExtensions`, unchanged, plus the `ICastDeviceCache` forward | Yes |
+
+`Radio.API` (four files name Cast types) and the AudioUAT tool reference it directly. `InternalsVisibleTo`:
+`Radio.Audio.Cast.Tests`; `Radio.Infrastructure` (above); `Radio.Infrastructure.Tests` and `Radio.API.Tests`, whose
+Cast tests set `GoogleCastOutput`'s internal `*OverrideForTests` seams, which they reached through Infrastructure's
+own `InternalsVisibleTo` before the move.
+
+### Tests
+
+`tests/Radio.Audio.Cast.Tests` holds the 251 Cast tests from `Radio.Infrastructure.Tests/Audio/Outputs` (namespace
+`Radio.Audio.Cast.Tests`) and references `Radio.Audio.Cast` only, so the pair is in `Leaves.slnf`, with
+`Radio.Configuration` and `Radio.Metrics`. `LocalAudioOutputTests` (24) stays with `LocalAudioOutput`.
+`CastConsoleTestHarness.cs` moved with the Cast tests; `CastConsoleVolumeFollowerTests` (the follower stays) still
+drives a real `GoogleCastOutput` through it, so `Radio.Infrastructure.Tests` compiles that one file in by link, as
+3b did with `EncoderSelectorTestDoubles.cs`. Its types are `internal`, so each assembly has its own copy.
+
+New tests: `CastDeviceCacheRegistrationTests` (1) and `OutputTapDiagnosticsContractTests` (2) in
+Infrastructure.Tests, and `ShippedLogLevelsTests.CastOutputs_KeepTheLevelTheyHadAsInfrastructureAudio` (6 cases) in
+API.Tests (Logging, below).
+
+**Tree-scanning tests.** The `Radio.Core.Tests` lints (`LogSafetyLint`, `TestSeamLabelLint`, `AsyncEventFanOutLint`)
+and `NoRawMiniAudioEngineConstructionTests` enumerate all of `src/`, so they still scan the moved files. The
+path-pinned ones name `Audio/Sources`, `Audio/SoundFlow` or `Platform/Bluetooth` files, none of which moved; no test,
+script or workflow names an `Audio/Outputs` path.
+
+### Test accounting (gate filter `Category!=Integration&FullyQualifiedName!~E2ETests`)
+
+Measured on Windows (SDK 10.0.400), `main` `bc5c61a` against the carve commit `d33cda2`, from TRX files.
+
+| Project | `main` | 3c | Moved |
+|---|---|---|---|
+| Radio.Infrastructure.Tests | 2,155 | **1,907** | −251, +3 new (`CastDeviceCacheRegistrationTests` 1, `OutputTapDiagnosticsContractTests` 2) |
+| Radio.Audio.Cast.Tests (new) | — | **251** | `GoogleCastOutputConsoleVolumeTests` 68, `GoogleCastOutputConsoleVolumeTests_OnTheDeviceModel` 68, `GoogleCastOutputDirectChannelFallbackTests` 29, `GoogleCastOutputTests` 23, `HttpStreamOutputTests` 20, `GoogleCastOutputLifecycleTests` 9, `GoogleCastOutputConnectionLossTests` 8, `GoogleCastOutputVolumeMemoryTests` 7, `SharpCasterCallbackGuardTests` 6, `GoogleCastOutputStartSupersededTests` 5, `GoogleCastOutputConcurrencyTests` 4, `ConfigStoreCastDeviceVolumeStoreTests` 2, `DirectCastStreamingServiceTests` 2 |
+| Radio.API.Tests | 767 | **773** | +6 new (`ShippedLogLevelsTests` Cast cases) |
+| Every other project | unchanged | unchanged | — |
+
+2,155 − 251 + 3 = 1,907. The 251 names on `main` under `Radio.Infrastructure.Tests.Audio.Outputs.` other than
+`LocalAudioOutputTests.`, with that prefix mapped to `Radio.Audio.Cast.Tests.`, are exactly the 251 names
+`Radio.Audio.Cast.Tests` reports; Infrastructure.Tests' 1,907 are `main`'s 1,904 that stayed plus the three new
+tests; API.Tests is `main`'s 767 plus the six new cases; every other project's name list is identical to `main`'s. No duplicate
+name in any list but `Radio.Web.Tests`, whose one (`UnknownPhase_RendersNothing`, reported twice without a class name) is the same on
+`main`.
+
+### Registrations
+
+A throwaway console app called `AddSoundFlowAudio` on a fresh `ServiceCollection` against `main` and 3c (Windows;
+Linux below). `main`: 135 descriptors; 3c: 136. The one added is **`ICastDeviceCache`, Singleton, factory** (the
+forward to `CastDeviceCacheRepository`), at index 82, immediately after the repository it forwards to. With that line
+removed, the index column dropped, and `Radio.Infrastructure.Audio.Outputs.{ICastDeviceVolumeStore, GoogleCastOutput,
+HttpStreamOutput}` read as `Radio.Audio.Cast.*`, the two dumps are **identical**: same services, same order, same
+lifetimes, same implementation kinds. `LocalAudioOutput` and `CastDeviceCacheRepository` keep their names. The
+`IHostedService` entries keep their positions (the last shifts by one), so hosted-service start order is unchanged.
+`Radio.API`'s `Program.cs` is not touched by this PR.
+
+### Logging
+
+Logger categories follow the namespace: `Radio.Infrastructure.Audio.Outputs.{GoogleCastOutput, HttpStreamOutput,
+ConfigStoreCastDeviceVolumeStore}` → `Radio.Audio.Cast.*`. `DirectCastStreamingService`, `DirectCastAudioChannel`
+and `SharpCasterCallbackGuard` write through `GoogleCastOutput`'s logger; the AUD-81 console lines through the
+follower's (`Radio.Infrastructure.Audio.Services.CastConsoleVolumeFollower`, Information), unchanged; and
+`AudioOutputBase` through the derived output's.
+
+⚠ **Unlike 3a and 3b, this move would have changed a level.** The old categories sat under LOG-2's
+`Radio.Infrastructure.Audio` override (Warning); `Radio.Audio.Cast.*` would fall under `Radio` (Information), and
+the Cast outputs log per connection, per stream start and per reader. So `src/Radio.API/appsettings.json` adds
+**`"Radio.Audio.Cast": "Warning"`** (and a sentence to the LOG-2 `"//"` note). `ShippedLogLevelsTests` gained
+`CastOutputs_KeepTheLevelTheyHadAsInfrastructureAudio`, six cases (three categories, with and without the deploy
+overlay): Debug, Information and Warning written through the old and the new category are filtered identically, only
+the two Warnings get through. Checked by mutation: with the override removed the six fail, and with it set to
+Information (and the switch assertion taken out) the six fail on the Information line reaching the sink.
+**Effective level unchanged (Warning) in the file sink and in journald.** `deploy/*/appsettings.Production.json`
+have no Serilog section, and `Deploy-ToLinux.ps1` replaces `appsettings.json` on the box, so the override ships
+with the binaries.
+
+One runtime difference (LOG-5): the override is a new switch, `Radio.Audio.Cast`, listed by
+`GET /api/system/logging/levels`. Raising `Radio.Infrastructure.Audio` used to raise Cast's lines too; now Cast has
+its own switch, so it needs its own `PUT`. The DevTray *Verbose logs* card lowers every `Radio*` switch
+(`SystemApiService.cs:354`), so it covers it. Recorded in `CLAUDE.md`'s LOG-2 note.
+
+### UAT (local, Windows)
+
+The Release `Radio.API` (Windows TFM, `Development`, Kestrel on `127.0.0.1:5199`, `Bluetooth:EnableOnStartup` and
+`AutoAcceptConnections` off) was copied to a fresh directory (empty data store, so no saved default Cast device and
+no auto-connect), started, probed with GETs only, and stopped by PID, built from `main` (`bc5c61a`) and then from 3c
+(`d33cda2`). Nothing connected or cast to a speaker. No `Radio.API` process was left afterwards.
+
+| Request | `main` | 3c |
+|---|---|---|
+| `GET /api/health/version` | 200, `bc5c61a` | 200, `d33cda2` |
+| `GET /api/devices/cast/diagnostics` (before and after discovery) | 200 | 200, identical but for tap counters and timestamps (the engine runs on this PC's speakers) |
+| `GET /api/devices/cast` (mDNS discovery, 15 s) | 200, 9 speakers | 200, the same 9 plus one more (`Master Bedroom speaker` answered the second run only) |
+| `GET /api/devices/cast/cached` (before / after discovery) | 200 | 200, byte-identical before; after, as discovery |
+| `GET /api/devices/cast/volume` | 409 | 409, byte-identical |
+| `GET /api/devices/cast/default` | 404 | 404, byte-identical |
+| `GET /api/devices/output`, `/output/default` | 200 | 200, byte-identical |
+| `GET /api/diagnostics/audio-pipeline` | 200 | 200, identical but for counters and timestamps |
+| `GET /api/system/logging/levels` | 200 | 200, identical plus the new `Radio.Audio.Cast` switch (`Warning`, configured `Warning`) |
+| `GET :8080/stream/audio/mp3` | connection refused | connection refused |
+
+`cast/diagnostics` reads the engine's tap through `SoundFlowAudioEngine.GetOutputTapDiagnostics()`, the method
+`IOutputTapDiagnosticsSource` now names. The HTTP stream listener is not started on this PC on either build (it
+starts with a Cast session), so `/stream/audio/mp3` was not reachable to compare. File sink: 86 lines each, 0
+`[ERR]`/`[FTL]`, no line from a Cast category on either build (held at Warning on both). After sorting and
+normalising timestamps and ids, the two logs differ only in the run directory, the discovery count (9 against 10)
+and a Data Protection key id.
+
+Not exercised here: connecting, casting, the DirectChannel stream and its diagnostics lines, the volume follower, the
+AUD-112 fallback, the MP3 stream body (all need a speaker; the 251 moved tests and the API tests cover them, and the
+owner checks below cover the box).
+
+### For the owner after a deploy (Cast is the live audio path; none of this was exercised here)
+
+1. `curl -s http://radio:5000/api/health/version` shows the merge SHA (and `:5002` the same).
+2. `curl -s http://radio:5000/api/system/logging/levels` lists `Radio.Audio.Cast` at `Warning` (configured `Warning`).
+   This also confirms the box's installed `appsettings.Production.json`, which this PR did not read, does not
+   override it.
+3. Cast to the **Office speaker** (Home Mini, CastLite). Audio plays. `journalctl -u radio-api --since '-10min'`
+   has AUD-112's one fallback Warning (`... cannot play DirectChannel ... falling back to HttpMp3 via receiver
+   CC1AD845`), and `curl -s http://radio:5000/api/devices/cast/diagnostics` shows `effectiveMode` `HttpMp3`,
+   `applicationId` `CC1AD845`, and the same `directChannelCapability` as before the deploy.
+4. Cast to **one other speaker**. Audio plays, and `cast/diagnostics` shows the same decision that speaker got
+   before the deploy (if it streams DirectChannel, `directChannel` shows chunks being sent).
+5. While casting, turn the console volume and mute/unmute it: the speaker follows (AUD-81).
+6. Stop casting: the speaker stops and the console plays locally again.
+7. In the file sink, the Cast lines carry the new category and only at Warning or above:
+   `grep -h '\[Radio\.Audio\.Cast\.' /opt/radio-console/logs/radio-*.txt | grep -c '\[INF\]'` prints `0`.

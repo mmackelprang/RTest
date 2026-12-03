@@ -1328,6 +1328,18 @@ With no cycle to break, `AddRotaryEncoders` moved into `Radio.Input` and Infrast
 still calls it, keeping registration order. `IRadioBandSwitch` is an `ARCH-5` move candidate (with band switching,
 to `Radio.Tuner`), and `Radio.Input.Tests` references Infrastructure until then, for the production band switch
 (`ARCH-3` dossier).
+**Amended 2026-12-02 (`ARCH-3c`):** the Cast outputs are `Radio.Audio.Cast` without waiting for ARCH-5's engine
+contracts. Compiled against `Radio.Core`, `Radio.Configuration` and `Radio.Metrics` alone (plus SharpCaster,
+NAudio.Lame and Sqlite), the Cast files of `Audio/Outputs` failed on three Infrastructure types and a doc `cref`:
+`FingerprintDbContext` (the device cache), and `SoundFlowAudioEngine.GetOutputTapDiagnostics` and
+`TappedOutputStreamReader` (DirectChannel's diagnostics log lines only). The audio itself already arrives through
+`IAudioEngine`, so Cast needs no more of the engine than two diagnostics interfaces, and the dossier's stop
+condition did not apply. Contracts: `ICastDeviceCache` in `Radio.Audio.Cast` (Infrastructure's repository
+implements it), and `IOutputTapDiagnosticsSource` / `IOutputTapReaderDiagnostics` with `OutputTapDiagnostics` in
+`Radio.Core`; `AudioOutputBase` moved to `Radio.Core` because `LocalAudioOutput` stays. The Core additions are
+`ARCH-5` move candidates (`Radio.Audio.Abstractions`). The move would have let the Cast loggers' Information lines
+through (Warning under LOG-2's `Radio.Infrastructure.Audio`, Information under `Radio`), so `Radio.Audio.Cast` has
+its own Warning override (`ARCH-3` dossier).
 
 **Context:** Measured 2026-12-02 on `main` `c94c493`. ⚠ **The figures are line counts and `using` /
 namespace matching, not a compiler dependency graph.** They say where code sits and which folders name

@@ -44,7 +44,8 @@ dotnet test --filter "FullyQualifiedName~TestClassName.TestMethodName"
 #   Leaves.slnf     Core + the projects carved out of Infrastructure by ARCH-3a (Radio.Audio.Dsp,
 #                   Radio.Weather, Radio.Display) and Radio.AudioAnalysis, with those four test projects
 #                   (not Radio.Core.Tests) — no Infrastructure. Radio.Input (ARCH-3b) is not in it:
-#                   Radio.Input.Tests references Infrastructure for the real band switch
+#                   Radio.Input.Tests references Infrastructure for the real band switch. Radio.Audio.Cast
+#                   (ARCH-3c) and its tests are, with Radio.Configuration and Radio.Metrics, which it uses
 dotnet build Web.slnf -c Release
 dotnet test Web.slnf -c Release
 
@@ -193,7 +194,7 @@ RadioConsole.sln
 ├── src/Radio.Infrastructure    # Audio engine, BT, Cast, sources, outputs, DI wiring
 │   ├── Audio/SoundFlow/        # Engine, mixer, device manager, tapped output stream
 │   ├── Audio/Sources/          # Primary (SDR radio, BT, File, Vinyl, USB) + Event (TTS, AudioFile)
-│   ├── Audio/Outputs/          # Local, GoogleCast, HttpStream
+│   ├── Audio/Outputs/          # LocalAudioOutput, CastDeviceCacheRepository (Cast moved out, ARCH-3c)
 │   ├── Audio/Fingerprinting/   # SoundFlowAudioTap, FingerprintDbContext (12-table SQLite)
 │   ├── Platform/Bluetooth/     # Linux (BlueZ D-Bus); the Windows implementation is Radio.Bluetooth.Windows
 │   └── Configuration/          # DeviceOptionsResolver, PreferencesPersistence (Radio-specific)
@@ -207,9 +208,10 @@ RadioConsole.sln
 ├── src/Radio.Weather           # NWS weather client + AddRadioWeather (ARCH-3a)
 ├── src/Radio.Display           # Kiosk panel power over Mutter, ENC-22/23 (ARCH-3a)
 ├── src/Radio.Input             # Rotary encoders (HID), action router, SOURCE/PRESETS selectors (ARCH-3b)
+├── src/Radio.Audio.Cast        # Google Cast (HttpMp3 + DirectChannel), HTTP MP3 stream, LAME (ARCH-3c)
 ├── src/Radio.API               # REST controllers, SignalR hubs, middleware
 ├── src/Radio.Web               # Blazor Server UI (Radzen.Blazor)
-├── tests/                      # 15 xUnit test projects (5,907 tests at v1.0.0, incl. Playwright E2E)
+├── tests/                      # 16 xUnit test projects (5,907 tests at v1.0.0, incl. Playwright E2E)
 │   ├── Radio.Metrics.Tests         # Metrics package tests
 │   ├── Radio.Configuration.Tests   # Configuration package tests
 │   ├── Radio.Fingerprinting.Tests  # Fingerprinting package tests
@@ -221,6 +223,7 @@ RadioConsole.sln
 │   ├── Radio.Weather.Tests         # Weather tests (split from Infrastructure.Tests, ARCH-3a)
 │   ├── Radio.Display.Tests         # Panel power tests (split from Infrastructure.Tests, ARCH-3a)
 │   ├── Radio.Input.Tests           # Encoder + selector tests (split from Infrastructure.Tests, ARCH-3b)
+│   ├── Radio.Audio.Cast.Tests      # Cast output tests (split from Infrastructure.Tests, ARCH-3c)
 │   ├── Radio.API.Tests             # API controller tests
 │   ├── Radio.Web.Tests             # Web UI component tests
 │   ├── Radio.Web.E2ETests          # Playwright end-to-end tests (needs browsers + a running app)
@@ -236,8 +239,9 @@ RadioConsole.sln
 **Layered Architecture:**
 - **Core** - Pure domain (interfaces: IAudioEngine, IAudioSource, IConfigurationStore, IBluetoothService, etc.)
 - **Extracted Libraries** - Standalone NuGet packages: Configuration, Fingerprinting, Metrics, AudioAnalysis, RTLSDRCore
-- **Infrastructure** - SoundFlow wrapper, device management, outputs (Local/Cast/HTTP), sources (SDR radio/File/BT/TTS), Bluetooth (Linux BlueZ), DI wiring. `net10.0` only
+- **Infrastructure** - SoundFlow wrapper, device management, the local output, sources (SDR radio/File/BT/TTS), Bluetooth (Linux BlueZ), DI wiring. `net10.0` only
 - **Radio.Input** - rotary encoders (HID), the action router and the SOURCE/PRESETS selectors. References Core and Configuration only; reaches band switching through `IRadioBandSwitch` (Core), which Infrastructure implements. Registered by `AddRotaryEncoders`, which Infrastructure's `AddSoundFlowAudio` calls (`ARCH-3b`)
+- **Radio.Audio.Cast** - the Cast outputs: `GoogleCastOutput` (HttpMp3 on the Default Media Receiver, DirectChannel, AUD-112's per-device fallback), `HttpStreamOutput` (the LAME MP3 stream), DirectChannel streaming, per-device volume memory. References Core, Configuration and Metrics only. Its former Infrastructure edges are contracts: `ICastDeviceCache` (Cast; `CastDeviceCacheRepository` in Infrastructure implements it), `IOutputTapDiagnosticsSource`/`IOutputTapReaderDiagnostics` and `AudioOutputBase` (Core). Registered by Infrastructure's `AddAudioOutputs`, unchanged. Logger categories `Radio.Audio.Cast.*`, held at Warning in `appsettings.json` like the `Radio.Infrastructure.Audio` they came from (`ARCH-3c`)
 - **Radio.Bluetooth.Windows** - the Windows (WinRT/WASAPI) Bluetooth implementation; the one `src/` project whose code needs a Windows TFM. Radio.API references it on its Windows TFM only (`ARCH-2`)
 - **API** - REST endpoints under `/api/*`, SignalR hubs at `/hubs/visualization` and `/hubs/audio`
 - **Web** - Blazor Server UI, 12 pages, shared components, SignalR client
@@ -493,6 +497,10 @@ are in **neither** the journal **nor** the file sink by default — including th
 heartbeat. Two carve-outs stay at Information: `...Audio.Services` (source switching, announcements) and
 `...Audio.SoundFlow` (engine and device selection). **Raising `Radio` does not raise these namespaces**
 (a more specific override shadows it) — `PUT` each one, or use the DevTray *Verbose logs* card.
+⚠ **Since `ARCH-3c` the Cast outputs log as `Radio.Audio.Cast.*`** (they were
+`Radio.Infrastructure.Audio.Outputs.*`), **with their own Warning override**: same default level, but raising
+`Radio.Infrastructure.Audio` no longer raises Cast's lines. `PUT` `Radio.Audio.Cast` too (the DevTray card
+lowers every `Radio*` switch, so it already does).
 **They are switched off, not deleted:** `scripts/research/bt_drift_analyze.py` / `bt_stall_detect.py`
 read the **file sink** (they could not parse it before `LOG-2`; journald has had no Information since
 `LOG-11`) and `bt_stall_detect.py` needs **both** namespaces raised. Since `LOG-12` the compensation line

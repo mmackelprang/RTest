@@ -9,9 +9,10 @@ Extracted libraries   RTLSDRCore, Radio.AudioAnalysis, Radio.Metrics, Radio.Conf
   ▲                   Radio.Fingerprinting (each packable as NuGet, each with its own test project)
 Components            Radio.Audio.Dsp (visualization DSP), Radio.Weather (NWS), Radio.Display (panel power):
   ▲                   carved out of Infrastructure by ARCH-3a, each on Radio.Core only, with its own tests;
-  ▲                   Radio.Input (encoders, SOURCE/PRESETS selectors), ARCH-3b, on Core + Configuration
+  ▲                   Radio.Input (encoders, SOURCE/PRESETS selectors), ARCH-3b, on Core + Configuration;
+  ▲                   Radio.Audio.Cast (Google Cast, HTTP MP3 stream), ARCH-3c, on Core + Configuration + Metrics
 Radio.Infrastructure  SoundFlow engine wrapper, mixer, device manager; sources (SDR radio, Bluetooth,
-  ▲                   file, vinyl, USB, TTS, audio file); outputs (local, Google Cast, HTTP stream);
+  ▲                   file, vinyl, USB, TTS, audio file); the local output; the Cast volume follower;
   │                   Bluetooth (BlueZ D-Bus / WinRT), PipeWire interop, DI wiring
 Radio.API             REST controllers under /api/*, SignalR hubs, /stream/audio; owns all hardware
   ▲  (HTTP + SignalR)
@@ -45,6 +46,17 @@ Radio.Web             Blazor Server UI (Radzen); never touches hardware directly
   (`RadioBandSwitcher`) and registers. Infrastructure references `Radio.Input`, because `AddSoundFlowAudio` still
   calls `AddRotaryEncoders` (now in `Radio.Input`) at the same point. `Radio.Input.Tests` references
   Infrastructure, for the production band switch the selector tests are built with.
+- **`Radio.Audio.Cast` (`ARCH-3c`).** `GoogleCastOutput` (HttpMp3 on the Default Media Receiver, DirectChannel,
+  AUD-112's per-device fallback), `DirectCastStreamingService` and its channel, `HttpStreamOutput` (the LAME MP3
+  stream a receiver fetches), `WavChunkEncoder`, the per-device volume store and `SharpCasterCallbackGuard`, with
+  SharpCaster and NAudio.Lame. It references `Radio.Core`, `Radio.Configuration` and `Radio.Metrics` only; audio
+  reaches it through `IAudioEngine`. Its three former edges into Infrastructure are contracts: `ICastDeviceCache`
+  (in `Radio.Audio.Cast`; Infrastructure's `CastDeviceCacheRepository` implements it over the fingerprint
+  database), and `IOutputTapDiagnosticsSource` / `IOutputTapReaderDiagnostics` (`Radio.Core`, implemented by the
+  engine and its tap reader; log lines only). `AudioOutputBase` moved to `Radio.Core`, since `LocalAudioOutput`
+  (still in Infrastructure) shares it. Infrastructure references `Radio.Audio.Cast`: `AddAudioOutputs` registers
+  the outputs as before, and `CastConsoleVolumeFollower` (AUD-81, which listens to the SoundFlow mixer) and the
+  engine use `GoogleCastOutput`. `Radio.Audio.Cast.Tests` references `Radio.Audio.Cast` only.
 
 ### Audio pipeline
 
