@@ -3,10 +3,9 @@ using Microsoft.Extensions.Logging;
 using Radio.Core.Configuration;
 using Radio.Core.Interfaces;
 using Radio.Core.Interfaces.Audio;
-using Radio.Infrastructure.Audio.SoundFlow;
 using Radio.Metrics;
 
-namespace Radio.Infrastructure.Audio.Outputs;
+namespace Radio.Audio.Cast;
 
 /// <summary>
 /// Streams audio directly over the Cast protocol's custom message bus.
@@ -267,9 +266,9 @@ public sealed class DirectCastStreamingService : IAsyncDisposable
     _sendFailureReported = false;
 
     // Log output tap diagnostics to help debug data flow issues
-    if (_audioEngine is SoundFlowAudioEngine sfEngine)
+    if (_audioEngine is IOutputTapDiagnosticsSource tapSource)
     {
-      var tapDiag = sfEngine.GetOutputTapDiagnostics();
+      var tapDiag = tapSource.GetOutputTapDiagnostics();
       if (tapDiag.HasValue)
       {
         _logger.LogInformation(
@@ -294,7 +293,7 @@ public sealed class DirectCastStreamingService : IAsyncDisposable
     _streamReader = _audioEngine.CreateStreamReader("direct-cast", lagSeconds: lagSeconds);
 
     // Log initial reader state
-    if (_streamReader is TappedOutputStreamReader tapReader)
+    if (_streamReader is IOutputTapReaderDiagnostics tapReader)
     {
       _logger.LogInformation(
         "DirectCast: Reader created — id: {ReaderId}, initialAvailable: {Available} bytes",
@@ -444,7 +443,7 @@ public sealed class DirectCastStreamingService : IAsyncDisposable
           totalRead += bytesRead;
 
           // Detailed per-read diagnostics for first 5 chunks
-          if (chunksSinceStart < 5 && _streamReader is TappedOutputStreamReader tapReader)
+          if (chunksSinceStart < 5 && _streamReader is IOutputTapReaderDiagnostics tapReader)
           {
             var hasNonZero = false;
             for (var b = totalRead - bytesRead; b < totalRead && !hasNonZero; b++)

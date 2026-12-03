@@ -38,6 +38,10 @@
     <!-- ARCH-3a: VisualizationModels names LogSpectrumBands. Infrastructure references it too; this one is
          direct because Radio.API's own code uses it. -->
     <ProjectReference Include="..\Radio.Audio.Dsp\Radio.Audio.Dsp.csproj" />
+    <!-- ARCH-3c: DevicesController, AudioEngineInitializationService, AudioStateUpdateService and
+         CastReconnectWatcher name GoogleCastOutput and HttpStreamOutput. Infrastructure references it too;
+         this one is direct because Radio.API's own code uses it. -->
+    <ProjectReference Include="..\Radio.Audio.Cast\Radio.Audio.Cast.csproj" />
     <ProjectReference Include="..\Radio.Configuration\Radio.Configuration.csproj" />
     <ProjectReference Include="..\Radio.Core\Radio.Core.csproj" />
     <!-- ARCH-3a: Program.cs registers PanelPowerService (Linux only). -->

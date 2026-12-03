@@ -5,11 +5,11 @@ using Microsoft.Extensions.Options;
 using Moq;
 using Radio.Core.Configuration;
 using Radio.Core.Interfaces.Audio;
-using Radio.Infrastructure.Audio.Outputs;
+using Radio.Audio.Cast;
 using Sharpcaster;
 using Xunit;
 
-namespace Radio.Infrastructure.Tests.Audio.Outputs;
+namespace Radio.Audio.Cast.Tests;
 
 /// <summary>
 /// AUD-84 / AUD-37: when a published Cast connection goes away, <see cref="GoogleCastOutput"/>

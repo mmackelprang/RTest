@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- ARCH-3c (ADR-037): the Cast outputs, moved out of Radio.Infrastructure/Audio/Outputs: GoogleCastOutput
+       (SharpCaster, HttpMp3 and DirectChannel modes, AUD-112's per-device fallback), DirectCastStreamingService
+       and its channel, HttpStreamOutput (the LAME MP3 stream the Default Media Receiver fetches),
+       WavChunkEncoder, the per-device volume store and SharpCasterCallbackGuard.
+       It depends on Radio.Core, Radio.Configuration and Radio.Metrics only. Audio reaches it through
+       IAudioEngine (Radio.Core); its former edges into the rest of Infrastructure are contracts:
+       ICastDeviceCache (here; Infrastructure's CastDeviceCacheRepository implements it over the fingerprint
+       database), IOutputTapDiagnosticsSource / IOutputTapReaderDiagnostics (Radio.Core; log lines only), and
+       AudioOutputBase (Radio.Core, shared with LocalAudioOutput).
+       Infrastructure references this project: AddAudioOutputs still registers the outputs, and
+       CastConsoleVolumeFollower and SoundFlowAudioEngine use GoogleCastOutput. The edge runs one way. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Radio.Audio.Cast.Tests" />
+    <!-- CastConsoleVolumeFollowerTests stays in Infrastructure.Tests with the follower, and drives the output
+         through CastConsoleTestHarness (compiled in by link), which sets GoogleCastOutput's internal
+         *OverrideForTests seams. -->
+    <InternalsVisibleTo Include="Radio.Infrastructure.Tests" />
+    <!-- CastConsoleVolumeFollower (AUD-81, Infrastructure/Audio/Services) wires itself in through the internal
+         GoogleCastOutput.AttachConsoleFollower. The follower stays in Infrastructure because it listens to the
+         SoundFlow master mixer. Same arrangement as Infrastructure -> Radio.Bluetooth.Windows (ARCH-2). -->
+    <InternalsVisibleTo Include="Radio.Infrastructure" />
+    <!-- The DevicesController / AudioEngineInitializationService Cast tests set the same internal test seams
+         (they had them through Infrastructure's InternalsVisibleTo before the move). -->
+    <InternalsVisibleTo Include="Radio.API.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Moved from Radio.Infrastructure, where nothing else used them. -->
+    <PackageReference Include="NAudio.Lame.CrossPlatform" Version="2.2.1" />
+    <PackageReference Include="SharpCaster" Version="3.0.0" />
+    <!-- Same version Radio.Infrastructure declares: IOptions<AudioOutputOptions>. -->
+    <PackageReference Include="Microsoft.Extensions.Options" Version="10.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- ConfigStoreCastDeviceVolumeStore persists through IConfigurationManager. -->
+    <ProjectReference Include="..\Radio.Configuration\Radio.Configuration.csproj" />
+    <ProjectReference Include="..\Radio.Core\Radio.Core.csproj" />
+    <!-- IMetricsCollector: streaming metrics from GoogleCastOutput, HttpStreamOutput and DirectChannel. -->
+    <ProjectReference Include="..\Radio.Metrics\Radio.Metrics.csproj" />
+  </ItemGroup>
+</Project>

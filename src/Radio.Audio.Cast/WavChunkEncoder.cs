@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace Radio.Infrastructure.Audio.Outputs;
+namespace Radio.Audio.Cast;
 
 /// <summary>
 /// Encodes raw PCM audio data into a self-contained WAV chunk with a standard

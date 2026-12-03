@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Sharpcaster.Channels;
 
-namespace Radio.Infrastructure.Audio.Outputs;
+namespace Radio.Audio.Cast;
 
 /// <summary>
 /// Custom SharpCaster channel for sending audio data directly over the Cast protocol.

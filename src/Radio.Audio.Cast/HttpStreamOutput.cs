@@ -11,7 +11,7 @@ using Radio.Core.Interfaces;
 using Radio.Core.Interfaces.Audio;
 using Radio.Metrics;
 
-namespace Radio.Infrastructure.Audio.Outputs;
+namespace Radio.Audio.Cast;
 
 /// <summary>
 /// HTTP audio stream server output implementation.

@@ -3,9 +3,9 @@ using Microsoft.Extensions.Options;
 using Moq;
 using Radio.Core.Configuration;
 using Radio.Core.Interfaces.Audio;
-using Radio.Infrastructure.Audio.Outputs;
+using Radio.Audio.Cast;
 
-namespace Radio.Infrastructure.Tests.Audio.Outputs;
+namespace Radio.Audio.Cast.Tests;
 
 public class GoogleCastOutputTests
 {

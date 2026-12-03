@@ -5,7 +5,7 @@ using Sharpcaster;
 using Sharpcaster.Channels;
 using Sharpcaster.Interfaces;
 
-namespace Radio.Infrastructure.Audio.Outputs;
+namespace Radio.Audio.Cast;
 
 /// <summary>
 /// Keeps an exception thrown inside one of SharpCaster 3.0.0's <c>async void</c> callbacks from

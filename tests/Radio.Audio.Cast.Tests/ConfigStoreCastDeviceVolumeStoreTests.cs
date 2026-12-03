@@ -3,10 +3,10 @@ using Microsoft.Extensions.Logging;
 using Moq;
 using Radio.Configuration.Abstractions;
 using Radio.Configuration.Models;
-using Radio.Infrastructure.Audio.Outputs;
+using Radio.Audio.Cast;
 using Xunit;
 
-namespace Radio.Infrastructure.Tests.Audio.Outputs;
+namespace Radio.Audio.Cast.Tests;
 
 /// <summary>
 /// AUD-80: the per-device Cast volume map persisted as one JSON entry.

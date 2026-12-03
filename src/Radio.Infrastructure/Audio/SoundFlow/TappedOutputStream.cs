@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Radio.Core.Interfaces;
+using Radio.Core.Interfaces.Audio;
 using Radio.Metrics;
 
 namespace Radio.Infrastructure.Audio.SoundFlow;
@@ -448,7 +449,7 @@ internal sealed class TappedOutputStream : Stream
 /// Each reader has its own read cursor so multiple consumers can read
 /// the same audio data without interfering with each other.
 /// </summary>
-internal sealed class TappedOutputStreamReader : Stream
+internal sealed class TappedOutputStreamReader : Stream, IOutputTapReaderDiagnostics
 {
   private readonly TappedOutputStream _parent;
   private readonly string _readerId;
@@ -585,17 +586,4 @@ internal sealed class TappedOutputStreamReader : Stream
     }
     base.Dispose(disposing);
   }
-}
-
-/// <summary>
-/// Diagnostic snapshot of the output tap state.
-/// </summary>
-public struct OutputTapDiagnostics
-{
-  public long TotalBytesWritten { get; set; }
-  public long TotalWriteCalls { get; set; }
-  public DateTime LastWriteTime { get; set; }
-  public int ActiveReaderCount { get; set; }
-  public int BufferSize { get; set; }
-  public int WritePosition { get; set; }
 }

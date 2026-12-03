@@ -2,10 +2,10 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Radio.Core.Interfaces.Audio;
-using Radio.Infrastructure.Audio.Outputs;
+using Radio.Audio.Cast;
 using Radio.Infrastructure.Audio.Services;
 using Radio.Infrastructure.Audio.SoundFlow;
-using Radio.Infrastructure.Tests.Audio.Outputs;
+using Radio.Audio.Cast.Tests;
 using Xunit;
 
 namespace Radio.Infrastructure.Tests.Audio.Services;

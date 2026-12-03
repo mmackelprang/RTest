@@ -2,13 +2,13 @@ using System.Net.Security;
 using System.Reflection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using Radio.Infrastructure.Audio.Outputs;
+using Radio.Audio.Cast;
 using Sharpcaster;
 using Sharpcaster.Channels;
 using Sharpcaster.Interfaces;
 using Xunit;
 
-namespace Radio.Infrastructure.Tests.Audio.Outputs;
+namespace Radio.Audio.Cast.Tests;
 
 /// <summary>
 /// AUD-84: an exception escaping one of SharpCaster 3.0.0's <c>async void</c> callbacks must be

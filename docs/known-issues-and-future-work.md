@@ -1405,7 +1405,7 @@ Chromium / 1920x576 plan that stood here is obsolete and was removed.
 |------|-------------|
 | `docs/receiver.html` | Complete CAF Custom Web Receiver with low-latency buffer config (deployed via GitHub Pages) |
 | `Radio.Core/Configuration/AudioOutputOptions.cs` | `GoogleCastOutputOptions.ApplicationId` — configurable app ID (default: `CC1AD845`) |
-| `Radio.Infrastructure/Audio/Outputs/GoogleCastOutput.cs` | Uses `_options.ApplicationId` for all `LaunchApplicationAsync()` calls |
+| `Radio.Audio.Cast/GoogleCastOutput.cs` | Uses `_options.ApplicationId` for all `LaunchApplicationAsync()` calls |
 | `Radio.API/appsettings.json` | `AudioOutput.GoogleCast.ApplicationId` setting |
 
 ### How the Custom Receiver Reduces Latency

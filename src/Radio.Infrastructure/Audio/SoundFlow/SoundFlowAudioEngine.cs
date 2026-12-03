@@ -21,7 +21,7 @@ using AudioEngineState = Radio.Core.Interfaces.Audio.AudioEngineState;
 /// SoundFlow audio engine implementation.
 /// Manages the audio graph, device connection, and real-time audio processing.
 /// </summary>
-public class SoundFlowAudioEngine : IAudioEngine
+public class SoundFlowAudioEngine : IAudioEngine, IOutputTapDiagnosticsSource
 {
   private readonly ILogger<SoundFlowAudioEngine> _logger;
   private readonly AudioEngineOptions _options;
@@ -483,7 +483,7 @@ public class SoundFlowAudioEngine : IAudioEngine
       // unless it must release a console mute — see the summary). Only GoogleCastOutput knows how to do this — the
       // IAudioOutput interface doesn't expose it. Runtime cast keeps the
       // engine's _castOutput field typed as IAudioOutput? for testability.
-      if (_castOutput is Radio.Infrastructure.Audio.Outputs.GoogleCastOutput cast)
+      if (_castOutput is Radio.Audio.Cast.GoogleCastOutput cast)
       {
         await cast.DisconnectAsync(automaticAttempt, castCts.Token).ConfigureAwait(false);
       }

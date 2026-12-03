@@ -1,12 +1,19 @@
 using Microsoft.Extensions.Logging;
-using Radio.Core.Interfaces.Audio;
 
-namespace Radio.Infrastructure.Audio.Outputs;
+namespace Radio.Core.Interfaces.Audio;
 
 /// <summary>
 /// Base class for audio output implementations providing common functionality
 /// for state management, volume control, and disposal.
 /// </summary>
+/// <remarks>
+/// ARCH-3c: moved here unchanged from <c>Radio.Infrastructure.Audio.Outputs</c>. It is the base of
+/// <c>LocalAudioOutput</c>, which stays in Infrastructure, and of <c>GoogleCastOutput</c> and
+/// <c>HttpStreamOutput</c>, which moved to <c>Radio.Audio.Cast</c>; this is the one project both reach
+/// without the local output depending on the Cast assembly. It logs through the derived class's
+/// <see cref="Logger"/>, so its lines keep the derived output's category. An <c>ARCH-5</c> move
+/// candidate, to <c>Radio.Audio.Abstractions</c>.
+/// </remarks>
 public abstract class AudioOutputBase : IAudioOutput
 {
   private readonly object _stateLock = new();

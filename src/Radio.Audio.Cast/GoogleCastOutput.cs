@@ -14,7 +14,7 @@ using Sharpcaster.Models;
 using Sharpcaster.Models.ChromecastStatus;
 using Sharpcaster.Models.Media;
 
-namespace Radio.Infrastructure.Audio.Outputs;
+namespace Radio.Audio.Cast;
 
 /// <summary>
 /// Google Chromecast audio output implementation using SharpCaster.
@@ -24,7 +24,7 @@ public class GoogleCastOutput : AudioOutputBase
 {
   private readonly ILogger<GoogleCastOutput> _logger;
   private readonly GoogleCastOutputOptions _options;
-  private readonly CastDeviceCacheRepository? _cacheRepository;
+  private readonly ICastDeviceCache? _cacheRepository;
   private readonly IMetricsCollector? _metricsCollector;
   private readonly ICastDeviceVolumeStore? _volumeStore;
   private ChromecastClient? _client;
@@ -510,8 +510,9 @@ public class GoogleCastOutput : AudioOutputBase
   private string? _consoleMutedDeviceId;
 
   // AUD-81: set once by CastConsoleVolumeFollower. The console's mute state, read when
-  // streaming starts, and the logger the console lines go to (Radio.Infrastructure.Audio.Outputs
-  // is held at Warning by LOG-2; the follower's namespace is not).
+  // streaming starts, and the logger the console lines go to (Radio.Audio.Cast is held at Warning:
+  // LOG-2's Radio.Infrastructure.Audio override held this code there as ...Audio.Outputs, and ARCH-3c
+  // kept that level with an override of its own; the follower's namespace is not held).
   private Func<bool>? _isConsoleMuted;
   private ILogger? _consoleLogger;
 
@@ -621,7 +622,7 @@ public class GoogleCastOutput : AudioOutputBase
   public GoogleCastOutput(
     ILogger<GoogleCastOutput> logger,
     IOptions<AudioOutputOptions> options,
-    CastDeviceCacheRepository? cacheRepository = null,
+    ICastDeviceCache? cacheRepository = null,
     IMetricsCollector? metricsCollector = null,
     ICastDeviceVolumeStore? volumeStore = null,
     TimeProvider? timeProvider = null)

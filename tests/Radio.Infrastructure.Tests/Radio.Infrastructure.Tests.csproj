@@ -36,6 +36,11 @@
          that one file rather than copied, so the two projects cannot drift apart. The types are internal,
          so each assembly gets its own copy and nothing collides. -->
     <Compile Include="..\Radio.Input.Tests\EncoderSelectorTestDoubles.cs" Link="Shared\EncoderSelectorTestDoubles.cs" />
+    <!-- ARCH-3c: CastConsoleVolumeFollowerTests (the follower stays in Infrastructure) drives a GoogleCastOutput
+         through CastConsoleTestHarness, which moved to Radio.Audio.Cast.Tests with the Cast tests. Compiled in
+         from that one file for the same reason; its types are internal, and it reaches GoogleCastOutput's
+         internal test seams through Radio.Audio.Cast's InternalsVisibleTo. -->
+    <Compile Include="..\Radio.Audio.Cast.Tests\CastConsoleTestHarness.cs" Link="Shared\CastConsoleTestHarness.cs" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="appsettings.json">

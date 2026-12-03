@@ -4,7 +4,7 @@ using Radio.Configuration.Abstractions;
 using Radio.Configuration.Models;
 using Radio.Core.Extensions;
 
-namespace Radio.Infrastructure.Audio.Outputs;
+namespace Radio.Audio.Cast;
 
 /// <summary>
 /// Remembers the last volume the console had for each Cast device, keyed by
@@ -34,7 +34,7 @@ public interface ICastDeviceVolumeStore
 /// <para>One entry because a device id is a URI (<c>https://192.168.86.25/</c>) and contains
 /// <c>:</c>, the configuration section separator. Embedded in a key it would be split into
 /// nested sections by the IConfiguration bridge.</para>
-/// <para>The key is written with the same casing <see cref="Services.AudioPreferencePersistence"/>
+/// <para>The key is written with the same casing Infrastructure's <c>AudioPreferencePersistence</c>
 /// uses for <c>AudioPreferences:MasterVolume</c>. The SQLite store's key column is case-sensitive,
 /// which is how the box came to hold <c>audiopreferences:masterVolume</c> beside it.</para>
 /// <para>Writes are ordered by construction rather than by scheduling: <see cref="Remember"/>

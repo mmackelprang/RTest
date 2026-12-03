@@ -7,12 +7,12 @@ using Microsoft.Extensions.Options;
 using Moq;
 using Radio.Core.Configuration;
 using Radio.Core.Interfaces.Audio;
-using Radio.Infrastructure.Audio.Outputs;
+using Radio.Audio.Cast;
 using Sharpcaster;
 using Sharpcaster.Models.ChromecastStatus;
 using Xunit;
 
-namespace Radio.Infrastructure.Tests.Audio.Outputs;
+namespace Radio.Audio.Cast.Tests;
 
 /// <summary>
 /// AUD-37 (final review M-1): a <see cref="GoogleCastOutput.StartAsync(bool, CancellationToken)"/>

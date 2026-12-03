@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Radio.API.Services;
-using Radio.Infrastructure.Audio.Outputs;
+using Radio.Audio.Cast;
 
 namespace Radio.API.Tests.Services;
 

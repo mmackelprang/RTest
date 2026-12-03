@@ -9,7 +9,7 @@ using Radio.API.Controllers;
 using Radio.API.Services;
 using Radio.Core.Configuration;
 using Radio.Core.Interfaces.Audio;
-using Radio.Infrastructure.Audio.Outputs;
+using Radio.Audio.Cast;
 using Xunit;
 using IRadioConfigurationManager = Radio.Configuration.Abstractions.IConfigurationManager;
 
