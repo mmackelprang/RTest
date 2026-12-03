@@ -542,7 +542,7 @@ own `InternalsVisibleTo` before the move.
 drives a real `GoogleCastOutput` through it, so `Radio.Infrastructure.Tests` compiles that one file in by link, as
 3b did with `EncoderSelectorTestDoubles.cs`. Its types are `internal`, so each assembly has its own copy.
 
-New tests: `CastDeviceCacheRegistrationTests` (1) and `OutputTapDiagnosticsContractTests` (2) in
+New tests: `CastDeviceCacheRegistrationTests` (2) and `OutputTapDiagnosticsContractTests` (2) in
 Infrastructure.Tests, and `ShippedLogLevelsTests.CastOutputs_KeepTheLevelTheyHadAsInfrastructureAudio` (6 cases) in
 API.Tests (Logging, below).
 
@@ -553,29 +553,32 @@ script or workflow names an `Audio/Outputs` path.
 
 ### Test accounting (gate filter `Category!=Integration&FullyQualifiedName!~E2ETests`)
 
-Measured on Windows (SDK 10.0.400), `main` `bc5c61a` against the carve commit `d33cda2`, from TRX files.
+Measured on Windows (SDK 10.0.400), `main` `bc5c61a` against `700fbc0` (the carve plus the review fixes), from TRX
+files; the same counts on Linux (WSL, `~/dotnet10`, SDK 10.0.403).
 
 | Project | `main` | 3c | Moved |
 |---|---|---|---|
-| Radio.Infrastructure.Tests | 2,155 | **1,907** | −251, +3 new (`CastDeviceCacheRegistrationTests` 1, `OutputTapDiagnosticsContractTests` 2) |
+| Radio.Infrastructure.Tests | 2,155 | **1,908** | −251, +4 new (`CastDeviceCacheRegistrationTests` 2, `OutputTapDiagnosticsContractTests` 2) |
 | Radio.Audio.Cast.Tests (new) | — | **251** | `GoogleCastOutputConsoleVolumeTests` 68, `GoogleCastOutputConsoleVolumeTests_OnTheDeviceModel` 68, `GoogleCastOutputDirectChannelFallbackTests` 29, `GoogleCastOutputTests` 23, `HttpStreamOutputTests` 20, `GoogleCastOutputLifecycleTests` 9, `GoogleCastOutputConnectionLossTests` 8, `GoogleCastOutputVolumeMemoryTests` 7, `SharpCasterCallbackGuardTests` 6, `GoogleCastOutputStartSupersededTests` 5, `GoogleCastOutputConcurrencyTests` 4, `ConfigStoreCastDeviceVolumeStoreTests` 2, `DirectCastStreamingServiceTests` 2 |
 | Radio.API.Tests | 767 | **773** | +6 new (`ShippedLogLevelsTests` Cast cases) |
 | Every other project | unchanged | unchanged | — |
 
-2,155 − 251 + 3 = 1,907. The 251 names on `main` under `Radio.Infrastructure.Tests.Audio.Outputs.` other than
+2,155 − 251 + 4 = 1,908. The 251 names on `main` under `Radio.Infrastructure.Tests.Audio.Outputs.` other than
 `LocalAudioOutputTests.`, with that prefix mapped to `Radio.Audio.Cast.Tests.`, are exactly the 251 names
-`Radio.Audio.Cast.Tests` reports; Infrastructure.Tests' 1,907 are `main`'s 1,904 that stayed plus the three new
+`Radio.Audio.Cast.Tests` reports; Infrastructure.Tests' 1,908 are `main`'s 1,904 that stayed plus the four new
 tests; API.Tests is `main`'s 767 plus the six new cases; every other project's name list is identical to `main`'s. No duplicate
 name in any list but `Radio.Web.Tests`, whose one (`UnknownPhase_RendersNothing`, reported twice without a class name) is the same on
 `main`.
 
 ### Registrations
 
-A throwaway console app called `AddSoundFlowAudio` on a fresh `ServiceCollection` against `main` and 3c (Windows;
-Linux below). `main`: 135 descriptors; 3c: 136. The one added is **`ICastDeviceCache`, Singleton, factory** (the
-forward to `CastDeviceCacheRepository`), at index 82, immediately after the repository it forwards to. With that line
+A throwaway console app called `AddSoundFlowAudio` on a fresh `ServiceCollection` against `main` and 3c, on Windows
+(`d33cda2`) and on Linux (`700fbc0`). `main`: 135 descriptors on Windows, 136 on Linux (Linux-only registrations);
+3c: one more on each. The one added is **`ICastDeviceCache`, Singleton, factory** (the
+forward to `CastDeviceCacheRepository`), at index 82 on Windows (83 on Linux), immediately after the repository it
+forwards to. With that line
 removed, the index column dropped, and `Radio.Infrastructure.Audio.Outputs.{ICastDeviceVolumeStore, GoogleCastOutput,
-HttpStreamOutput}` read as `Radio.Audio.Cast.*`, the two dumps are **identical**: same services, same order, same
+HttpStreamOutput}` read as `Radio.Audio.Cast.*`, the two dumps are **identical on both platforms**: same services, same order, same
 lifetimes, same implementation kinds. `LocalAudioOutput` and `CastDeviceCacheRepository` keep their names. The
 `IHostedService` entries keep their positions (the last shifts by one), so hosted-service start order is unchanged.
 `Radio.API`'s `Program.cs` is not touched by this PR.
@@ -635,6 +638,89 @@ and a Data Protection key id.
 Not exercised here: connecting, casting, the DirectChannel stream and its diagnostics lines, the volume follower, the
 AUD-112 fallback, the MP3 stream body (all need a speaker; the 251 moved tests and the API tests cover them, and the
 owner checks below cover the box).
+
+### Measurements
+
+| | `main` | 3c |
+|---|---|---|
+| `Radio.Infrastructure.Tests`, Windows (suite Duration line) | 3 m 13 s | **1 m 39 s** |
+| `Radio.Infrastructure.Tests`, Linux (wall / Duration) | 48 s / 46 s | — / 48 s (Duration, in the full-solution run) |
+| `Radio.Audio.Cast.Tests` (Duration), Windows / Linux | — | 3 m 12 s / 31 s |
+| `Radio.Audio.Cast` alone, `--no-incremental` (includes `Radio.Core`, `Radio.Configuration`, `Radio.Metrics`), Windows / Linux | — | 2.83 s / 1.28 s |
+| `RadioConsole.sln -c Release --no-incremental`, Windows | 25.8 s | 26.3 s (`d33cda2`), 30.6 s (`700fbc0`) |
+
+**On Windows the Cast tests were most of Infrastructure.Tests' time.** Infrastructure.Tests drops from 3 m 13 s to
+1 m 39 s, and the 3 m 12 s moved with the Cast tests: on Windows their summed per-test time is about 519 s, led by
+`GoogleCastOutputConcurrencyTests.ConnectThatSucceedsButLostTheRace_DiscardsItselfAndStaysUsable` at 35 s and a
+handful of connect/volume tests at 5 to 7 s each. On Linux the same 251 tests take 31 s. Not investigated here (the
+tests did not change); worth a look, since the slowest Windows test is far over the 5 s the `full` tier allows.
+Times are one sample each, on a machine running other work: read the direction, not the decimals.
+
+**Warnings: 32 / 0 on both platforms**, `--no-incremental`, at `main` and at `700fbc0`. On Windows the 32 file:line
+locations are identical to `main`'s; on Linux the location list is identical too. `Radio.Audio.Cast` adds none (its
+3 alone are `Radio.Core`'s). Every `.slnf` builds on Linux: Web 8 warnings, Tuner 0, Libraries 3, Leaves 3, all 0
+errors; Leaves builds nothing from Infrastructure.
+
+### Publish diff (deploy-shaped: `-f net10.0 -r linux-x64`, framework-dependent, on Linux)
+
+`main` `bc5c61a` against `700fbc0`.
+
+| | Files | Libraries in `deps.json` |
+|---|---|---|
+| Before | 73 | 45 |
+| After | 76 | 46: `Radio.Audio.Cast` added (project); **the 34 packages are the same set at the same versions** |
+
+- Added: `Radio.Audio.Cast.dll` (235,008 bytes), `.pdb`, `.xml`.
+- `Sharpcaster.dll`, `NAudio.Lame.dll`, `NAudio.Core.dll`, `Google.Protobuf.dll`: byte-identical, still shipped. In
+  `deps.json`, `Sharpcaster` 3.0.0 and `NAudio.Lame.CrossPlatform` 2.2.1 are now dependencies of
+  `Radio.Audio.Cast/1.0.0` (were `Radio.Infrastructure/1.0.0`).
+- `Radio.Infrastructure.dll` 1,326,592 → 1,084,416 bytes (and its `.pdb`, `.xml`): the moved code.
+- `Radio.Core.dll` 251,392 → 256,512, `.xml` +10,086, `.pdb` follows: `AudioOutputBase`, `OutputTapDiagnostics` and
+  the two interfaces (the `.xml` gains exactly their members).
+- `Radio.API.dll` 2,881,024 → 2,882,560 and `.pdb`: its own code changed only in `using` lines; the rest is .NET 10's
+  OpenAPI XML-comment generator embedding referenced projects' documentation (the moved members' IDs, the new Core
+  docs). `Radio.API.xml` −306 bytes: 17 documentation IDs that name a moved Cast type are 18 characters shorter
+  (`Radio.Audio.Cast.` for `Radio.Infrastructure.Audio.Outputs.`); the one naming `LocalAudioOutput` is unchanged.
+- `Radio.Audio.Dsp`, `Radio.Display`, `Radio.Fingerprinting`, `Radio.Input`, `Radio.Weather` `.dll`/`.pdb`: same size,
+  a few bytes differ: they reference `Radio.Core`, whose content changed (deterministic MVID and PDB id), as in 3b.
+- `appsettings.json` +242 bytes: the `Radio.Audio.Cast` override and the sentence added to the LOG-2 note.
+- `Radio.API.deps.json` gains the `Radio.Audio.Cast` entry and moves the two packages under it.
+  `Radio.API.runtimeconfig.json` byte-identical; every other file byte-identical.
+
+### Gates (final, `700fbc0`; later commits are docs only)
+
+| | Windows (SDK 10.0.400) | Linux (WSL, SDK 10.0.403) |
+|---|---|---|
+| `RadioConsole.sln -c Release --no-incremental` | 32 / 0, locations identical to `main` | 32 / 0, locations identical to `main` |
+| Tests | all green but the six known `SrcVariableResamplerTests`; Infrastructure.Tests 1,900 passed, 6 failed, 2 skipped of 1,908; Cast.Tests 251/251 | all green; Infrastructure.Tests 1,907 passed, 1 skipped of 1,908; Cast.Tests 251/251 |
+
+⚠ One unrelated failure, recorded rather than retried: the Linux run on the carve commit `d33cda2` failed
+`RTLSDRCore.Tests.FmWatchdog.FmWatchdogReceiverTests.ABlockQueuedBeforeABandChange_DoesNotTurnTheStartIntoARetune`
+(`DSP thread produced no audio event`, a 10 s rendezvous at `FmWatchdogReceiverTests.cs:288` after a `SetBand`). It
+passed in every other run (Windows twice, Linux at `700fbc0`). `RTLSDRCore` and its tests reference nothing this PR
+changed. It looks like a race in the test between a queued block and the band change; not fixed here, since it is
+outside 3c; worth a row.
+
+### Pre-merge review
+
+One reviewer (session model), briefed to falsify; read-only. **No HIGH.** It found the moved files differ from their
+originals only as listed above, `IAudioEngine` is registered only as a forward to `SoundFlowAudioEngine` and
+`CreateStreamReader` always returns the sealed `TappedOutputStreamReader` (so the interface tests match exactly when
+the class tests did), `GoogleCastOutput` has one public constructor and no host passed a repository that would now be
+lost (the AudioUAT tool registered none before or after), every moved logger is one of the three categories above, and
+nothing else (script, deploy file, live doc) names the old category.
+
+- **MEDIUM** (fixed): the dossier had no Linux evidence. The Linux registrations, warnings, test run and publish diff
+  above answer it.
+- **LOW** (fixed): `CastDeviceCacheRegistrationTests` pinned the forward but not what the output receives. A second
+  test resolves `GoogleCastOutput` from the container and checks it holds the repository singleton; with the forward
+  deleted it fails on exactly the silent `null`.
+- **LOW** (fixed): `IOutputTapReaderDiagnostics`' remark said both values are logged for the first reads (only
+  `Available` is); `ICastDeviceCache.GetAllAsync` said empty on any failure (the repository returns the rows read so
+  far); `CLAUDE.md`'s Infrastructure line still said Cast; the LOG-2 comment in `GoogleCastOutput` named the wrong key.
+- **LOW** (left, for ARCH-5): the `InternalsVisibleTo` to `Radio.Infrastructure` exists for `AttachConsoleFollower`
+  alone but exposes all of `GoogleCastOutput`'s internals (the `*OverrideForTests` seams among them) to production
+  Infrastructure code. Not a regression: it was one assembly before.
 
 ### For the owner after a deploy (Cast is the live audio path; none of this was exercised here)
 
