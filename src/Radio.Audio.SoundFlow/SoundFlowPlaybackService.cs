@@ -740,8 +740,8 @@ public class SoundFlowPlaybackService : IDisposable
       //
       // Both arms stay at Debug, and that is deliberate rather than an oversight: neither is an
       // error at THIS layer (a stopped source legitimately carries a stored offset), and Radio.API's
-      // Serilog override for this category ("Radio.Audio.SoundFlow") floors it at Information, so neither
-      // reaches the box at all. The operator-visible signal is AudioManager's warning, which is the only
+      // Serilog override for this category ("Radio.Audio.SoundFlow") floors it at Information, so by default
+      // neither reaches the box (lowering that switch at runtime, LOG-5, brings them back). The operator-visible signal is AudioManager's warning, which is the only
       // layer that can tell a stored offset from a broken key.
       if (applied)
       {

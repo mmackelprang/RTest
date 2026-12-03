@@ -114,6 +114,10 @@ public class EventSourceStopIsNotActivityGuardedLintTests
   /// <c>private bool _a, _b;</c> would have hidden BOTH names from a per-name pattern. Widened in
   /// pre-merge review.
   ///
+  /// ⚠ Fields are collected PER FILE, so a <c>protected</c> flag declared in a base class and tested in a
+  /// derived source's stop guard (another file) is NOT caught. Since ARCH-5b the bases are in another
+  /// directory and assembly (<c>Radio.Audio.SoundFlow/Sources</c>), which makes that split more likely.
+  ///
   /// ⚠ Still restricted to an UNDERSCORE-PREFIXED name, which is the house convention for instance
   /// fields, and to a field rather than an auto-property. Both misses are in the class remarks'
   /// cannot-do list.

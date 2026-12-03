@@ -234,6 +234,8 @@ public class SoundFlowAudioEngineActiveOutputTests
     //
     // We can't directly Mock<GoogleCastOutput>.DisconnectAsync (the concrete
     // method isn't virtual, and AudioOutputBase.State isn't virtual either).
+    // (Since ARCH-5b the engine reaches it through IDisconnectableAudioOutput, which a mock can
+    // implement; CastDisconnectContractTests does that.)
     // Instead, we verify the fix path by observing the engine's distinctive
     // "Cast output stopped + disconnected gracefully" log line — emitted ONLY
     // by TearDownCastOutputAsync, never by the plain DeactivateVirtualOutputAsync

@@ -7,9 +7,10 @@ namespace Radio.Core.Interfaces.Audio;
 /// <remarks>
 /// ARCH-5b: <c>SoundFlowAudioEngine.TearDownCastOutputAsync</c> calls this on its Cast output after stopping
 /// it. It used to test the output for the concrete <c>GoogleCastOutput</c>, which made the engine reference
-/// <c>Radio.Audio.Cast</c>; it tests for this interface instead, so the engine project does not. Only
-/// <c>GoogleCastOutput</c> implements it (its existing public method), so the test matches exactly the outputs
-/// it matched before. An <c>ARCH-5</c> move candidate, to <c>Radio.Audio.Abstractions</c>.
+/// <c>Radio.Audio.Cast</c>; it tests for this interface instead, so the engine project does not. At ARCH-5b
+/// only <c>GoogleCastOutput</c> implements it (with its existing public method), so the test matched exactly the
+/// outputs it matched before. A second implementer attached as the Cast output would be disconnected too.
+/// An <c>ARCH-5</c> move candidate, to <c>Radio.Audio.Abstractions</c>.
 /// </remarks>
 public interface IDisconnectableAudioOutput
 {

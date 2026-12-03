@@ -483,8 +483,8 @@ public class SoundFlowAudioEngine : IAudioEngine, IOutputTapDiagnosticsSource
       // unless it must release a console mute — see the summary). Only GoogleCastOutput knows how to do this — the
       // IAudioOutput interface doesn't expose it. Runtime cast keeps the
       // engine's _castOutput field typed as IAudioOutput? for testability.
-      // ARCH-5b: tested through IDisconnectableAudioOutput (Radio.Core), which only GoogleCastOutput implements,
-      // so the engine does not reference Radio.Audio.Cast.
+      // ARCH-5b: tested through IDisconnectableAudioOutput (Radio.Core), which only GoogleCastOutput implements
+      // today, so the engine does not reference Radio.Audio.Cast.
       if (_castOutput is IDisconnectableAudioOutput cast)
       {
         await cast.DisconnectAsync(automaticAttempt, castCts.Token).ConfigureAwait(false);
