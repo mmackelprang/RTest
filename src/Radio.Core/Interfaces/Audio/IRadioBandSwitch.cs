@@ -19,7 +19,9 @@ public interface IRadioBandSwitch
 {
   /// <summary>
   /// Changes <paramref name="radio"/> to <paramref name="band"/> at that band's frequency from
-  /// <paramref name="memory"/> (AUD-105).
+  /// <paramref name="memory"/> (AUD-105): stops a running seek, remembers the outgoing band's frequency,
+  /// tunes in the new band, and falls back to the band's clamp when nothing usable is remembered. The
+  /// full contract is <c>RadioBandSwitch.SwitchAsync</c>'s.
   /// </summary>
   /// <returns>True when the tuner reports <paramref name="band"/> afterwards.</returns>
   Task<bool> SwitchAsync(
@@ -30,7 +32,9 @@ public interface IRadioBandSwitch
     CancellationToken cancellationToken = default);
 
   /// <summary>
-  /// Tunes <paramref name="radio"/> to a saved band and frequency, keeping the band (AUD-108).
+  /// Tunes <paramref name="radio"/> to a saved band and frequency, in that band (AUD-108). A frequency
+  /// outside the band falls back to tuning by frequency, which lets the receiver choose the band; other
+  /// tuner exceptions propagate. The full contract is <c>RadioBandSwitch.TuneAsync</c>'s.
   /// </summary>
   Task TuneAsync(
     IRadioControl radio,

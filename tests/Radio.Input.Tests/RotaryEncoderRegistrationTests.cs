@@ -41,7 +41,8 @@ public class RotaryEncoderRegistrationTests
   [Fact]
   public void AddRotaryEncoders_ResolvesTheSourceSelector()
   {
-    // ENC-5. The selector takes Func<IAudioManager> and Func<IRadioBandMemory>, so it resolves out
+    // ENC-5. The selector takes Func<IAudioManager>, Func<IRadioBandMemory> and (ARCH-3b)
+    // Func<IRadioBandSwitch>, so it resolves out
     // of this deliberately minimal provider without the audio graph or the configuration store.
     // If this needs extra registrations, the deferral was dropped and the failure would reappear at
     // service start on the appliance.
@@ -56,7 +57,7 @@ public class RotaryEncoderRegistrationTests
   public void AddRotaryEncoders_ResolvesThePresetSelector()
   {
     // ENC-7. It takes IServiceScopeFactory — which the container registers itself — plus the same
-    // two Func<> deferrals the source selector uses, so it resolves out of this deliberately
+    // Func<> deferrals the source selector uses, so it resolves out of this deliberately
     // minimal provider. Injecting the scoped IRadioPresetService directly instead would be a
     // captive dependency, and it would fail at service start on the appliance rather than here.
     using var provider = BuildProvider();

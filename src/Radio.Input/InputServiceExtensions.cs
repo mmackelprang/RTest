@@ -11,14 +11,18 @@ namespace Radio.Input;
 
 /// <summary>
 /// Registers the rotary encoder services (ARCH-3b: moved from Radio.Infrastructure's
-/// <c>AudioServiceExtensions</c> with the code it registers, body unchanged).
+/// <c>AudioServiceExtensions</c> with the code it registers; the only change from <c>main</c> is the
+/// <see cref="IRadioBandSwitch"/> <c>Func&lt;&gt;</c> each selector now receives).
 /// </summary>
 /// <remarks>
 /// Called by Infrastructure's <c>AddSoundFlowAudio</c>, at the same point in its sequence as before the
-/// move, so every host that builds the audio graph gets the same registrations in the same order. What
-/// the selectors resolve lazily and this method does not register: <see cref="IAudioManager"/>,
-/// <see cref="IRadioBandMemory"/> and <see cref="IRadioBandSwitch"/> (Infrastructure registers all three),
-/// and the optional <see cref="ISleepService"/> and <see cref="IPanelPowerService"/> (Radio.API).
+/// move, so every host that builds the audio graph gets the same registrations in the same order.
+/// What this method resolves but does not register: through <c>Func&lt;&gt;</c>s, at first use,
+/// <see cref="IAudioManager"/> (selectors and router), <see cref="IRadioBandMemory"/> and
+/// <see cref="IRadioBandSwitch"/> (selectors), all three registered by Infrastructure; and when the
+/// services are built, optionally (<c>GetService</c>), <c>IConfigurationManager</c> for the designed
+/// configuration, <see cref="TimeProvider"/>, and the router's <see cref="ISleepService"/> and
+/// <see cref="IPanelPowerService"/> (Radio.API).
 /// </remarks>
 public static class InputServiceExtensions
 {

@@ -352,7 +352,8 @@ internal sealed class FakeBandMemory : IRadioBandMemory
 /// assertions (which band, which frequency, in what order, what is remembered) are assertions about
 /// <c>RadioBandSwitch</c>'s behaviour as the selectors reach it, so a recording double here would stop
 /// them testing it. It is the only Infrastructure type these tests use, and the reason
-/// Radio.Input.Tests references Radio.Infrastructure.
+/// Radio.Input.Tests references Radio.Infrastructure (which, as a side effect, also supplies
+/// Microsoft.Extensions.DependencyInjection and .Logging transitively).
 /// </summary>
 internal static class SelectorBandSwitch
 {

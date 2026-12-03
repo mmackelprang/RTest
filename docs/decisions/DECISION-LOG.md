@@ -1321,7 +1321,7 @@ beside it, because no code crosses between them and merging would give that zero
 `Radio.Core` dependency (`ARCH-3` dossier). Weather and Display became two projects, `Radio.Weather` and
 `Radio.Display`.
 **Amended 2026-12-02 (`ARCH-3b`):** Input's `RadioBandSwitch` edge (Context, below) is resolved by a contract, not
-by moving band switching or Input's registration. Compiled against `Radio.Core` and `Radio.Configuration` alone,
+by moving band switching or Input's registration. Compiled against `Radio.Core` and `Radio.Configuration` alone (plus `HidSharp`),
 `Platform/Input` failed on `RadioBandSwitch` and nothing else (two call sites). `IRadioBandSwitch` (`Radio.Core`)
 mirrors its two methods and Infrastructure implements it, so `Radio.Input` references Core and Configuration only.
 With no cycle to break, `AddRotaryEncoders` moved into `Radio.Input` and Infrastructure's `AddSoundFlowAudio`
