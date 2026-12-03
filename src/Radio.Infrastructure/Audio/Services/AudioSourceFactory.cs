@@ -37,7 +37,7 @@ public class AudioSourceFactory : IAudioSourceFactory
   private readonly Radio.Configuration.Abstractions.IConfigurationManager? _configurationManager;
   private readonly SoundFlow.SoundFlowPlaybackService? _playbackService;
   private readonly IServiceScopeFactory? _serviceScopeFactory;
-  private readonly AlbumArtCacheService? _albumArtCache;
+  private readonly IAlbumArtCacheService? _albumArtCache;
   private readonly DeviceOptionsResolver? _deviceOptionsResolver;
   private readonly IOptionsMonitor<FingerprintingOptions>? _fingerprintingOptions;
   private readonly Func<IAudioSource?>? _getActiveSource;
@@ -59,7 +59,7 @@ public class AudioSourceFactory : IAudioSourceFactory
     Radio.Configuration.Abstractions.IConfigurationManager? configurationManager = null,
     SoundFlow.SoundFlowPlaybackService? playbackService = null,
     IServiceScopeFactory? serviceScopeFactory = null,
-    AlbumArtCacheService? albumArtCache = null,
+    IAlbumArtCacheService? albumArtCache = null,
     DeviceOptionsResolver? deviceOptionsResolver = null,
     IOptionsMonitor<FingerprintingOptions>? fingerprintingOptions = null,
     Func<IAudioSource?>? getActiveSource = null)
@@ -92,6 +92,13 @@ public class AudioSourceFactory : IAudioSourceFactory
   /// unwired accessor silently restores the cross-source contamination bug.
   /// </summary>
   internal Func<IAudioSource?>? GetActiveSourceAccessor => _getActiveSource;
+
+  /// <summary>
+  /// Gets the album art cache handed to every file player. Exposed for the test that pins its injection: the
+  /// parameter is optional and typed as <see cref="IAlbumArtCacheService"/> since ARCH-5a, so a missing
+  /// interface registration would leave it null and silently drop embedded file art.
+  /// </summary>
+  internal IAlbumArtCacheService? AlbumArtCache => _albumArtCache;
 
   /// <inheritdoc/>
   public IAudioSource CreateSource(AudioSourceType sourceType)

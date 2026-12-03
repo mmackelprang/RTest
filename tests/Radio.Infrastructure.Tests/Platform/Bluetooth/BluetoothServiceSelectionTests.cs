@@ -87,13 +87,43 @@ public class BluetoothServiceSelectionTests
       platform.Verify(p => p.Create(It.IsAny<Microsoft.Extensions.Logging.ILoggerFactory>(), It.IsAny<IOptions<BluetoothOptions>>(),
         It.IsAny<Radio.Infrastructure.Audio.SoundFlow.SoundFlowDeviceManager?>(), It.IsAny<IMetricsCollector?>(),
         It.IsAny<Radio.Infrastructure.Audio.SoundFlow.SoundFlowPlaybackService?>(),
-        It.IsAny<Radio.Infrastructure.Audio.AlbumArtCacheService?>()), Times.Never);
+        It.IsAny<Radio.Core.Interfaces.IAlbumArtCacheService?>()), Times.Never);
       await linux.DisposeAsync();
     }
     else
     {
       Assert.Same(expected, service);
       platform.Verify(p => p.Create(loggerFactory, options, null, metrics, null, null), Times.Once);
+    }
+  }
+
+  [Fact]
+  public async Task Create_HandsThePlatformFactoryTheRegisteredAlbumArtCacheInterface_OffLinux()
+  {
+    // ARCH-5a: Create resolves IAlbumArtCacheService (it resolved the concrete AlbumArtCacheService before),
+    // so the Windows media-session watcher's art still reaches the cache. On Linux the platform factory is
+    // never called, so this arm only proves the Linux service is still chosen.
+    var expected = new Mock<IBluetoothService>().Object;
+    var options = Options.Create(new BluetoothOptions { Enabled = true, AutoReconnect = false });
+    var loggerFactory = NullLoggerFactory.Instance;
+    Radio.Core.Interfaces.IAlbumArtCacheService cache = new Mock<Radio.Core.Interfaces.IAlbumArtCacheService>().Object;
+    var platform = new Mock<IPlatformBluetoothServiceFactory>();
+    platform
+      .Setup(p => p.Create(loggerFactory, options, null, null, null, cache))
+      .Returns(expected);
+    var sp = new ServiceCollection().AddSingleton(platform.Object).AddSingleton(cache).BuildServiceProvider();
+
+    var service = BluetoothServiceFactory.Create(sp, options, loggerFactory, deviceManager: null);
+
+    if (OperatingSystem.IsLinux())
+    {
+      var linux = Assert.IsType<LinuxBluetoothService>(service);
+      await linux.DisposeAsync();
+    }
+    else
+    {
+      Assert.Same(expected, service);
+      platform.Verify(p => p.Create(loggerFactory, options, null, null, null, cache), Times.Once);
     }
   }
 

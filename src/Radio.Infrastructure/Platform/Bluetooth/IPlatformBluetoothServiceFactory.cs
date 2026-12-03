@@ -1,8 +1,8 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Radio.Core.Configuration;
+using Radio.Core.Interfaces;
 using Radio.Core.Interfaces.Audio;
-using Radio.Infrastructure.Audio;
 using Radio.Infrastructure.Audio.SoundFlow;
 using Radio.Metrics;
 
@@ -40,5 +40,5 @@ public interface IPlatformBluetoothServiceFactory
     SoundFlowDeviceManager? deviceManager,
     IMetricsCollector? metricsCollector,
     SoundFlowPlaybackService? playbackService,
-    AlbumArtCacheService? albumArtCache);
+    IAlbumArtCacheService? albumArtCache);
 }

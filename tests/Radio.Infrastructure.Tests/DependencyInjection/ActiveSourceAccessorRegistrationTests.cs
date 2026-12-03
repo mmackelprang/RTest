@@ -80,6 +80,23 @@ public class ActiveSourceAccessorRegistrationTests
   }
 
   [Fact]
+  public void AudioSourceFactory_ResolvedFromContainer_ReceivesTheAlbumArtCacheInterface()
+  {
+    // ARCH-5a: the factory (and the file players it builds) take IAlbumArtCacheService instead of the
+    // concrete AlbumArtCacheService. Optional, so an unregistered interface would leave it null and drop
+    // embedded file art with no error. CoverArtCacheRegistrationTests pins that AddSoundFlowAudio forwards
+    // the interface to the AlbumArtCacheService singleton.
+    var services = BuildMinimalContainer();
+    IAlbumArtCacheService cache = new Mock<IAlbumArtCacheService>().Object;
+    services.AddSingleton(cache);
+    services.AddSingleton<AudioSourceFactory>();
+
+    var factory = services.BuildServiceProvider().GetRequiredService<AudioSourceFactory>();
+
+    Assert.Same(cache, factory.AlbumArtCache);
+  }
+
+  [Fact]
   public void RadioFactory_ResolvedFromContainer_ReceivesTheScanStationMap()
   {
     // AUD-100: optional too — unregistered, every Scan would seek live and record nothing,

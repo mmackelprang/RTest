@@ -146,33 +146,6 @@ public class AlbumArtCacheServiceTests : IDisposable
   }
 
   [Fact]
-  public void DetectMimeFromBytes_Png_ReturnsCorrectMime()
-  {
-    var pngBytes = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
-    Assert.Equal("image/png", AlbumArtCacheService.DetectMimeFromBytes(pngBytes));
-  }
-
-  [Fact]
-  public void DetectMimeFromBytes_Jpeg_ReturnsCorrectMime()
-  {
-    var jpegBytes = new byte[] { 0xFF, 0xD8, 0xFF, 0xE0 };
-    Assert.Equal("image/jpeg", AlbumArtCacheService.DetectMimeFromBytes(jpegBytes));
-  }
-
-  [Fact]
-  public void DetectMimeFromBytes_Unknown_ReturnsNull()
-  {
-    var unknownBytes = new byte[] { 0x00, 0x01, 0x02, 0x03 };
-    Assert.Null(AlbumArtCacheService.DetectMimeFromBytes(unknownBytes));
-  }
-
-  [Fact]
-  public void DetectMimeFromBytes_TooShort_ReturnsNull()
-  {
-    Assert.Null(AlbumArtCacheService.DetectMimeFromBytes(new byte[] { 0xFF }));
-  }
-
-  [Fact]
   public void GetContentTypeFromExtension_ReturnsCorrectTypes()
   {
     Assert.Equal("image/jpeg", AlbumArtCacheService.GetContentTypeFromExtension("jpg"));

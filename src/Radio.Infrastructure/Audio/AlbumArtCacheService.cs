@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using Microsoft.Extensions.Logging;
 using Radio.Core.Interfaces;
+using Radio.Core.Utilities;
 using Radio.Fingerprinting.Abstractions;
 
 namespace Radio.Infrastructure.Audio;
@@ -131,7 +132,7 @@ public sealed class AlbumArtCacheService : IAlbumArtCacheService, ICoverArtCache
 
       // Detect MIME from Content-Type header or magic bytes
       var contentType = response.Content.Headers.ContentType?.MediaType;
-      var mime = contentType ?? DetectMimeFromBytes(bytes) ?? "image/jpeg";
+      var mime = contentType ?? ImageMimeSniffer.Detect(bytes) ?? "image/jpeg";
 
       return await SaveAsync(bytes, mime);
     }
@@ -211,38 +212,6 @@ public sealed class AlbumArtCacheService : IAlbumArtCacheService, ICoverArtCache
     var hashBytes = SHA256.HashData(data);
     // First 16 hex chars (8 bytes) — enough for dedup, short filenames
     return Convert.ToHexString(hashBytes, 0, 8).ToLowerInvariant();
-  }
-
-  /// <summary>
-  /// Detects MIME type from magic bytes (PNG vs JPEG).
-  /// </summary>
-  internal static string? DetectMimeFromBytes(byte[] data)
-  {
-    if (data.Length < 4)
-    {
-      return null;
-    }
-
-    // PNG: 0x89 0x50 0x4E 0x47
-    if (data[0] == 0x89 && data[1] == 0x50 && data[2] == 0x4E && data[3] == 0x47)
-    {
-      return "image/png";
-    }
-
-    // JPEG: 0xFF 0xD8
-    if (data[0] == 0xFF && data[1] == 0xD8)
-    {
-      return "image/jpeg";
-    }
-
-    // WebP: RIFF....WEBP
-    if (data.Length >= 12 && data[0] == 0x52 && data[1] == 0x49 && data[2] == 0x46 && data[3] == 0x46
-        && data[8] == 0x57 && data[9] == 0x45 && data[10] == 0x42 && data[11] == 0x50)
-    {
-      return "image/webp";
-    }
-
-    return null;
   }
 
   private static string GetExtensionFromMime(string mimeType)
