@@ -9,10 +9,10 @@ namespace Radio.Infrastructure.Tests.Audio.Sources;
 /// <c>internal virtual</c> members are overridden by sources that stayed in <c>Radio.Infrastructure</c>:
 /// <c>FilePlayerAudioSource.KeepPlaceOnNextStop</c> (the Bluetooth auto-switch keeps the file's place) and
 /// <c>BluetoothAudioSource.PrepareForSwitchAwayAsync</c> (<c>AudioManager</c> calls it before switching away).
-/// Overriding an <c>internal</c> member from another assembly works only through
-/// <c>InternalsVisibleTo</c>, and a compiler or runtime that did not treat the derived method as the override
-/// would compile cleanly and then call the base's no-op through every <see cref="PrimaryAudioSourceBase"/>
-/// reference, which is how both are called. These pin that the derived methods occupy the base's slot.
+/// Overriding an <c>internal</c> member from another assembly compiles only through
+/// <c>InternalsVisibleTo</c>, and the runtime must then place the derived method in the base's slot: if it did
+/// not, both are called through a <see cref="PrimaryAudioSourceBase"/> reference and would reach the base's
+/// no-op without any error. These pin that the derived methods occupy the base's slot.
 /// </summary>
 public class CrossAssemblyInternalOverrideTests
 {

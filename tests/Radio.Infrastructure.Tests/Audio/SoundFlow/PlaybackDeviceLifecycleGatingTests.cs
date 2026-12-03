@@ -38,8 +38,8 @@ public class PlaybackDeviceLifecycleGatingTests
 
     Assert.True(dir is not null, "Could not locate the repository root (RadioConsole.sln) from the test output directory");
 
-    var path = Path.Combine(
-      dir!.FullName, "src", "Radio.Infrastructure", "Audio", "SoundFlow", "SoundFlowAudioEngine.cs");
+    // ARCH-5b: the engine is Radio.Audio.SoundFlow's. The File.Exists assertion below fails a stale path by name.
+    var path = Path.Combine(dir!.FullName, "src", "Radio.Audio.SoundFlow", "SoundFlowAudioEngine.cs");
 
     Assert.True(File.Exists(path), $"Expected SoundFlowAudioEngine.cs at {path}");
     return path;

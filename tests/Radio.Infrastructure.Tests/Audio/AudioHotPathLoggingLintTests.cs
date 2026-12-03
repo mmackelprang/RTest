@@ -32,10 +32,10 @@ public class AudioHotPathLoggingLintTests
     { "src/Radio.Infrastructure/Platform/Bluetooth/Native/OnProcessStatsWindow.cs", "public void RecordExecution(double executionMs)", false },
     { "src/Radio.Infrastructure/Platform/Bluetooth/Native/OnProcessStatsWindow.cs", "public void RecordRealtimeResult(bool applied, int errno, int priority)", false },
     // LOG-7: the SoundFlow render callback and the per-buffer drift hook it calls. Both keep the ring
-    // buffer's own lock (that is the data structure, not diagnostics).
-    { "src/Radio.Infrastructure/Audio/SoundFlow/BufferedSoundGenerator.cs", "protected override void GenerateAudio(Span<float> buffer, int channels)", true },
-    { "src/Radio.Infrastructure/Audio/SoundFlow/BufferedSoundGenerator.cs", "private void CompensateClockDrift(int channels)", true },
-    { "src/Radio.Infrastructure/Audio/SoundFlow/BufferedSoundGenerator.cs", "private void ApplyCrossfadeFloat(int startPos, int rampLength)", true },
+    // buffer's own lock (that is the data structure, not diagnostics). In Radio.Audio.SoundFlow since ARCH-5b.
+    { "src/Radio.Audio.SoundFlow/BufferedSoundGenerator.cs", "protected override void GenerateAudio(Span<float> buffer, int channels)", true },
+    { "src/Radio.Audio.SoundFlow/BufferedSoundGenerator.cs", "private void CompensateClockDrift(int channels)", true },
+    { "src/Radio.Audio.SoundFlow/BufferedSoundGenerator.cs", "private void ApplyCrossfadeFloat(int startPos, int rampLength)", true },
     // LOG-8: called from OnProcess for every buffer when the input resampler is on (the default).
     { "src/Radio.Infrastructure/Platform/Bluetooth/Native/SrcVariableResampler.cs", "public unsafe int Process(ReadOnlySpan<float> input, Span<float> output)", false },
   };
@@ -53,7 +53,10 @@ public class AudioHotPathLoggingLintTests
   [MemberData(nameof(HotPaths))]
   public void HotPathBody_DoesNotLogOrReadTheWallClock(string relativePath, string signature, bool locksAllowed)
   {
-    var body = ExtractBody(File.ReadAllText(Path.Combine(RepoRoot(), relativePath)), signature);
+    // ARCH-5b: a file that moved must fail here, by name, rather than as an exception from the read below.
+    var path = Path.Combine(RepoRoot(), relativePath);
+    Assert.True(File.Exists(path), $"{relativePath} does not exist - the file moved; repoint this lint's row.");
+    var body = ExtractBody(File.ReadAllText(path), signature);
 
     var offenders = body
       .Split('\n')

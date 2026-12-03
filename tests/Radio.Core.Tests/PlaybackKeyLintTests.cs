@@ -3,7 +3,8 @@ using System.Text.RegularExpressions;
 namespace Radio.Core.Tests;
 
 /// <summary>
-/// A regression lint over <c>src/Radio.Infrastructure/Audio/Sources/Primary/*.cs</c>, in two rules:
+/// A regression lint over <c>src/Radio.Infrastructure/Audio/Sources/Primary/*.cs</c> and, since ARCH-5b moved
+/// the primary source bases there, <c>src/Radio.Audio.SoundFlow/Sources/Primary/*.cs</c>, in two rules:
 /// every assignment to <c>_playbackId</c> must be <c>Id</c> or <c>null</c>, and the key argument of
 /// every <c>Play*Async</c> / <c>StopAsync</c> call must be <c>Id</c> or <c>_playbackId</c>.
 /// </summary>
@@ -54,8 +55,21 @@ namespace Radio.Core.Tests;
 /// </remarks>
 public class PlaybackKeyLintTests
 {
-  private const string PrimarySourcesRelativePath =
-    "src/Radio.Infrastructure/Audio/Sources/Primary";
+  /// <summary>
+  /// The directories scanned, each with the fewest <c>.cs</c> files it may hold before the scan is assumed to
+  /// be looking at the wrong place.
+  /// </summary>
+  /// <remarks>
+  /// ARCH-5b moved <c>PrimaryAudioSourceBase</c> and <c>USBAudioSourceBase</c> (3 of rule 1's assignments and 3
+  /// of rule 2's calls) to <c>Radio.Audio.SoundFlow</c>. With the old directory alone both floors below would
+  /// still have passed, on 13 and 15, while <c>USBAudioSourceBase</c> went unscanned: hence a floor per directory.
+  /// Counts at ARCH-5b: 9 files and 2.
+  /// </remarks>
+  private static readonly (string RelativePath, int MinFiles)[] PrimarySourceDirectories =
+  [
+    ("src/Radio.Infrastructure/Audio/Sources/Primary", 7),
+    ("src/Radio.Audio.SoundFlow/Sources/Primary", 2),
+  ];
 
   /// <summary>
   /// <c>_playbackId = &lt;rhs&gt;;</c> — captures the right-hand side up to the semicolon.
@@ -181,8 +195,8 @@ public class PlaybackKeyLintTests
   }
 
   /// <summary>
-  /// Resolves the primary-source directory and its <c>.cs</c> files, failing loudly if either is
-  /// missing.
+  /// Resolves the primary-source directories and their <c>.cs</c> files, failing loudly if a directory is
+  /// missing or holds fewer files than its floor.
   /// </summary>
   /// <remarks>
   /// ⚠ The resolved directory is returned so every failure message can name it. Violations are
@@ -193,22 +207,31 @@ public class PlaybackKeyLintTests
   private static (string Directory, List<string> Files) PrimarySources()
   {
     var root = RepositoryRoot.Find();
-    var dir = Path.Combine(root, PrimarySourcesRelativePath.Replace('/', Path.DirectorySeparatorChar));
+    var dirs = new List<string>();
+    var files = new List<string>();
 
-    Assert.True(
-      Directory.Exists(dir),
-      $"Expected the primary audio sources at '{dir}'. Repository root resolved to '{root}'.");
+    foreach (var (relativePath, minFiles) in PrimarySourceDirectories)
+    {
+      var dir = Path.Combine(root, relativePath.Replace('/', Path.DirectorySeparatorChar));
 
-    var files = Directory
-      .EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories)
-      .OrderBy(f => f, StringComparer.Ordinal)
-      .ToList();
+      Assert.True(
+        Directory.Exists(dir),
+        $"Expected primary audio sources at '{dir}'. Repository root resolved to '{root}'.");
 
-    Assert.True(
-      files.Count >= 8,
-      $"Only {files.Count} source files found under '{dir}'; there were 11 when this lint was "
-      + "written. The scan is looking at the wrong place.");
+      var found = Directory
+        .EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories)
+        .OrderBy(f => f, StringComparer.Ordinal)
+        .ToList();
 
-    return (dir, files);
+      Assert.True(
+        found.Count >= minFiles,
+        $"Only {found.Count} source files found under '{dir}'; the floor is {minFiles}. "
+        + "The scan is looking at the wrong place.");
+
+      dirs.Add(dir);
+      files.AddRange(found);
+    }
+
+    return (string.Join("' and '", dirs), files);
   }
 }
