@@ -1229,7 +1229,7 @@ shape its punch-list row asks for. Its commit message says so plainly:
 
 **`ENC-11` shipped (#508 / #509 / #510) without it, and nothing recorded that.** What happened instead is
 that `ENC-8` introduced **`RotaryEncoderDesignedConfig`**
-(`src/Radio.Infrastructure/Platform/Input/RotaryEncoderDesignedConfig.cs`, #527) as the single source of
+(`src/Radio.Input/RotaryEncoderDesignedConfig.cs`, #527) as the single source of
 truth for the designed table plus the owner's per-knob overrides — *"one object, three consumers ... the
 bytes pushed, the bytes flashed, and the rows the Settings page renders."* That is a **better** answer than
 widening `RotaryEncoderOptions`, and it is why the swap is no longer wanted.
@@ -1656,7 +1656,7 @@ assumed, because the assumption was wrong in every particular.**
 > through rather than deleted so that a reader who finds the old 8-byte layout quoted somewhere else can see it was
 > retired deliberately. **The real format:** Input Report **`0x01`** carries a **36-byte payload** (37 bytes on the
 > wire including the report id), not 8 — `RotaryEncoderDecoder.PositionPayloadSize = 36`,
-> `src/Radio.Infrastructure/Platform/Input/RotaryEncoderDecoder.cs:23`. Pre-accumulator firmware sends a **21-byte**
+> `src/Radio.Input/RotaryEncoderDecoder.cs:23`. Pre-accumulator firmware sends a **21-byte**
 > payload (`LegacyPositionPayloadSize`, `:26`) and positions/buttons parse identically in both. The device reports
 > **free-running movement accumulators**, not per-report deltas, so the decoder differences successive samples — and
 > **the first report after any connect is a baseline, not an input** (`:53-60`), or an outage's worth of accumulated
@@ -1677,8 +1677,8 @@ assumed, because the assumption was wrong in every particular.**
 
 | File | What's There |
 |------|-------------|
-| `Radio.Infrastructure/Platform/Input/HidRotaryEncoderService.cs` | HID reader, report parsing, event firing |
-| `Radio.Infrastructure/Platform/Input/RotaryEncoderActionRouter.cs` | Maps encoder events → volume/tune/source/viz |
+| `Radio.Input/HidRotaryEncoderService.cs` | HID reader, report parsing, event firing |
+| `Radio.Input/RotaryEncoderActionRouter.cs` | Maps encoder events → volume/tune/source/viz |
 | `Radio.API/Services/RotaryEncoderHostedService.cs` | BackgroundService, gated by `RotaryEncoder:Enabled` |
 | `Radio.Core/Configuration/RotaryEncoderOptions.cs` | VID=0xCAFE, PID=0x4005, step sizes |
 
@@ -1809,7 +1809,7 @@ When rotary encoders are integrated via `RotaryEncoderActionRouter`:
 ### Code Pointers
 
 - `src/Radio.API/Services/SleepService.cs` — sleep/wake logic; display-power calls present but commented out
-- `src/Radio.Infrastructure/Platform/Input/RotaryEncoderActionRouter.cs` — encoder event routing
+- `src/Radio.Input/RotaryEncoderActionRouter.cs` — encoder event routing
 - `src/Radio.Core/Interfaces/ISleepService.cs` — interface
 
 ### Gotchas

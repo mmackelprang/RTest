@@ -9,8 +9,8 @@ yet; this dossier is the scope the owner approved.
 
 | Slice | Scope | State |
 |---|---|---|
-| **3a** | `Radio.Audio.Dsp` (scope item 1) and Weather/Display (item 3) | Branch `refactor/arch-3a-dsp-weather-display`, [#835](https://github.com/mmackelprang/RTest/pull/835) open, not merged. Outcome below. |
-| **3b** | `Radio.Input` (item 2) | Not started. Its `RadioBandSwitch` edge (Why, above) has to be resolved first. |
+| **3a** | `Radio.Audio.Dsp` (scope item 1) and Weather/Display (item 3) | Merged in [#835](https://github.com/mmackelprang/RTest/pull/835) (`f772c89`). Outcome below. |
+| **3b** | `Radio.Input` (item 2) | Branch `refactor/arch-3b-input`, [#836](https://github.com/mmackelprang/RTest/pull/836) open, not merged. Its `RadioBandSwitch` edge (Why, below) is resolved by a contract; outcome below. |
 | **3c** | `Radio.Audio.Cast` (item 4) | Not started. |
 
 The row stays 🚧 until 3c merges.
@@ -29,7 +29,7 @@ Visualization, Weather and Display (2.2k with Weather) should be the cheapest ca
 `Radio.Input` project would need Infrastructure while Infrastructure's DI (`AudioServiceExtensions`)
 registers Input: a reference cycle. Band switching moves only in `ARCH-5` (Tuner). The plan picks one of:
 move Input's DI registration to the API host; carve `RadioBandSwitch` (or an interface for it) out first; or
-move Input after Tuner, in `ARCH-5`.
+move Input after Tuner, in `ARCH-5`. *(3b resolved it with a contract in `Radio.Core`, `IRadioBandSwitch`; see 3b below.)*
 `Audio/Outputs` (8.7k: GoogleCast, DirectChannel, HttpStream, LAME) is next, but it uses `Audio/SoundFlow`,
 so it needs the engine's contracts reachable without the rest of Infrastructure.
 
@@ -220,3 +220,239 @@ no cached fallback` at Information on the first forecast (the forecast itself wa
 
 Not exercised: spectrum frames over the visualization hub (no client subscribed, no audio on this PC); Display
 (Linux only, so not registered on Windows; its 43 tests ran on both platforms); the box (no deploy).
+
+## 3b — `Radio.Input`
+
+### The edge, measured by the compiler
+
+The eleven files of `Platform/Input` were compiled in a scratch project that referenced `Radio.Core` and
+`Radio.Configuration` only (plus `HidSharp`), at `f772c89`. The first pass stopped at declarations: two `using
+Radio.Infrastructure.Audio.Services;` lines (`PresetSelectorService.cs:9`, `SourceSelectorService.cs:7`). With
+those removed, the method bodies bound and reported exactly two errors, both `CS0103 The name 'RadioBandSwitch'
+does not exist`:
+
+| Site | Call |
+|---|---|
+| `PresetSelectorService.cs:460` | `RadioBandSwitch.TuneAsync(radio, preset.Band, frequency, _logger)`, the AUD-108 in-band recall |
+| `SourceSelectorService.cs:257` | `RadioBandSwitch.SwitchAsync(radio, bandMemory, band, _logger)`, the AUD-105 band change |
+
+plus one doc reference, `<see cref="RadioBandSwitch"/>` at `SourceSelectorService.cs:250`. Nothing else: no
+engine, source or output type, no Infrastructure internal (the probe had no `InternalsVisibleTo`), no
+`Radio.Configuration` internal. Inbound, only `AudioServiceExtensions.AddRotaryEncoders` (Infrastructure's DI),
+`Radio.API` (`RotaryEncoderHostedService`, `IntegrationsController`) and the tests named Input's types.
+
+`RadioBandSwitch` itself is a static class over `Radio.Core` contracts only (`IRadioControl`, `IRadioBandMemory`,
+`RadioBand`, `Frequency`) and an `ILogger`.
+
+### Decision: a contract in `Radio.Core`; Infrastructure implements it
+
+- **`IRadioBandSwitch`** (`src/Radio.Core/Interfaces/Audio`, beside `IRadioControl` and `IRadioBandMemory`): two
+  members, `SwitchAsync` and `TuneAsync`, mirroring the static methods parameter for parameter, **the caller's
+  `ILogger` included**, so the three Warnings `RadioBandSwitch` can write (two in `SwitchAsync`, one in
+  `TuneAsync`) keep the selectors' logger categories as
+  before. It is the minimum Input needs. ⚠ **An `ARCH-5` move candidate**: ADR-037 puts band switching in
+  `Radio.Tuner`, and this contract goes with it.
+- **`RadioBandSwitcher`** (`Infrastructure/Audio/Services`) forwards each call to the static class unchanged.
+  `RadioController` and `SDRRadioAudioSource` keep calling the static class; nothing about them changed.
+- **The selectors take `Func<IRadioBandSwitch>`**, the same deferral they already use for `IRadioBandMemory`, so
+  `RotaryEncoderRegistrationTests`' deliberately minimal provider (`AddLogging` + `AddRotaryEncoders` only) still
+  resolves them. `AddSoundFlowAudio` registers `IRadioBandSwitch` → `RadioBandSwitcher` (singleton, stateless)
+  immediately before it calls `AddRotaryEncoders`. A new `RadioBandSwitchRegistrationTests` pins that
+  registration, which the minimal provider cannot see; without it a missing registration would surface on the
+  panel at the first band commit or preset recall.
+
+**Registration stays where it was.** The brief offered moving Input's registration to the API host; that was the
+way out of a cycle, and with the contract there is none (`Radio.Input` references `Radio.Core` and
+`Radio.Configuration` only). So `AddRotaryEncoders` moved into `Radio.Input` (`InputServiceExtensions`; unchanged
+from the seam commit, and against `main` it differs only by the `IRadioBandSwitch` `Func<>` passed to each selector) and `AddSoundFlowAudio` still calls it at the same point, which keeps every host's registration order
+exactly as it was, and every caller of `AddSoundFlowAudio` (the API host, and the Infrastructure tests that
+call it) gets the same container plus that one registration. Infrastructure → `Radio.Input` is one-way, as Infrastructure → `Radio.Audio.Dsp` is. The name
+`AddRotaryEncoders` was kept: the comments that describe the minimal provider and five test names use it.
+
+| Project | References | Registered by | Infrastructure → it? |
+|---|---|---|---|
+| `Radio.Input` | `Radio.Core`, `Radio.Configuration`; `HidSharp` 2.6.4 (moved from Infrastructure, its only user), `Microsoft.Extensions.Options` and `.Options.ConfigurationExtensions` 10.0.0 | `AddRotaryEncoders`, called by Infrastructure's `AddSoundFlowAudio` (unchanged position) | Yes |
+
+`Radio.API` references it directly: its own `RotaryEncoderHostedService` and `IntegrationsController` name
+`RotaryEncoderActionRouter`. Namespace `Radio.Input` (was `Radio.Infrastructure.Platform.Input`).
+
+### Tests
+
+`tests/Radio.Input.Tests` holds the 308 `Platform/Input` tests and the 7 `RotaryEncoderRegistrationTests`
+(315). ⚠ **It references `Radio.Infrastructure`, for one type**: the selectors in those tests are built with the
+production `RadioBandSwitcher` (`SelectorBandSwitch.Real`, `EncoderSelectorTestDoubles.cs`), not a fake. Their
+band-change and recall assertions (which band, which frequency, in what order, what is remembered) are
+assertions about `RadioBandSwitch` as the selectors reach it, and a recording double would have stopped them
+testing that. Checked by mutation on the seam commit: with `RadioBandSwitcher`'s two members turned into no-ops,
+14 selector tests failed (7 preset recall, 7 band commit); with the registration line deleted,
+`RadioBandSwitchRegistrationTests` failed. Checked by compilation: the test files built against `Radio.Input`
+alone fail on `RadioBandSwitcher` and on nothing else from Infrastructure (they also need
+`Microsoft.Extensions.DependencyInjection` and `.Logging`, which today arrive through Infrastructure). So
+**`Radio.Input` is a leaf and `Radio.Input.Tests` is not**; when `ARCH-5` moves band switching, the reference
+follows it. For that reason the pair is **not** in `Leaves.slnf`.
+
+**Nothing that tests AUD-108 through the real tuner had to stay**: no Input test constructs `SDRRadioAudioSource`
+or `RadioReceiver` (they use `FakeRadioSource`). The real-tuner AUD-108 tests
+(`SDRRadioAudioSourceFrequencyTuneStepTests`) and `RadioBandSwitchTests` were never in `Platform/Input` and stay
+in Infrastructure.Tests. `RadioBandSwitchTests` uses the selectors' `FakeRadioSource` and `FakeBandMemory`, which
+moved; Infrastructure.Tests compiles `EncoderSelectorTestDoubles.cs` in by link rather than keeping a copy that
+could drift.
+
+**`InternalsVisibleTo`.** `Radio.Input` → `Radio.Input.Tests` (decoder, config codec and verifier, the
+`HidRotaryEncoderService` and router test seams). Nothing else needs Input's internals, and Input uses none of
+Infrastructure's.
+
+**Tree-scanning tests.** `RotaryEncoderProvisioningPromisesTests` (moved) enumerates all of `src/` and finds the
+repo root by `RadioConsole.sln`, so it still scans the moved files; the `Radio.Core.Tests` lints do the same. No
+path-pinned test named a `Platform/Input` file. `VirtualEncoderHarnessProtocolTests` reads `report-vectors.json`
+from its output directory; the `Content` item that copies it moved to `Radio.Input.Tests.csproj`. The encoder
+harness (`tools/encoder-harness`) names the new paths.
+
+### Test accounting (gate filter `Category!=Integration&FullyQualifiedName!~E2ETests`)
+
+Measured on Windows (SDK 10.0.400) and on Linux (WSL, `~/dotnet10`, SDK 10.0.403), `main` `f772c89` against the carve commit
+`5e97d23`.
+
+| Project | `main` | 3b | Moved |
+|---|---|---|---|
+| Radio.Infrastructure.Tests | 2,469 | **2,155** | −315, +1 (`RadioBandSwitchRegistrationTests`, new) |
+| Radio.Input.Tests (new) | — | **315** | `RotaryEncoderRouterMappingTests` 78, `PresetSelectorServiceTests` 33, `EncoderLongPressGestureTests` 30, `SourceSelectorServiceTests` 26, `RotaryEncoderConfigVerifierTests` 21, `VirtualEncoderHarnessProtocolTests` 21, `RotaryEncoderClampTests` 14, `EncoderFeedbackServiceTests` 13, `RotaryEncoderConfigCodecTests` 13, `RotaryEncoderFirmwareCheckTests` 13, `RotaryEncoderDecoderTests` 12, `EncoderSelectorStateTests` 9, `RotaryEncoderRegistrationTests` 7, `RotaryEncoderConfigStatusEventTests` 6, `RotaryEncoderDesignedConfigTests` 6, `RotaryEncoderMaintenanceChannelTests` 4, `RotaryEncoderMappingTableTests` 4, `RotaryEncoderConfigDefaultsValidityTests` 3, `RotaryEncoderProvisioningPromisesTests` 2 |
+| Every other project | unchanged | unchanged | — |
+
+2,469 − 315 + 1 = 2,155. From the TRX files on Windows: the 315 names on `main` under
+`Radio.Infrastructure.Tests.Platform.Input.` and `...DependencyInjection.RotaryEncoderRegistrationTests.` (theory
+cases included), with the prefix mapped to `Radio.Input.Tests.`, are exactly the 315 names `Radio.Input.Tests`
+reports; Infrastructure.Tests' 2,155 names are `main`'s 2,154 that stayed plus the one new test; no duplicate
+anywhere, and every other project's name list is identical to `main`'s. On Windows Infrastructure.Tests is 2,147
+passed, 6 failed (the known `SrcVariableResamplerTests`), 2 skipped; on Linux 2,154 passed, 1 skipped.
+`Radio.Input.Tests` is 315 passed on both.
+
+### Registrations
+
+A throwaway console app called `AddSoundFlowAudio` on a fresh `ServiceCollection` against `main` and 3b, on Windows
+and on Linux. `main`: 134 descriptors on Windows, 135 on Linux (Linux-only registrations). 3b: one more on each,
+**`IRadioBandSwitch` → `RadioBandSwitcher`, Singleton**, at index 92 on Windows (93 on Linux), immediately before
+the encoder block. With that line removed, the index column dropped and `Radio.Infrastructure.Platform.Input.`
+read as `Radio.Input.`, the two dumps are **identical on both platforms**: same services, same order, same
+lifetimes, same implementation kinds. The `IHostedService` entries `AddSoundFlowAudio` adds keep their positions
+(the last shifts by one), so hosted-service start order is unchanged. `Radio.API`'s `Program.cs`, which registers
+`RotaryEncoderHostedService` and everything else outside `AddSoundFlowAudio`, is not touched by this PR.
+
+### Logging
+
+Logger categories follow the namespace: `Radio.Infrastructure.Platform.Input.<Type>` → `Radio.Input.<Type>`. In
+`src/Radio.API/appsettings.json` the old categories matched no override but `Radio` (Information): there is no
+`Radio.Infrastructure` or `Radio.Infrastructure.Platform` key, and `LOG-2` holds only `...Audio` and
+`...Platform.Bluetooth` at Warning. The new categories match the same `Radio` key. **Effective level unchanged
+(Information to the file sink); journald is Warning-only on `radio-api` (`LOG-11`) either way, so it sees nothing
+new and nothing less.** No override added; `ShippedLogLevelsTests` unchanged. No deploy overlay or script named
+the old category. Anyone grepping the file sink for encoder lines now searches `[Radio.Input.`.
+`docs/appsettings.example.json`'s `Logging:LogLevel` block (`"Radio.Infrastructure": "Debug"`) no longer covers
+the encoder categories; it is left alone because `Radio.API` logs through `UseSerilog()`, whose levels come from
+`Serilog:MinimumLevel`, not from that block (it did not cover 3a's moved categories either).
+
+The three Warnings `RadioBandSwitch` can write for the selectors (SOURCE can reach two, PRESETS one) keep `Radio.Input.SourceSelectorService` /
+`Radio.Input.PresetSelectorService` as their category, because the selector still passes its own logger.
+
+### Measurements
+
+| | `main` | 3b |
+|---|---|---|
+| `Radio.Infrastructure.Tests`, Windows (suite Duration line) | 3 m 13 s | 3 m 13 s |
+| `Radio.Infrastructure.Tests`, Linux (wall / Duration) | 48 s / 46 s | 48 s / 46 s |
+| `Radio.Input.Tests` (Duration), Windows / Linux | — | 2 s / 2 s |
+| `Radio.Input` alone, `--no-incremental` (includes `Radio.Core`, `Radio.Configuration`), Windows / Linux | — | 3.93 s / 1.12 s |
+| `RadioConsole.sln -c Release --no-incremental`, Windows | 25.3 s | 20.8 s |
+
+**Infrastructure.Tests' run time does not move.** The 315 moved tests take about 2 s on their own; the suite's
+time is elsewhere, as in 3a. What 3b buys is `Radio.Input` building without Infrastructure (1.1 s on Linux); its
+test project still needs Infrastructure (above). Times are MSBuild's `Time Elapsed`, one sample each, on a machine
+running other work: read the direction, not the decimals.
+
+**Warnings: 32 / 0 on both platforms**, `--no-incremental`, before and after. On Windows the 32 file:line locations
+are identical to `main`'s; on Linux the location list is identical too. `Radio.Input` adds none (its 3 alone are
+`Radio.Core`'s). Every `.slnf` builds on Linux: Web 8 warnings, Tuner 0, Libraries 3, Leaves 3, all 0 errors;
+Leaves.slnf still builds nothing from Infrastructure.
+
+### Publish diff (deploy-shaped: `-f net10.0 -r linux-x64`, framework-dependent, on Linux)
+
+Measured at `5e97d23`. The pre-merge review fixes after it change comments only (XML docs in `Radio.Core`,
+`Radio.Input` and a test project), which moves the `.xml` files' sizes and the doc strings embedded in
+`Radio.API.dll`, and nothing else.
+
+| | Files | Libraries in `deps.json` |
+|---|---|---|
+| Before | 70 | 44 |
+| After | 73 | 45: `Radio.Input` added (project); **no package added, removed or changed version** |
+
+- Added: `Radio.Input.dll` (99,840 bytes), `.pdb`, `.xml`.
+- `HidSharp.dll` byte-identical, still shipped: in `deps.json` its dependent is now `Radio.Input/1.0.0` (was
+  `Radio.Infrastructure/1.0.0`). `Radio.Input`'s entry lists `HidSharp` 2.6.4, `Radio.Configuration`, `Radio.Core`.
+- `Radio.Infrastructure.dll` 1,419,776 → 1,326,592 bytes (and its `.pdb`, `.xml`): the moved code.
+- `Radio.Core.dll` 250,880 → 251,392 and `Radio.Core.xml` +2,015 bytes: `IRadioBandSwitch` (the `.xml` gains its
+  three members) and the five reworded doc comments.
+- `Radio.API.dll` 2,878,976 → 2,880,512 bytes. Its own code changed only in two `using` lines. The rest is .NET
+  10's OpenAPI XML-comment generator, which embeds documentation of referenced projects' public members: the
+  strings that differ are the Input members' documentation IDs (`Radio.Infrastructure.Platform.Input.*` →
+  `Radio.Input.*`), the new `IRadioBandSwitch` / `RadioBandSwitcher` docs, the removed
+  `AudioServiceExtensions.AddRotaryEncoders` ID and the reworded Core comments (seen with `strings`). `.pdb` follows.
+- `Radio.Audio.Dsp`, `Radio.Display`, `Radio.Fingerprinting`, `Radio.Weather` `.dll`/`.pdb`: same size, 72 bytes
+  differ in each. All four reference `Radio.Core`, whose content changed, and a deterministic build's MVID and PDB id
+  hash the references; the projects that do not reference `Radio.Core` (`Radio.Configuration`, `Radio.Metrics`,
+  `RTLSDRCore`) are byte-identical.
+- `Radio.API.deps.json` gains the `Radio.Input` entry and moves `HidSharp` under it. `Radio.API.runtimeconfig.json`
+  byte-identical; every other file byte-identical.
+
+### UAT (local, Windows)
+
+The Release `Radio.API` (Windows TFM, `Development`, Kestrel on `127.0.0.1:5199`, `Bluetooth:EnableOnStartup` and
+`AutoAcceptConnections` off) was copied to a fresh directory, started, probed, and stopped, built from `main`
+(`f772c89`) and then from 3b (`5e97d23`). No `Radio.API` process was left afterwards.
+
+| Request | `main` | 3b |
+|---|---|---|
+| `GET /api/health/version` | 200, `f772c89` | 200, `5e97d23` |
+| `GET /api/radio/presets` (empty) | 200 | 200, byte-identical |
+| `POST /api/radio/presets` FM 101.1 MHz, then VHF 101.1 MHz | 201, 201 | 201, 201, identical but for `id`/`createdAt` |
+| `GET /api/radio/presets` (two) | 200 | 200, identical but for `id`/`createdAt` |
+| `POST /api/radio/presets/{id}/load` | 400 `Radio is not the active source` | same, byte-identical |
+| `POST /api/radio/band` AM | 400 `Radio is not the active source` | same, byte-identical |
+| `GET /api/sources`, `/api/sources/active`, `/api/sources/primary` | 200 | 200, identical but for the random file-player source id |
+| `GET /api/integrations/encoder/status`, `/encoder/provisioning`, `/encoder/mapping` | 200 | 200, byte-identical |
+| `GET /api/system/logging/levels` | 200 | 200, byte-identical |
+
+`/encoder/mapping` resolves `RotaryEncoderActionRouter` from the running host, and through it both selectors, so
+the Input chain resolved in the real container on both builds. File sink: 86 lines each, 0 `[ERR]`/`[FTL]`. After
+normalising timestamps and ids the two logs differ only in (a) the two `HidRotaryEncoderService` lines' category
+(`[Radio.Input.HidRotaryEncoderService] No rotary encoder found ...; will keep watching` and `... service started`)
+and (b) the order of lines written in the same millisecond by `BackgroundService.ExecuteAsync` bodies that run
+concurrently (`RotaryEncoderHostedService`'s "Starting rotary encoder service" against
+`PhoneCallIntegrationService`'s, and the metrics services'); registration order did not change (above).
+
+Not exercised: a real recall or band change (needs the SDR tuner; the 400 path is what a PC without one reaches,
+and the selector tests cover the in-band recall against the production `RadioBandSwitcher`); a real encoder (Linux
+HID hardware; `No rotary encoder found` on both builds); the box (no deploy).
+
+### Pre-merge review
+
+One reviewer (session model), briefed to falsify: no HIGH. It re-derived the test reconciliation and the DI dump
+diff from the raw files and found them as stated, found no Infrastructure type in `src/Radio.Input`, no change in
+argument order, logger or exception path at the two call sites, and no setting keyed on the old log category.
+Fixed: two MEDIUM (the `IRadioBandSwitch.TuneAsync` summary said it always keeps the band, but a frequency outside
+the band falls back to tuning by frequency; "body unchanged" for `AddRotaryEncoders` was true only against the seam
+commit, not `main`) and the LOW wording findings (three `RadioBandSwitch` Warnings, not two; stale `Func<>` counts
+in `RotaryEncoderRegistrationTests`; `InputServiceExtensions`' list of what it resolves; "same container plus one
+registration"; the `SwitchAsync` summary; the ADR amendment's probe included `HidSharp`). Left: the
+`appsettings.example.json` `Logging` block (Logging, above).
+
+### For the owner after a deploy (encoders are Linux hardware; not exercised here)
+
+1. `curl -s http://radio:5000/api/health/version` shows the merge SHA.
+2. Turn each knob both ways: VOLUME changes the volume and the HUD, SOURCE opens the source overlay and moves its
+   highlight, PRESETS opens the preset overlay, TUNING retunes.
+3. SOURCE: press to commit a band (e.g. FM → AM): the dial lands on AM's last-tuned frequency, not a band edge.
+4. PRESETS: press to recall a preset, once from radio and once from another source; for a VHF/AIR/WB preset,
+   the band shown afterwards is the preset's band.
+5. Long-press PRESETS saves the current station.
+6. `/api/integrations/encoders` (or System Config → Integrations) reports the encoder connected; the file sink
+   shows the encoder's lines under `[Radio.Input.`.

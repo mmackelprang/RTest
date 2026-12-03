@@ -43,7 +43,8 @@ dotnet test --filter "FullyQualifiedName~TestClassName.TestMethodName"
 #                   (it references Radio.Infrastructure until ARCH-4)
 #   Leaves.slnf     Core + the projects carved out of Infrastructure by ARCH-3a (Radio.Audio.Dsp,
 #                   Radio.Weather, Radio.Display) and Radio.AudioAnalysis, with those four test projects
-#                   (not Radio.Core.Tests) — no Infrastructure
+#                   (not Radio.Core.Tests) — no Infrastructure. Radio.Input (ARCH-3b) is not in it:
+#                   Radio.Input.Tests references Infrastructure for the real band switch
 dotnet build Web.slnf -c Release
 dotnet test Web.slnf -c Release
 
@@ -205,9 +206,10 @@ RadioConsole.sln
 ├── src/Radio.Audio.Dsp         # Visualization DSP: FFT spectrum, display bands, levels, waveform (ARCH-3a)
 ├── src/Radio.Weather           # NWS weather client + AddRadioWeather (ARCH-3a)
 ├── src/Radio.Display           # Kiosk panel power over Mutter, ENC-22/23 (ARCH-3a)
+├── src/Radio.Input             # Rotary encoders (HID), action router, SOURCE/PRESETS selectors (ARCH-3b)
 ├── src/Radio.API               # REST controllers, SignalR hubs, middleware
 ├── src/Radio.Web               # Blazor Server UI (Radzen.Blazor)
-├── tests/                      # 14 xUnit test projects (5,907 tests at v1.0.0, incl. Playwright E2E)
+├── tests/                      # 15 xUnit test projects (5,907 tests at v1.0.0, incl. Playwright E2E)
 │   ├── Radio.Metrics.Tests         # Metrics package tests
 │   ├── Radio.Configuration.Tests   # Configuration package tests
 │   ├── Radio.Fingerprinting.Tests  # Fingerprinting package tests
@@ -218,6 +220,7 @@ RadioConsole.sln
 │   ├── Radio.Audio.Dsp.Tests       # Visualization DSP tests (split from Infrastructure.Tests, ARCH-3a)
 │   ├── Radio.Weather.Tests         # Weather tests (split from Infrastructure.Tests, ARCH-3a)
 │   ├── Radio.Display.Tests         # Panel power tests (split from Infrastructure.Tests, ARCH-3a)
+│   ├── Radio.Input.Tests           # Encoder + selector tests (split from Infrastructure.Tests, ARCH-3b)
 │   ├── Radio.API.Tests             # API controller tests
 │   ├── Radio.Web.Tests             # Web UI component tests
 │   ├── Radio.Web.E2ETests          # Playwright end-to-end tests (needs browsers + a running app)
@@ -234,6 +237,7 @@ RadioConsole.sln
 - **Core** - Pure domain (interfaces: IAudioEngine, IAudioSource, IConfigurationStore, IBluetoothService, etc.)
 - **Extracted Libraries** - Standalone NuGet packages: Configuration, Fingerprinting, Metrics, AudioAnalysis, RTLSDRCore
 - **Infrastructure** - SoundFlow wrapper, device management, outputs (Local/Cast/HTTP), sources (SDR radio/File/BT/TTS), Bluetooth (Linux BlueZ), DI wiring. `net10.0` only
+- **Radio.Input** - rotary encoders (HID), the action router and the SOURCE/PRESETS selectors. References Core and Configuration only; reaches band switching through `IRadioBandSwitch` (Core), which Infrastructure implements. Registered by `AddRotaryEncoders`, which Infrastructure's `AddSoundFlowAudio` calls (`ARCH-3b`)
 - **Radio.Bluetooth.Windows** - the Windows (WinRT/WASAPI) Bluetooth implementation; the one `src/` project whose code needs a Windows TFM. Radio.API references it on its Windows TFM only (`ARCH-2`)
 - **API** - REST endpoints under `/api/*`, SignalR hubs at `/hubs/visualization` and `/hubs/audio`
 - **Web** - Blazor Server UI, 12 pages, shared components, SignalR client

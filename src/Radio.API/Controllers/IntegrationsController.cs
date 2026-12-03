@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Radio.Core.Configuration;
 using Radio.Core.Interfaces.External;
 using Radio.Core.Interfaces.Input;
-using Radio.Infrastructure.Platform.Input;
+using Radio.Input;
 
 namespace Radio.API.Controllers;
 

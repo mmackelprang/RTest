@@ -8,10 +8,11 @@ Radio.Core            Domain interfaces, models and events. No dependencies.
 Extracted libraries   RTLSDRCore, Radio.AudioAnalysis, Radio.Metrics, Radio.Configuration,
   ▲                   Radio.Fingerprinting (each packable as NuGet, each with its own test project)
 Components            Radio.Audio.Dsp (visualization DSP), Radio.Weather (NWS), Radio.Display (panel power):
-  ▲                   carved out of Infrastructure by ARCH-3a, each on Radio.Core only, with its own tests
+  ▲                   carved out of Infrastructure by ARCH-3a, each on Radio.Core only, with its own tests;
+  ▲                   Radio.Input (encoders, SOURCE/PRESETS selectors), ARCH-3b, on Core + Configuration
 Radio.Infrastructure  SoundFlow engine wrapper, mixer, device manager; sources (SDR radio, Bluetooth,
   ▲                   file, vinyl, USB, TTS, audio file); outputs (local, Google Cast, HTTP stream);
-  │                   Bluetooth (BlueZ D-Bus / WinRT), PipeWire interop, encoders, DI wiring
+  │                   Bluetooth (BlueZ D-Bus / WinRT), PipeWire interop, DI wiring
 Radio.API             REST controllers under /api/*, SignalR hubs, /stream/audio; owns all hardware
   ▲  (HTTP + SignalR)
 Radio.Web             Blazor Server UI (Radzen); never touches hardware directly
@@ -37,6 +38,13 @@ Radio.Web             Blazor Server UI (Radzen); never touches hardware directly
   still in Infrastructure) feeds it through `IVisualizerService`. `Radio.Weather` and `Radio.Display` are
   registered by `Radio.API`'s `Program.cs` (`AddRadioWeather`, and `PanelPowerService` on Linux), and
   Infrastructure does not reference either. `Radio.AudioAnalysis` stays its own package beside `Radio.Audio.Dsp`.
+- **`Radio.Input` (`ARCH-3b`).** The rotary encoders (HID reader, decoder, config codec and verifier, action
+  router, HUD feedback, long press) and the SOURCE and PRESETS selectors. It references `Radio.Core` and
+  `Radio.Configuration` only. Its one need from the rest of Infrastructure, band switching (`RadioBandSwitch`,
+  AUD-105/AUD-108), is the contract `IRadioBandSwitch` in `Radio.Core`, which Infrastructure implements
+  (`RadioBandSwitcher`) and registers. Infrastructure references `Radio.Input`, because `AddSoundFlowAudio` still
+  calls `AddRotaryEncoders` (now in `Radio.Input`) at the same point. `Radio.Input.Tests` references
+  Infrastructure, for the production band switch the selector tests are built with.
 
 ### Audio pipeline
 

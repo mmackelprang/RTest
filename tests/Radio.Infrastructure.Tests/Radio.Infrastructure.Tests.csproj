@@ -31,6 +31,13 @@
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
+    <!-- ARCH-3b: RadioBandSwitchTests (Audio/Services) drives RadioBandSwitch with the selectors' tuner and
+         band-memory fakes, which moved to Radio.Input.Tests with the encoder tests. Compiled in here from
+         that one file rather than copied, so the two projects cannot drift apart. The types are internal,
+         so each assembly gets its own copy and nothing collides. -->
+    <Compile Include="..\Radio.Input.Tests\EncoderSelectorTestDoubles.cs" Link="Shared\EncoderSelectorTestDoubles.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <Content Include="appsettings.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
@@ -39,14 +46,6 @@
     <!-- AUD-32: the first 18 KB of "Meditating Beat.mp3" (Kevin MacLeod, freepd.com, public domain).
          Its ID3v2.2 tag is rejected by SoundFlow's SoundMetadataReader and read correctly by TagLib. -->
     <Content Include="TestData\**\*.mp3">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
-  </ItemGroup>
-  <ItemGroup>
-    <!-- ENC-17: the golden vectors are shared with tools/encoder-harness/virtual_encoder.py.
-         One artifact, two readers - that is what stops the harness and the decoder drifting. -->
-    <Content Include="..\..\tools\encoder-harness\report-vectors.json">
-      <Link>report-vectors.json</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>

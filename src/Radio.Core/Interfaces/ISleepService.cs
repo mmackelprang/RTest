@@ -47,7 +47,7 @@ public enum ConsoleWakeState
 
 /// <summary>
 /// Abstraction for sleep/standby mode management.
-/// Lives in Core so Infrastructure (e.g., RotaryEncoderActionRouter) can
+/// Lives in Core so Radio.Input (e.g., RotaryEncoderActionRouter) and Infrastructure can
 /// depend on it without referencing Radio.API.
 /// </summary>
 public interface ISleepService

@@ -200,7 +200,7 @@ firmware has not changed it.
 `report-vectors.json` holds golden frames read by **two** things:
 
 - `virtual_encoder.py --selftest`, which builds them, and
-- `tests/Radio.Infrastructure.Tests/Platform/Input/VirtualEncoderHarnessProtocolTests.cs`,
+- `tests/Radio.Input.Tests/VirtualEncoderHarnessProtocolTests.cs`,
   which decodes them with the shipped `RotaryEncoderDecoder`.
 
 One artifact, two readers: if the harness's byte layout drifts from the decoder's, one of them

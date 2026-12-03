@@ -10,7 +10,7 @@ namespace Radio.Core.Configuration;
 /// </para>
 ///
 /// <para>
-/// ⚠ <b>This is not <c>Radio.Infrastructure</c>'s action mapping and must never be derived from
+/// ⚠ <b>This is not <c>Radio.Input</c>'s action mapping and must never be derived from
 /// it.</b> Since ENC-5 the router agrees with this order on every index except <b>2</b>, where it
 /// dispatches the visualiser under an escutcheon reading PRESETS; ENC-7 closes that. A settings
 /// page that showed one of these in place of the other would be asserting something false — which

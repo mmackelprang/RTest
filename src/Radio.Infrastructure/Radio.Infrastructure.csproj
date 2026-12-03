@@ -38,10 +38,6 @@
     <PackageReference Include="SQLitePCLRaw.core" Version="3.0.3" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.0" />
     <PackageReference Include="TagLibSharp" Version="2.3.0" />
-    <!-- 2.6.x, not 2.1.0: 2.1.0's Linux "HID Manager" thread spun on its udev monitor socket — poll()
-         reported POLLIN ~34,000 times a second and the socket was never read — costing radio-api a
-         full core for its whole uptime (measured on the box 2026-10-06). 2.6.x rewrote that loop. -->
-    <PackageReference Include="HidSharp" Version="2.6.4" />
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.14" />
     <!-- Tmds.DBus for BlueZ D-Bus interop (the Linux Bluetooth service). It was conditioned on the
          net10.0 TFM, which is now the only one. -->
@@ -54,6 +50,10 @@
     <ProjectReference Include="..\Radio.Configuration\Radio.Configuration.csproj" />
     <ProjectReference Include="..\Radio.Core\Radio.Core.csproj" />
     <ProjectReference Include="..\Radio.Fingerprinting\Radio.Fingerprinting.csproj" />
+    <!-- ARCH-3b: AddSoundFlowAudio calls AddRotaryEncoders, which moved to Radio.Input with the encoder
+         code. Radio.Input references Radio.Core and Radio.Configuration only (it reaches RadioBandSwitch
+         through IRadioBandSwitch), so the edge runs one way. HidSharp moved there too. -->
+    <ProjectReference Include="..\Radio.Input\Radio.Input.csproj" />
     <ProjectReference Include="..\Radio.Metrics\Radio.Metrics.csproj" />
     <ProjectReference Include="..\RTLSDRCore\RTLSDRCore.csproj" />
   </ItemGroup>

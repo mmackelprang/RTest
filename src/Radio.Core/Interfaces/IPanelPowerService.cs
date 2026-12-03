@@ -60,7 +60,7 @@ public enum PanelPowerOffResult
 /// deep-sleep request (<c>ENC-23</c>) — and back on.
 ///
 /// <para>
-/// Lives in Core so the encoder router in <c>Radio.Infrastructure</c> can ask it, before any other
+/// Lives in Core so the encoder router in <c>Radio.Input</c> can ask it, before any other
 /// sleep gating, whether an input is spent lighting a dark panel, and so the API can request a deep
 /// sleep without referencing the Linux implementation.
 /// </para>

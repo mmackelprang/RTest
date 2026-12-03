@@ -43,6 +43,9 @@
     <!-- ARCH-3a: Program.cs registers PanelPowerService (Linux only). -->
     <ProjectReference Include="..\Radio.Display\Radio.Display.csproj" />
     <ProjectReference Include="..\Radio.Infrastructure\Radio.Infrastructure.csproj" />
+    <!-- ARCH-3b: RotaryEncoderHostedService and IntegrationsController name RotaryEncoderActionRouter.
+         Infrastructure references it too; this one is direct because Radio.API's own code uses it. -->
+    <ProjectReference Include="..\Radio.Input\Radio.Input.csproj" />
     <ProjectReference Include="..\Radio.Metrics\Radio.Metrics.csproj" />
     <!-- ARCH-3a: Program.cs calls AddRadioWeather. -->
     <ProjectReference Include="..\Radio.Weather\Radio.Weather.csproj" />
