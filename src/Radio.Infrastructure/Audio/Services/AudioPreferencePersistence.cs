@@ -6,6 +6,7 @@ using Radio.Core.Extensions;
 using Radio.Core.Interfaces.Audio;
 using Radio.Configuration.Abstractions;
 using Radio.Configuration.Models;
+using Radio.Infrastructure.Audio.SoundFlow;
 
 namespace Radio.Infrastructure.Audio.Services;
 
@@ -192,15 +193,14 @@ public class AudioPreferencePersistence : IDisposable
     }
   }
 
-  /// <summary>Minimum gain multiplier (silence).</summary>
-  public const float MinGain = 0.0f;
+  /// <summary>Minimum gain multiplier (silence). An alias of <see cref="SourceGainLimits.Min"/>.</summary>
+  public const float MinGain = SourceGainLimits.Min;
 
   /// <summary>
-  /// Maximum gain multiplier. Per-source trim for user adjustment.
-  /// Capped at 5.0 (+14 dB) for sources that need significant boost.
-  /// The LimiterModifier prevents clipping at the output stage.
+  /// Maximum gain multiplier, the cap on the per-source trim: 5.0 (+14 dB). An alias of
+  /// <see cref="SourceGainLimits.Max"/>, which the engine clamps to (ARCH-5a).
   /// </summary>
-  public const float MaxGain = 5.0f;
+  public const float MaxGain = SourceGainLimits.Max;
 
   /// <summary>
   /// Sets the gain offset for a source type and schedules persistence.
