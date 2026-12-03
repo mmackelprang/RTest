@@ -21,6 +21,12 @@ namespace Radio.Fingerprinting.Services;
 /// </remarks>
 public class SongRecRecognitionService : ISongRecRecognitionService
 {
+  /// <summary>The title a match is given when Shazam's reply names none.</summary>
+  internal const string UnknownTitle = "Unknown Title";
+
+  /// <summary>The artist a match is given when Shazam's reply names none.</summary>
+  internal const string UnknownArtist = "Unknown Artist";
+
   private readonly ILogger<SongRecRecognitionService> _logger;
   private readonly string _songRecPath;
   private readonly int _timeoutSeconds;
@@ -372,8 +378,8 @@ public class SongRecRecognitionService : ISongRecRecognitionService
     return new TrackMetadata
     {
       Id = Guid.NewGuid().ToString(),
-      Title = track.Title ?? "Unknown Title",
-      Artist = track.Subtitle ?? "Unknown Artist",
+      Title = track.Title ?? UnknownTitle,
+      Artist = track.Subtitle ?? UnknownArtist,
       Album = album,
       Genre = genre,
       ReleaseYear = releaseYear,

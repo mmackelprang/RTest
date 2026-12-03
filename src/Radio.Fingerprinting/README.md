@@ -28,4 +28,5 @@ Register services via DI in the consuming application. The host provides:
   `TrackMetadata` and `PlayHistory` tables; the package does not create them. The console's is `FingerprintDbContext`
   in `Radio.Infrastructure`.
 - `IAudioSampleProvider` — captures the audio to identify. The console's is `SoundFlowAudioTap`.
-- `ICoverArtCache` — optional; stores a match's cover art locally. Without it the recogniser's URL is kept.
+- `ICoverArtCache` — optional; stores a match's cover art locally. Without it the recogniser's URL is kept. A match
+  whose reply has no art reuses art stored earlier for the same song only through it (`TryReuse`, AUD-115).

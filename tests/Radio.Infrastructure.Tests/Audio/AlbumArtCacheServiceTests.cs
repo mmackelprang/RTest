@@ -145,6 +145,43 @@ public class AlbumArtCacheServiceTests : IDisposable
     try { File.Delete(recentFile); } catch { }
   }
 
+  /// <summary>AUD-115: a copy still in the cache is reusable, and reusing it restarts its 7-day expiry.</summary>
+  [Fact]
+  public async Task TryReuse_CachedCopy_ReturnsTrue_AndRefreshesItsRetention()
+  {
+    var url = await _service.SaveAsync(UniqueBytes(), "image/jpeg");
+    var path = _service.GetFilePath(url.Split('/').Last())!;
+    // Six days, not eight: a sweep run by a parallel test must not remove the file before TryReuse sees it.
+    File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddDays(-6));
+
+    Assert.True(_service.TryReuse(url));
+
+    // The refreshed timestamp is what pins the touch.
+    Assert.True(DateTime.UtcNow - File.GetLastWriteTimeUtc(path) < TimeSpan.FromHours(1));
+    File.Delete(path);
+  }
+
+  [Fact]
+  public async Task TryReuse_CopyNoLongerCached_ReturnsFalse()
+  {
+    var url = await _service.SaveAsync(UniqueBytes(), "image/jpeg");
+    File.Delete(_service.GetFilePath(url.Split('/').Last())!);
+
+    Assert.False(_service.TryReuse(url));
+  }
+
+  [Theory]
+  [InlineData("https://is1-ssl.mzstatic.com/image/thumb/cover.jpg/400x400cc.jpg")]
+  [InlineData("/images/default-album-art.png")]
+  [InlineData("/api/albumart/")]
+  [InlineData("/api/albumart/../appsettings.json")]
+  [InlineData("/api/albumart/..\\appsettings.json")]
+  [InlineData("")]
+  public void TryReuse_PathThatIsNotThisCachesCopy_ReturnsFalse(string servedPath)
+  {
+    Assert.False(_service.TryReuse(servedPath));
+  }
+
   [Fact]
   public void GetContentTypeFromExtension_ReturnsCorrectTypes()
   {
@@ -160,6 +197,9 @@ public class AlbumArtCacheServiceTests : IDisposable
     // Minimal JPEG-like bytes (not valid JPEG, but enough for our tests)
     return new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46 };
   }
+
+  /// <summary>Bytes no other test writes, so the content-addressed file is this test's alone.</summary>
+  private static byte[] UniqueBytes() => [0xFF, 0xD8, 0xFF, 0xE0, .. Guid.NewGuid().ToByteArray()];
 
   private static byte[] CreateTestPngBytes()
   {

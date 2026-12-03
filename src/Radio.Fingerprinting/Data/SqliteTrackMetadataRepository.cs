@@ -199,6 +199,57 @@ public sealed class SqliteTrackMetadataRepository : ITrackMetadataRepository
   }
 
   /// <inheritdoc/>
+  public async Task<IReadOnlyList<string>> FindRecentCoverArtUrlsAsync(
+    string title,
+    string artist,
+    MetadataSource source,
+    int limit,
+    CancellationToken ct = default)
+  {
+    var conn = await _dataConnection.GetConnectionAsync(ct);
+
+    // trim() with one argument strips spaces only, so the parameters are trimmed of spaces only, to compare
+    // like with like. NOCASE folds ASCII letters only. "Most recent" is compared as a time (julianday), not as
+    // text: this repository writes UpdatedAt in UTC, but SqliteFingerprintCacheRepository writes the caller's
+    // value, which can carry an offset. The text value only breaks ties.
+    //
+    // NOT EXISTS drops a URL that a row of the same source also carries under another artist: art that crossed
+    // artists is the visible sign of a row whose art was not its song's (see the interface remarks).
+    var sql = """
+      SELECT t.CoverArtUrl, MAX(julianday(t.UpdatedAt)) AS LastWritten, MAX(t.UpdatedAt) AS LastWrittenText
+      FROM TrackMetadata t
+      WHERE t.Source = @Source
+        AND t.CoverArtUrl IS NOT NULL AND t.CoverArtUrl <> ''
+        AND trim(t.Title) = @Title COLLATE NOCASE
+        AND trim(t.Artist) = @Artist COLLATE NOCASE
+        AND NOT EXISTS (
+          SELECT 1 FROM TrackMetadata o
+          WHERE o.Source = @Source
+            AND o.CoverArtUrl = t.CoverArtUrl
+            AND trim(o.Artist) <> @Artist COLLATE NOCASE)
+      GROUP BY t.CoverArtUrl
+      ORDER BY LastWritten DESC, LastWrittenText DESC
+      LIMIT @Limit
+      """;
+
+    await using var cmd = conn.CreateCommand();
+    cmd.CommandText = sql;
+    cmd.Parameters.AddWithValue("@Source", source.ToString());
+    cmd.Parameters.AddWithValue("@Title", title.Trim(' '));
+    cmd.Parameters.AddWithValue("@Artist", artist.Trim(' '));
+    cmd.Parameters.AddWithValue("@Limit", limit);
+
+    var results = new List<string>();
+    await using var reader = await cmd.ExecuteReaderAsync(ct);
+    while (await reader.ReadAsync(ct))
+    {
+      results.Add(reader.GetString(0));
+    }
+
+    return results;
+  }
+
+  /// <inheritdoc/>
   public async Task UpdateCoverArtUrlAsync(string id, string coverArtUrl, CancellationToken ct = default)
   {
     var conn = await _dataConnection.GetConnectionAsync(ct);

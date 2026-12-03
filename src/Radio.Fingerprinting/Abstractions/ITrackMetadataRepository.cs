@@ -58,6 +58,36 @@ public interface ITrackMetadataRepository
     CancellationToken ct = default);
 
   /// <summary>
+  /// The cover art URLs stored for one song, most recently written first, each URL once.
+  /// </summary>
+  /// <remarks>
+  /// A row matches when its <see cref="TrackMetadata.Source"/> is <paramref name="source"/> and its title and
+  /// artist both equal <paramref name="title"/> and <paramref name="artist"/> once surrounding spaces are
+  /// trimmed, ignoring case in the ASCII range only (a non-ASCII letter in a different case is no match). No
+  /// other normalisation: "Song" and "Song - Live" are different songs here. Rows with no URL are skipped.
+  /// <para>
+  /// A URL that any row of <paramref name="source"/> also carries under a different artist is not returned, even
+  /// for this song. A row's art can be one the source was still showing from an earlier song (the store records
+  /// where a row's title came from, not its art), and art crossing artists is the sign of that which can be
+  /// checked. The cost: art legitimately shared across artists, such as a compilation's cover, is not reused; and
+  /// once a song's art has been carried onto another artist's row, the song itself no longer gets it back from here.
+  /// </para>
+  /// </remarks>
+  /// <param name="title">The song's title.</param>
+  /// <param name="artist">The song's artist.</param>
+  /// <param name="source">Only rows recorded with this source are read.</param>
+  /// <param name="limit">The most URLs to return.</param>
+  /// <param name="ct">Cancellation token.</param>
+  /// <returns>Distinct URLs, ordered by the latest <see cref="TrackMetadata.UpdatedAt"/> among the rows carrying
+  /// each; empty when no row matches.</returns>
+  Task<IReadOnlyList<string>> FindRecentCoverArtUrlsAsync(
+    string title,
+    string artist,
+    MetadataSource source,
+    int limit,
+    CancellationToken ct = default);
+
+  /// <summary>
   /// Updates the cover art URL for existing track metadata.
   /// </summary>
   /// <param name="id">The metadata ID.</param>

@@ -3,7 +3,8 @@
 > **Phase 10 Update (March 2026):** The AcoustID/Chromaprint pipeline has been **removed entirely**.
 > SongRec (Shazam algorithm) is now the **sole recognizer** for all audio sources (radio, vinyl, USB,
 > file). The Chromaprint/fpcalc binary, AcoustID API client, and `IFingerprintService` interface have
-> been deleted. Cover art is still fetched via MusicBrainz release search + Cover Art Archive.
+> been deleted. Cover art comes from SongRec, and since #410 no longer from MusicBrainz + Cover Art Archive
+> (see "Cover art for a match" below; the Technology Stack table still lists them).
 > See the "Current Architecture" section below for the simplified pipeline.
 >
 > The historical implementation guide (phases 1-5 below) is retained for reference but no longer
@@ -117,6 +118,32 @@ known-start sources now scope duplicate suppression to the track.
 
 `UseShazamForAllSources` is no longer read (kept, not renamed — AUD-1): including art in "missing
 metadata" is what it existed to approximate, and keeping it would force calls on complete tracks.
+
+### Cover art for a match
+
+SongRec is the only art source on this path; the MusicBrainz/Cover Art Archive lookups were removed from it
+by #410 (`MetadataLookupService` survives with no callers). A match is raised with:
+
+1. **Shazam's image**, downloaded into the album-art cache (`ICoverArtCache.SaveFromUrlAsync`, on the console
+   `AlbumArtCacheService`) and published as its local `/api/albumart/…` path. If the download fails, Shazam's
+   URL is published as it is.
+2. **Otherwise, art already stored for the same song (`AUD-115`).** Some Shazam replies carry no image. Once
+   the match has passed duplicate suppression (a suppressed repeat is not raised, so it looks nothing up), the
+   service reads the `TrackMetadata` rows recorded as `Shazam` whose title and artist equal the match's
+   (trimmed, ASCII case ignored, no other normalisation). It skips any URL a `Shazam` row also carries under
+   another artist, then takes the ten newest URLs and publishes the first one the cache still holds
+   (`ICoverArtCache.TryReuse`, which also restarts that copy's 7-day expiry). Local only, no network. Each reuse
+   logs one Information line, `Reusing stored cover art for '…' by '…': /api/albumart/… (the SongRec match
+   carried none)`, and the `Identified track …` line for that match shows the reused path.
+3. **Otherwise no art.** What the panel then shows is the source's business: its own art if it has any,
+   else the placeholder.
+
+⚠ The database records where a row's title came from, not its art. On Bluetooth and the file player the play
+history keeps the art the source was showing when a match has none, so a `Shazam` row can carry another song's
+art. Step 2 drops a URL that another artist's `Shazam` row also carries. That catches carried-over art only when
+the song it came from has a `Shazam` row with it; art carried from a song whose rows are `Avrcp`, or between two
+songs by the same artist, is still reused. Step 2 does not normalise titles for the same reason it reads only `Shazam` rows: wrong art is worse than
+the placeholder.
 
 ### Technology Stack
 
