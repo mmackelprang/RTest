@@ -1,7 +1,7 @@
 using Radio.Audio.SoundFlow;
 using Xunit;
 
-namespace Radio.Infrastructure.Tests.Audio.SoundFlow;
+namespace Radio.Audio.SoundFlow.Tests;
 
 /// <summary>
 /// AUD-79: a full batch is never discarded just because the previous flush has not run yet. It used to

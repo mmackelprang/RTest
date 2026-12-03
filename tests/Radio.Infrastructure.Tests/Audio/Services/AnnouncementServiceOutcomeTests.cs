@@ -5,7 +5,7 @@ using Radio.Core.Configuration;
 using Radio.Core.Interfaces.Audio;
 using Radio.Infrastructure.Audio.Services;
 using Radio.Infrastructure.Audio.Sources.Events;
-using Radio.Infrastructure.Tests.Audio;
+using Radio.Audio.SoundFlow.Tests;
 
 namespace Radio.Infrastructure.Tests.Audio.Services;
 

@@ -4,7 +4,7 @@ using Radio.Core.Interfaces.Audio;
 using Radio.Audio.SoundFlow.Sources;
 using Xunit;
 
-namespace Radio.Infrastructure.Tests.Audio.Sources;
+namespace Radio.Audio.SoundFlow.Tests.Sources;
 
 /// <summary>
 /// Pins <see cref="AudioSourceBase.StopAsync"/>'s teardown contract.

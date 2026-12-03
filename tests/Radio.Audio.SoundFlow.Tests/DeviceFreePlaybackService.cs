@@ -5,7 +5,7 @@ using Radio.Configuration.Abstractions;
 using Radio.Core.Configuration;
 using Radio.Audio.SoundFlow;
 
-namespace Radio.Infrastructure.Tests.Audio.SoundFlow;
+namespace Radio.Audio.SoundFlow.Tests;
 
 /// <summary>
 /// Builds a real <see cref="SoundFlowPlaybackService"/> over a real

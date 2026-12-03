@@ -5,7 +5,7 @@ using Radio.Core.Configuration;
 using Radio.Audio.SoundFlow;
 using Radio.Configuration.Abstractions;
 
-namespace Radio.Infrastructure.Tests.Audio;
+namespace Radio.Audio.SoundFlow.Tests;
 
 /// <summary>
 /// Covers the debounce/coalesce behaviour of <see cref="SoundFlowDeviceManager"/>'s

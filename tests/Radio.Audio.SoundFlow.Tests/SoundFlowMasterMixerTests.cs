@@ -3,7 +3,7 @@ using Moq;
 using Radio.Core.Interfaces.Audio;
 using Radio.Audio.SoundFlow;
 
-namespace Radio.Infrastructure.Tests.Audio;
+namespace Radio.Audio.SoundFlow.Tests;
 
 /// <summary>
 /// Unit tests for the SoundFlowMasterMixer class.

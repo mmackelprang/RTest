@@ -8,7 +8,7 @@ using SoundFlow.Structs;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace Radio.Infrastructure.Tests.Audio.Diagnostics;
+namespace Radio.Audio.SoundFlow.Tests.Diagnostics;
 
 /// <summary>
 /// CI-safe tests that send known audio through the BufferedSoundGenerator pipeline

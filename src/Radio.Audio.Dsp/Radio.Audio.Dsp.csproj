@@ -15,9 +15,10 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Radio.Audio.Dsp.Tests" />
-    <!-- FmAudioDropoutDiagnosticTests (an SDR pipeline test that stays in Infrastructure.Tests)
-         constructs the internal WaveformAnalyzer directly. -->
-    <InternalsVisibleTo Include="Radio.Infrastructure.Tests" />
+    <!-- FmAudioDropoutDiagnosticTests.WaveformVisualization_CapturesZeroGaps (a BufferedSoundGenerator pipeline test)
+         constructs the internal WaveformAnalyzer directly. ARCH-6 moved it with the engine's other tests from
+         Radio.Infrastructure.Tests, whose grant this was; nothing left there needs one. -->
+    <InternalsVisibleTo Include="Radio.Audio.SoundFlow.Tests" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Radio.Core\Radio.Core.csproj" />

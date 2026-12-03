@@ -7,7 +7,7 @@ using SoundFlow.Structs;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace Radio.Infrastructure.Tests.Audio.SoundFlow;
+namespace Radio.Audio.SoundFlow.Tests;
 
 /// <summary>
 /// Diagnostic tests that simulate the full FM radio audio pipeline to detect

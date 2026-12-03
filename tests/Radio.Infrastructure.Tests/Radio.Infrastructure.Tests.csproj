@@ -41,6 +41,16 @@
          from that one file for the same reason; its types are internal, and it reaches GoogleCastOutput's
          internal test seams through Radio.Audio.Cast's InternalsVisibleTo. -->
     <Compile Include="..\Radio.Audio.Cast.Tests\CastConsoleTestHarness.cs" Link="Shared\CastConsoleTestHarness.cs" />
+    <!-- ARCH-6: the engine's tests moved to Radio.Audio.SoundFlow.Tests with these three files. Tests that stay here
+         still use them, so they are compiled in from that project rather than copied, for the same reason:
+         DeviceLessPlaybackService (AnnouncementServiceOutcomeTests, DuckingReachesTheActiveSourceTests,
+         AudioSourceBasePlayStateTests), DeviceFreePlaybackService (BluetoothAudioSourceTests,
+         AudioFileEventSourceStopReachesThePlaybackServiceTests, FilePlayerAudioSourceTests), and HotPathLint, the
+         mechanics behind the Bluetooth rows of AudioHotPathLoggingLintTests. All three are internal and build an
+         engine through its public constructors. -->
+    <Compile Include="..\Radio.Audio.SoundFlow.Tests\DeviceLessPlaybackService.cs" Link="Shared\DeviceLessPlaybackService.cs" />
+    <Compile Include="..\Radio.Audio.SoundFlow.Tests\DeviceFreePlaybackService.cs" Link="Shared\DeviceFreePlaybackService.cs" />
+    <Compile Include="..\Radio.Audio.SoundFlow.Tests\HotPathLint.cs" Link="Shared\HotPathLint.cs" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="appsettings.json">

@@ -8,7 +8,7 @@ using Radio.Core.Interfaces.Audio;
 using Radio.Audio.SoundFlow;
 using Xunit;
 
-namespace Radio.Infrastructure.Tests.Audio;
+namespace Radio.Audio.SoundFlow.Tests;
 
 /// <summary>
 /// Tests the <see cref="SoundFlowAudioEngine.SetActiveOutputAsync"/> "exactly one

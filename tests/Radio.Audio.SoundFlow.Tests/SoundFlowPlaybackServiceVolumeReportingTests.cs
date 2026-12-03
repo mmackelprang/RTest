@@ -1,6 +1,6 @@
 using Radio.Audio.SoundFlow;
 
-namespace Radio.Infrastructure.Tests.Audio.SoundFlow;
+namespace Radio.Audio.SoundFlow.Tests;
 
 /// <summary>
 /// Pins the <c>bool</c> contract AUD-2 added to <c>SetVolume</c>, <c>SetGainOffset</c>,

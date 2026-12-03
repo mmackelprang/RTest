@@ -7,7 +7,7 @@ using SoundFlow.Enums;
 using SoundFlow.Structs;
 using Xunit;
 
-namespace Radio.Infrastructure.Tests.Audio.SoundFlow;
+namespace Radio.Audio.SoundFlow.Tests;
 
 /// <summary>
 /// AUD-15: jitter-buffer priming. Playback is held — silence out, nothing consumed — until the target of
