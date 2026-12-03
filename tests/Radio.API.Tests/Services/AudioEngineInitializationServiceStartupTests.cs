@@ -378,15 +378,15 @@ public class AudioEngineInitializationServiceStartupTests
   /// is documented as "no network I/O" — it reads this file — so the bail-out
   /// paths can be exercised deterministically offline.
   /// </summary>
-  private static Radio.Infrastructure.Audio.Outputs.GoogleCastOutput BuildRealCastOutput(
+  private static Radio.Audio.Cast.GoogleCastOutput BuildRealCastOutput(
     string? cacheFilePath = null)
   {
     var options = new AudioOutputOptions();
     options.GoogleCast.CacheFilePath = cacheFilePath
       ?? Path.Combine(Path.GetTempPath(), $"cast-cache-{Guid.NewGuid():N}.json");
 
-    return new Radio.Infrastructure.Audio.Outputs.GoogleCastOutput(
-      new Mock<ILogger<Radio.Infrastructure.Audio.Outputs.GoogleCastOutput>>().Object,
+    return new Radio.Audio.Cast.GoogleCastOutput(
+      new Mock<ILogger<Radio.Audio.Cast.GoogleCastOutput>>().Object,
       Options.Create(options));
   }
 
@@ -399,11 +399,11 @@ public class AudioEngineInitializationServiceStartupTests
     var path = Path.Combine(Path.GetTempPath(), $"cast-cache-{Guid.NewGuid():N}.json");
     // Serialised through the production types so the on-disk shape can't drift
     // away from what LoadCacheAsync deserialises.
-    var cache = new Dictionary<string, Radio.Infrastructure.Audio.Outputs.CachedCastDevice>
+    var cache = new Dictionary<string, Radio.Audio.Cast.CachedCastDevice>
     {
       [deviceId] = new()
       {
-        Device = new Radio.Infrastructure.Audio.Outputs.ChromecastDeviceInfo
+        Device = new Radio.Audio.Cast.ChromecastDeviceInfo
         {
           Id = deviceId,
           FriendlyName = "Test Cast Device",
@@ -421,7 +421,7 @@ public class AudioEngineInitializationServiceStartupTests
   private static (Mock<IAudioEngine> engineMock, AudioEngineInitializationService service) BuildService(
     string? persistedOutput,
     IReadOnlyList<AudioDeviceInfo>? outputDevices = null,
-    Radio.Infrastructure.Audio.Outputs.GoogleCastOutput? castOutput = null,
+    Radio.Audio.Cast.GoogleCastOutput? castOutput = null,
     string? persistedCastDeviceId = null)
   {
     var (engineMock, service, _) = BuildServiceWithMocks(
@@ -435,7 +435,7 @@ public class AudioEngineInitializationServiceStartupTests
     Mock<IConfigurationManager> configManagerMock) BuildServiceWithMocks(
     string? persistedOutput,
     IReadOnlyList<AudioDeviceInfo>? outputDevices = null,
-    Radio.Infrastructure.Audio.Outputs.GoogleCastOutput? castOutput = null,
+    Radio.Audio.Cast.GoogleCastOutput? castOutput = null,
     string? persistedCastDeviceId = null)
   {
     var loggerMock = new Mock<ILogger<AudioEngineInitializationService>>();
@@ -488,8 +488,8 @@ public class AudioEngineInitializationServiceStartupTests
     serviceProviderMock.Setup(x => x.GetService(typeof(IConfigurationManager))).Returns(configManagerMock.Object);
     serviceProviderMock.Setup(x => x.GetService(typeof(IBluetoothService))).Returns((object?)null);
     serviceProviderMock.Setup(x => x.GetService(typeof(Radio.Infrastructure.Audio.Services.BluetoothAutoSwitchService))).Returns((object?)null);
-    serviceProviderMock.Setup(x => x.GetService(typeof(Radio.Infrastructure.Audio.Outputs.GoogleCastOutput))).Returns((object?)castOutput);
-    serviceProviderMock.Setup(x => x.GetService(typeof(Radio.Infrastructure.Audio.Outputs.HttpStreamOutput))).Returns((object?)null);
+    serviceProviderMock.Setup(x => x.GetService(typeof(Radio.Audio.Cast.GoogleCastOutput))).Returns((object?)castOutput);
+    serviceProviderMock.Setup(x => x.GetService(typeof(Radio.Audio.Cast.HttpStreamOutput))).Returns((object?)null);
 
     var service = new AudioEngineInitializationService(
       loggerMock.Object,

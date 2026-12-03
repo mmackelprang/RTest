@@ -7,7 +7,7 @@ using Radio.API.Hubs;
 using Radio.API.Services;
 using Radio.API.Tests.TestSupport;
 using Radio.Core.Interfaces.Audio;
-using Radio.Infrastructure.Audio.Outputs;
+using Radio.Audio.Cast;
 
 namespace Radio.API.Tests.Services;
 

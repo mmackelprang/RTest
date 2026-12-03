@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
+using Radio.Audio.Cast;
 using Radio.Infrastructure.Audio.Fingerprinting.Data;
 
 namespace Radio.Infrastructure.Audio.Outputs;

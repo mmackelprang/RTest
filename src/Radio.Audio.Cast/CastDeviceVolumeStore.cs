@@ -4,7 +4,7 @@ using Radio.Configuration.Abstractions;
 using Radio.Configuration.Models;
 using Radio.Core.Extensions;
 
-namespace Radio.Infrastructure.Audio.Outputs;
+namespace Radio.Audio.Cast;
 
 /// <summary>
 /// Remembers the last volume the console had for each Cast device, keyed by

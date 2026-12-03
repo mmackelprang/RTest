@@ -3,11 +3,11 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Moq;
 using Radio.Core.Configuration;
-using Radio.Infrastructure.Audio.Outputs;
+using Radio.Audio.Cast;
 using Sharpcaster.Models.ChromecastStatus;
 using Xunit;
 
-namespace Radio.Infrastructure.Tests.Audio.Outputs;
+namespace Radio.Audio.Cast.Tests;
 
 /// <summary>
 /// AUD-80: a Cast reconnect puts the speaker back at the volume the console last had for it,

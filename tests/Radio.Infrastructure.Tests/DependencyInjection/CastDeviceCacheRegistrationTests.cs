@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Radio.Core.Configuration;
 using Radio.Infrastructure.Audio.Fingerprinting.Data;
+using Radio.Audio.Cast;
 using Radio.Infrastructure.Audio.Outputs;
 using Radio.Infrastructure.DependencyInjection;
 

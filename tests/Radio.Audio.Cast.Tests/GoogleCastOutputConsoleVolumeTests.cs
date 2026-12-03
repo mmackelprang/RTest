@@ -1,10 +1,10 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Radio.Core.Interfaces.Audio;
-using Radio.Infrastructure.Audio.Outputs;
+using Radio.Audio.Cast;
 using Xunit;
 
-namespace Radio.Infrastructure.Tests.Audio.Outputs;
+namespace Radio.Audio.Cast.Tests;
 
 /// <summary>
 /// AUD-81: the console-driven SET_VOLUME / SET_MUTE paths of <see cref="GoogleCastOutput"/> —

@@ -9,7 +9,7 @@ using Radio.API.Controllers;
 using Radio.API.Models;
 using Radio.Core.Configuration;
 using Radio.Core.Interfaces.Audio;
-using Radio.Infrastructure.Audio.Outputs;
+using Radio.Audio.Cast;
 using Sharpcaster.Models;
 using Sharpcaster.Models.ChromecastStatus;
 using Xunit;

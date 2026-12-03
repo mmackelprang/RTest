@@ -9,7 +9,7 @@ using Radio.API.Services;
 using Radio.Configuration.Abstractions;
 using Radio.Core.Configuration;
 using Radio.Core.Interfaces.Audio;
-using Radio.Infrastructure.Audio.Outputs;
+using Radio.Audio.Cast;
 using Radio.Infrastructure.Audio.SoundFlow;
 
 namespace Radio.API.Tests.Services;

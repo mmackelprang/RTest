@@ -130,6 +130,43 @@ public class ShippedLogLevelsTests : IDisposable
     }, sink.Take());
   }
 
+  /// <summary>
+  /// ARCH-3c moved the Cast outputs from <c>Radio.Infrastructure.Audio.Outputs</c>, which LOG-2's
+  /// <c>Radio.Infrastructure.Audio</c> override held at Warning, to <c>Radio.Audio.Cast</c>, which would
+  /// otherwise fall under <c>Radio</c> (Information). Cast logs per connection and per stream, so the
+  /// project got its own override. Each logging category the moved code writes through is filtered
+  /// exactly as its old category is: Debug and Information dropped, Warning kept.
+  /// </summary>
+  [Theory]
+  [InlineData(false, "GoogleCastOutput")]
+  [InlineData(false, "HttpStreamOutput")]
+  [InlineData(false, "ConfigStoreCastDeviceVolumeStore")]
+  [InlineData(true, "GoogleCastOutput")]
+  [InlineData(true, "HttpStreamOutput")]
+  [InlineData(true, "ConfigStoreCastDeviceVolumeStore")]
+  public void CastOutputs_KeepTheLevelTheyHadAsInfrastructureAudio(bool withDeployOverlay, string type)
+  {
+    var config = Load(withDeployOverlay);
+    var switches = LogLevelSwitches.FromConfiguration(config);
+    var sink = new Collector();
+    using var logger = ApiLoggerConfiguration.Build(config, switches).WriteTo.Sink(sink).CreateLogger();
+
+    Assert.Equal(LogEventLevel.Warning, switches.Get("Radio.Audio.Cast")!.Level);
+    foreach (var category in new[] { "Radio.Infrastructure.Audio.Outputs." + type, "Radio.Audio.Cast." + type })
+    {
+      var log = logger.ForContext(Constants.SourceContextPropertyName, category);
+      log.Debug("debug " + category);
+      log.Information("info " + category);
+      log.Warning("warn " + category);
+    }
+
+    Assert.Equal(new[]
+    {
+      "warn Radio.Infrastructure.Audio.Outputs." + type,
+      "warn Radio.Audio.Cast." + type,
+    }, sink.Take());
+  }
+
   private sealed class Collector : ILogEventSink
   {
     private readonly List<string> _messages = new();

@@ -22,9 +22,7 @@
   </ItemGroup>
   <!-- Common packages -->
   <ItemGroup>
-    <PackageReference Include="NAudio.Lame.CrossPlatform" Version="2.2.1" />
     <PackageReference Include="SoundFlow" Version="1.4.1" />
-    <PackageReference Include="SharpCaster" Version="3.0.0" />
     <PackageReference Include="Serilog" Version="4.4.0" />
     <PackageReference Include="Serilog.Extensions.Logging" Version="8.0.0" />
     <PackageReference Include="Microsoft.Extensions.Options" Version="10.0.0" />
@@ -47,6 +45,11 @@
     <!-- ARCH-3a: AddVisualization (DependencyInjection/AudioServiceExtensions.cs) registers VisualizerService
          from here. Radio.Audio.Dsp references Radio.Core only, so the edge runs one way. -->
     <ProjectReference Include="..\Radio.Audio.Dsp\Radio.Audio.Dsp.csproj" />
+    <!-- ARCH-3c: AddAudioOutputs registers the Cast outputs, which moved to Radio.Audio.Cast (with SharpCaster
+         and NAudio.Lame, which nothing else here used); CastConsoleVolumeFollower and SoundFlowAudioEngine
+         use GoogleCastOutput, and CastDeviceCacheRepository implements its ICastDeviceCache. Radio.Audio.Cast
+         references Radio.Core, Radio.Configuration and Radio.Metrics only, so the edge runs one way. -->
+    <ProjectReference Include="..\Radio.Audio.Cast\Radio.Audio.Cast.csproj" />
     <ProjectReference Include="..\Radio.Configuration\Radio.Configuration.csproj" />
     <ProjectReference Include="..\Radio.Core\Radio.Core.csproj" />
     <ProjectReference Include="..\Radio.Fingerprinting\Radio.Fingerprinting.csproj" />

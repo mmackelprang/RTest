@@ -4,14 +4,14 @@ using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Radio.Core.Configuration;
 using Radio.Core.Interfaces.Audio;
-using Radio.Infrastructure.Audio.Outputs;
+using Radio.Audio.Cast;
 using Sharpcaster;
 using Sharpcaster.Channels;
 using Sharpcaster.Models;
 using Sharpcaster.Models.ChromecastStatus;
 using Xunit;
 
-namespace Radio.Infrastructure.Tests.Audio.Outputs;
+namespace Radio.Audio.Cast.Tests;
 
 /// <summary>
 /// AUD-81 test harness: a <see cref="GoogleCastOutput"/> connected through the real

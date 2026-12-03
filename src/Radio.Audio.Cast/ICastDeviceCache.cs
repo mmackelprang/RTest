@@ -1,4 +1,4 @@
-namespace Radio.Infrastructure.Audio.Outputs;
+namespace Radio.Audio.Cast;
 
 /// <summary>
 /// The persistent store behind <see cref="GoogleCastOutput"/>'s discovered-device cache.

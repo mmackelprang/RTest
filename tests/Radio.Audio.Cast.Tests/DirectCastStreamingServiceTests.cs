@@ -2,10 +2,10 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Radio.Core.Configuration;
 using Radio.Core.Interfaces.Audio;
-using Radio.Infrastructure.Audio.Outputs;
+using Radio.Audio.Cast;
 using Xunit;
 
-namespace Radio.Infrastructure.Tests.Audio.Outputs;
+namespace Radio.Audio.Cast.Tests;
 
 /// <summary>
 /// AUD-54 (5): <see cref="DirectCastStreamingService"/> must release its tapped-output reader

@@ -1,4 +1,4 @@
-using Radio.Infrastructure.Audio.Outputs;
+using Radio.Audio.Cast;
 
 namespace Radio.API.Services;
 
