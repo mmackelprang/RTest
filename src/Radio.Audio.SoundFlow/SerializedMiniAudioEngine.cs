@@ -2,7 +2,7 @@ using SoundFlow.Abstracts.Devices;
 using SoundFlow.Backends.MiniAudio;
 using SoundFlow.Structs;
 
-namespace Radio.Infrastructure.Audio.SoundFlow;
+namespace Radio.Audio.SoundFlow;
 
 /// <summary>
 /// A <see cref="MiniAudioEngine"/> whose native device enumeration is serialized through

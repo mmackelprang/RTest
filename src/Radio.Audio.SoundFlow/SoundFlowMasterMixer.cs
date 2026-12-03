@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Radio.Core.Interfaces.Audio;
 
-namespace Radio.Infrastructure.Audio.SoundFlow;
+namespace Radio.Audio.SoundFlow;
 
 /// <summary>
 /// SoundFlow implementation of the master audio mixer.

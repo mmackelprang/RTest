@@ -3,7 +3,7 @@ using Radio.Core.Interfaces;
 using Radio.Core.Interfaces.Audio;
 using Radio.Metrics;
 
-namespace Radio.Infrastructure.Audio.SoundFlow;
+namespace Radio.Audio.SoundFlow;
 
 /// <summary>
 /// Stream that captures mixed audio output for HTTP streaming and fingerprinting.

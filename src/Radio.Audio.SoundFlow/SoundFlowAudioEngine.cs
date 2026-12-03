@@ -12,7 +12,7 @@ using SoundFlow.Backends.MiniAudio;
 using SoundFlow.Enums;
 using SoundFlow.Structs;
 
-namespace Radio.Infrastructure.Audio.SoundFlow;
+namespace Radio.Audio.SoundFlow;
 
 // Import our local AudioEngineState to avoid collision with SoundFlow's
 using AudioEngineState = Radio.Core.Interfaces.Audio.AudioEngineState;
@@ -1185,7 +1185,7 @@ public class SoundFlowAudioEngine : IAudioEngine, IOutputTapDiagnosticsSource
 
   /// <summary>
   /// Adds a diagnostic modifier to the playback device's mixer.
-  /// Used by <see cref="Radio.Infrastructure.Audio.Diagnostics.DiagnosticCaptureService"/>
+  /// Used by <c>DiagnosticCaptureService</c> (Radio.Infrastructure)
   /// to attach capture taps during diagnostic sessions.
   /// </summary>
   internal void AddDiagnosticModifier(SoundModifier modifier)

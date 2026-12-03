@@ -9,7 +9,9 @@
        database), IOutputTapDiagnosticsSource / IOutputTapReaderDiagnostics (Radio.Core; log lines only), and
        AudioOutputBase (Radio.Core, shared with LocalAudioOutput).
        Infrastructure references this project: AddAudioOutputs still registers the outputs, and
-       CastConsoleVolumeFollower and SoundFlowAudioEngine use GoogleCastOutput. The edge runs one way. -->
+       CastConsoleVolumeFollower uses GoogleCastOutput. The edge runs one way. The engine (Radio.Audio.SoundFlow
+       since ARCH-5b) does not reference this project: its Cast tear-down reaches DisconnectAsync through Radio.Core's
+       IDisconnectableAudioOutput, which GoogleCastOutput implements. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>

@@ -1,7 +1,7 @@
 using Radio.Core.Models.Audio;
 using Radio.Fingerprinting.Models;
 
-namespace Radio.Infrastructure.Audio.Sources;
+namespace Radio.Audio.SoundFlow.Sources;
 
 /// <summary>
 /// The definition of "the audio source did not supply this field" used by the now-playing

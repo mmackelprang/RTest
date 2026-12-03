@@ -8,7 +8,7 @@ using SoundFlow.Interfaces;
 using SoundFlow.Providers;
 using SoundFlow.Structs;
 
-namespace Radio.Infrastructure.Audio.SoundFlow;
+namespace Radio.Audio.SoundFlow;
 
 /// <summary>
 /// Service that manages SoundFlow playback for audio sources.

@@ -1,6 +1,6 @@
 using SoundFlow.Abstracts;
 
-namespace Radio.Infrastructure.Audio.SoundFlow;
+namespace Radio.Audio.SoundFlow;
 
 /// <summary>
 /// Abstract base class for passthrough audio modifiers that buffer samples

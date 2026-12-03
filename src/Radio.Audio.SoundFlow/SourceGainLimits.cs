@@ -1,4 +1,4 @@
-namespace Radio.Infrastructure.Audio.SoundFlow;
+namespace Radio.Audio.SoundFlow;
 
 /// <summary>
 /// The range per-source gain is clamped to: a source's stored gain offset, its effective volume (base volume ×

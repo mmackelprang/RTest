@@ -4,7 +4,7 @@ using Radio.Core.Interfaces.Audio;
 using Radio.Core.Models.Audio;
 using Radio.Metrics;
 
-namespace Radio.Infrastructure.Audio.Sources.Primary;
+namespace Radio.Audio.SoundFlow.Sources.Primary;
 
 /// <summary>
 /// Base abstract class for primary audio sources.

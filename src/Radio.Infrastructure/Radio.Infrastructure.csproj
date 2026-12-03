@@ -46,10 +46,15 @@
          from here. Radio.Audio.Dsp references Radio.Core only, so the edge runs one way. -->
     <ProjectReference Include="..\Radio.Audio.Dsp\Radio.Audio.Dsp.csproj" />
     <!-- ARCH-3c: AddAudioOutputs registers the Cast outputs, which moved to Radio.Audio.Cast (with SharpCaster
-         and NAudio.Lame, which nothing else here used); CastConsoleVolumeFollower and SoundFlowAudioEngine
-         use GoogleCastOutput, and CastDeviceCacheRepository implements its ICastDeviceCache. Radio.Audio.Cast
+         and NAudio.Lame, which nothing else here used); CastConsoleVolumeFollower uses GoogleCastOutput (the engine
+         did too until ARCH-5b), and CastDeviceCacheRepository implements its ICastDeviceCache. Radio.Audio.Cast
          references Radio.Core, Radio.Configuration and Radio.Metrics only, so the edge runs one way. -->
     <ProjectReference Include="..\Radio.Audio.Cast\Radio.Audio.Cast.csproj" />
+    <!-- ARCH-5b: the audio engine and the source base classes moved to Radio.Audio.SoundFlow. AddSoundFlowAudio
+         still registers the engine from here, and the concrete sources, Bluetooth and the services build on it.
+         Radio.Audio.SoundFlow references Radio.Core, Radio.Configuration, Radio.Metrics and Radio.Fingerprinting
+         only, so the edge runs one way. -->
+    <ProjectReference Include="..\Radio.Audio.SoundFlow\Radio.Audio.SoundFlow.csproj" />
     <ProjectReference Include="..\Radio.Configuration\Radio.Configuration.csproj" />
     <ProjectReference Include="..\Radio.Core\Radio.Core.csproj" />
     <ProjectReference Include="..\Radio.Fingerprinting\Radio.Fingerprinting.csproj" />
