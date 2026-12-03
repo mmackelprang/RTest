@@ -11,7 +11,7 @@ yet; this dossier is the scope the owner approved.
 |---|---|---|
 | **3a** | `Radio.Audio.Dsp` (scope item 1) and Weather/Display (item 3) | Merged in [#835](https://github.com/mmackelprang/RTest/pull/835) (`f772c89`). Outcome below. |
 | **3b** | `Radio.Input` (item 2) | Merged in [#836](https://github.com/mmackelprang/RTest/pull/836) (`bc5c61a`). Its `RadioBandSwitch` edge (Why, below) is resolved by a contract; outcome below. |
-| **3c** | `Radio.Audio.Cast` (item 4) | Branch `refactor/arch-3c-cast`, PR open, not merged. The compiler found three Infrastructure edges, each covered by a contract, so the stop condition did not apply; outcome below. |
+| **3c** | `Radio.Audio.Cast` (item 4) | Branch `refactor/arch-3c-cast`, [#837](https://github.com/mmackelprang/RTest/pull/837) open, not merged. The compiler found three Infrastructure edges, each covered by a contract, so the stop condition did not apply; outcome below. |
 
 With 3c the scope is done; the row is ✅🔬 until the owner's box checks for 3a, 3b and 3c are recorded.
 
