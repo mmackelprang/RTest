@@ -16,7 +16,8 @@
          connection seam. -->
     <InternalsVisibleTo Include="Radio.API.Tests" />
     <!-- ARCH-2: the Windows Bluetooth implementation moved out of this assembly and still uses
-         SerializedMiniAudioEngine, AlbumArtCacheService.DetectMimeFromBytes and IBluetoothLoopbackCapture. -->
+         SerializedMiniAudioEngine and IBluetoothLoopbackCapture (its MIME detection is Radio.Core's public
+         ImageMimeSniffer since ARCH-5a). -->
     <InternalsVisibleTo Include="Radio.Bluetooth.Windows" />
   </ItemGroup>
   <!-- Common packages -->

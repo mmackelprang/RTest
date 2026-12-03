@@ -1,7 +1,8 @@
 namespace Radio.Infrastructure.Audio.SoundFlow;
 
 /// <summary>
-/// The range a source's effective volume (base volume × gain offset × ducking multiplier) is clamped to.
+/// The range per-source gain is clamped to: a source's stored gain offset, its effective volume (base volume ×
+/// gain offset × ducking multiplier), and, through the aliases below, the persisted per-source gain.
 /// </summary>
 /// <remarks>
 /// It lives with the engine because <see cref="SoundFlowPlaybackService"/> applies it to every player and

@@ -94,9 +94,10 @@ public class AudioSourceFactory : IAudioSourceFactory
   internal Func<IAudioSource?>? GetActiveSourceAccessor => _getActiveSource;
 
   /// <summary>
-  /// Gets the album art cache handed to every file player. Exposed for the test that pins its injection: the
-  /// parameter is optional and typed as <see cref="IAlbumArtCacheService"/> since ARCH-5a, so a missing
-  /// interface registration would leave it null and silently drop embedded file art.
+  /// Gets the album art cache handed to every file player and Bluetooth source. Exposed for the test that pins
+  /// its injection: the parameter is optional and typed as <see cref="IAlbumArtCacheService"/> since ARCH-5a, so a
+  /// missing interface registration would leave it null. File players would then drop embedded art silently;
+  /// Bluetooth sources log a warning.
   /// </summary>
   internal IAlbumArtCacheService? AlbumArtCache => _albumArtCache;
 
