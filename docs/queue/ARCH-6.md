@@ -10,7 +10,7 @@ plan neither recommended nor parked and which `ARCH-5` closed without doing (§ 
 **Scope:** the engine's own tests only. Moving the Bluetooth and SDR tests waits for slices 5d and 5c (parked), since that
 code has not left Infrastructure. No production code changes beyond `InternalsVisibleTo` grants.
 
-✅ **Shipped in [#TBD](https://github.com/mmackelprang/RTest/pull/TBD) (branch `test/arch-6-engine-tests`, from `main`
+✅ **Shipped in [#846](https://github.com/mmackelprang/RTest/pull/846) (branch `test/arch-6-engine-tests`, from `main`
 `925c3f62`). No box UAT: the change is tests, project files and docs only, and nothing is deployed.** The proof is the TRX
 accounting below, on both platforms.
 
