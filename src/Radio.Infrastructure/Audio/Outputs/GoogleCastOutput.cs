@@ -24,7 +24,7 @@ public class GoogleCastOutput : AudioOutputBase
 {
   private readonly ILogger<GoogleCastOutput> _logger;
   private readonly GoogleCastOutputOptions _options;
-  private readonly CastDeviceCacheRepository? _cacheRepository;
+  private readonly ICastDeviceCache? _cacheRepository;
   private readonly IMetricsCollector? _metricsCollector;
   private readonly ICastDeviceVolumeStore? _volumeStore;
   private ChromecastClient? _client;
@@ -621,7 +621,7 @@ public class GoogleCastOutput : AudioOutputBase
   public GoogleCastOutput(
     ILogger<GoogleCastOutput> logger,
     IOptions<AudioOutputOptions> options,
-    CastDeviceCacheRepository? cacheRepository = null,
+    ICastDeviceCache? cacheRepository = null,
     IMetricsCollector? metricsCollector = null,
     ICastDeviceVolumeStore? volumeStore = null,
     TimeProvider? timeProvider = null)

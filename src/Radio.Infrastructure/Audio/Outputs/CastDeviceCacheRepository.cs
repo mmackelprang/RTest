@@ -7,7 +7,12 @@ namespace Radio.Infrastructure.Audio.Outputs;
 /// <summary>
 /// SQLite-backed repository for caching discovered Cast devices.
 /// </summary>
-public sealed class CastDeviceCacheRepository
+/// <remarks>
+/// ARCH-3c: <c>GoogleCastOutput</c> reaches this through <see cref="ICastDeviceCache"/>. It stays in
+/// Infrastructure because the table it reads lives in the fingerprint database
+/// (<see cref="FingerprintDbContext"/>).
+/// </remarks>
+public sealed class CastDeviceCacheRepository : ICastDeviceCache
 {
   private readonly FingerprintDbContext _dbContext;
   private readonly ILogger<CastDeviceCacheRepository> _logger;

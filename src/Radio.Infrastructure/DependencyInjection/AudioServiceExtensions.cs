@@ -417,6 +417,10 @@ public static class AudioServiceExtensions
 
     // Register Cast device cache repository (singleton - shares FingerprintDbContext)
     services.AddSingleton<CastDeviceCacheRepository>();
+    // ARCH-3c: GoogleCastOutput takes the cache as ICastDeviceCache, an OPTIONAL constructor parameter.
+    // Without this forward the container would pass null and the output would fall back to its JSON
+    // file cache silently. Same singleton as above; CastDeviceCacheRegistrationTests pins it.
+    services.AddSingleton<ICastDeviceCache>(sp => sp.GetRequiredService<CastDeviceCacheRepository>());
 
     // AUD-80: per-device Cast volume memory, persisted in the config store.
     services.AddSingleton<ICastDeviceVolumeStore>(sp => new ConfigStoreCastDeviceVolumeStore(
