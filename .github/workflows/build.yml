@@ -6,7 +6,7 @@ name: Build and Test
 #     monthly-quota dependency that surfaced during the cast/BT research
 #     arc Phase 1 rollout.
 #   - This is the heaviest of the four migrated workflows: dotnet build +
-#     dotnet test across 16 test projects + Playwright browser install
+#     dotnet test across 17 test projects + Playwright browser install
 #     (--with-deps, needs apt) + NuGet pack of 5 packages. .NET 10 SDK is
 #     installed per-job via actions/setup-dotnet@v4; pwsh and Playwright
 #     system deps resolve via apt inside the ephemeral runner container.

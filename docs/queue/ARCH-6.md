@@ -93,9 +93,10 @@ Each wrinkle the brief named, and the ones the compiler found.
      Infrastructure.Tests builds without it.
 7. **Path-reading lints still find their targets.** `HotPathLint`, `PlaybackDeviceLifecycleGatingTests` and
    `NoRawMiniAudioEngineConstructionTests` walk up from the test output directory to `RadioConsole.sln`, which the new
-   project's `bin/` sits under just as Infrastructure.Tests' did. Their missing-file and count floors are unchanged
-   (`File.Exists` with the path in the message; at least 7 gated lifecycle calls). Each passes on the head and fails
-   under mutation (below).
+   project's `bin/` sits under just as Infrastructure.Tests' did. The first two keep their guards unchanged
+   (`File.Exists` with the path in the message, in both; at least 7 gated lifecycle calls). `NoRawMiniAudioEngineConstructionTests`
+   has neither a missing-file check nor a file-count floor, and never had; a missing `src/` makes it throw, not pass.
+   Each passes on the head and fails under mutation (below).
 8. **What stayed, and why** (the other half of the grep: files that mention the engine and also use Infrastructure code).
    `BluetoothAudioSourceTests`, `FilePlayerAudioSourceTests`, `SDRRadioAudioSourceFingerprintingTests`, `USBAudioSourceTests`
    (concrete sources); `AudioSourceBasePlayStateTests` (the bases' behaviour through Infrastructure's `TTSEventSource`,
@@ -157,17 +158,42 @@ are attributable one to one.
 | Radio.Audio.SoundFlow.Tests (in the full run) | 272 tests, 9 s | 272, 8 s |
 | Radio.Audio.SoundFlow.Tests alone, `--no-incremental` build | — | 1.5 s elapsed (warm build server), 8 projects, no Infrastructure |
 | ... then its tests | — | 7 s (9 s wall) |
-| `Leaves.slnf`, `--no-incremental` build | — | 3.4 s elapsed, **6 warnings** / 0 errors (was 3: the engine's own 3 `IDE0011`s, which the full-solution 32 already counts) |
+| `Leaves.slnf`, `--no-incremental` build | — | 3.4 s elapsed, **6 warnings** / 0 errors (was 3, `Radio.Core`'s `PhoneNumberNormalizer`; the added 3 are the engine's own `IDE0011`s, which the full-solution 32 already counts) |
 | `Leaves.slnf` tests | — | 33 s wall; 848 tests, all green. Cast's 31 s is most of it (`TEST-14`); the engine's 272 take 7 s |
 
 **Infrastructure.Tests does not get meaningfully faster**: the engine's tests ran in parallel with the rest and took
 under 10 s of wall time. What the move buys is the engine's tests building and running without Infrastructure: an
 engine change can be iterated on with `Leaves.slnf` or the test project alone. The gate is still `RadioConsole.sln`.
-Web, Tuner and Libraries `.slnf` builds are unchanged (8, 0 and 3 warnings, 0 errors).
+Web, Tuner and Libraries `.slnf` builds are clean (8, 0 and 3 warnings, 0 errors; the figures `ARCH-5b` recorded on Linux, though no before-run was made here).
 
 ## Pre-merge review
 
-_Pending._
+One independent reviewer (session model), read-only except for one mutation it ran and reverted, briefed to falsify.
+**No HIGH, no MEDIUM.** What it checked by running something, not only by reading:
+- It built the new project alone, `--no-incremental`: 8 projects, no Infrastructure.
+- It re-derived the TRX accounting with its own `comm`-based script, on both platforms. It found the same 272 names, no
+  mapping collisions, and the 14 other projects identical. It also confirmed that `src`, `tests` and the build files are
+  byte-identical between `29bc21c0` and `925c3f62`.
+- It re-ran mutation M1: the `GenerateAudio` row failed, and it reverted the change.
+- It removed the engine's grant to Infrastructure.Tests and built. The errors were exactly the four members the csproj
+  comment lists.
+
+From reading, it found `HotPathLint` byte-identical to the original lint from the regexes on, and all 8 rows present with
+the same arguments. The helper-usage list in the csproj comment was correct, and so were the counts here and in the queue.
+
+- **LOW** (fixed): `.github/workflows/build.yml:9` still said "16 test projects". It now says 17.
+- **LOW** (fixed): `docs/testing.md`'s Infrastructure.Tests row kept the v1.0.0 figure 2,443, which read as current. The row
+  now gives the gate-filter counts.
+- **LOW** (fixed): the `Leaves.slnf` warnings note here implied that the original 3 warnings were the engine's. They are
+  `Radio.Core`'s; the added 3 are the engine's.
+- **LOW** (fixed): Decision 7 credited all three path-reading lints with missing-file and count guards.
+  `NoRawMiniAudioEngineConstructionTests` has neither, and never had.
+- **Noted, not a finding:** inside `namespace Radio.Audio.SoundFlow.Tests`, a partly qualified `SoundFlow.X` binds to
+  `Radio.Audio.SoundFlow`, not to the SoundFlow package. This predates the change (5b's pattern), and the file-level
+  `using` directives are unaffected.
+- **Noted:** the 1.5 s and 3.4 s figures come from MSBuild's `Time Elapsed` lines; the script's own timer rounds to whole
+  seconds. The Web, Tuner and Libraries `.slnf` builds have no before-run to compare against; only that they build clean is
+  claimed.
 
 ## Not done
 
