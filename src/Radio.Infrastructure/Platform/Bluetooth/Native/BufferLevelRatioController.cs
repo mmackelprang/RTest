@@ -1,4 +1,4 @@
-namespace Radio.Infrastructure.Audio.SoundFlow;
+namespace Radio.Infrastructure.Platform.Bluetooth.Native;
 
 /// <summary>
 /// Closed-loop control for the Bluetooth input resampler's conversion ratio (AUD-15): holds the

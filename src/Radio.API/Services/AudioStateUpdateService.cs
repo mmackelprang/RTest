@@ -8,7 +8,6 @@ using Radio.API.Models;
 using Radio.Core.Interfaces.Audio;
 using Radio.Core.Interfaces.Input;
 using Radio.Core.Models.Audio;
-using Radio.Infrastructure.Audio.Fingerprinting;
 using Radio.Audio.Cast;
 using Radio.Infrastructure.Audio.Services;
 using Radio.Fingerprinting.Services;

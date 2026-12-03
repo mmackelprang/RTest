@@ -12,7 +12,6 @@ using Microsoft.Extensions.Options;
 using Radio.Core.Configuration;
 using Radio.Core.Interfaces;
 using Radio.Core.Interfaces.Audio;
-using Radio.Infrastructure.Audio;
 using Radio.Infrastructure.Audio.SoundFlow;
 using Radio.Infrastructure.Platform.Bluetooth;
 using Radio.Metrics;
@@ -29,7 +28,7 @@ internal sealed class WindowsBluetoothService : IBluetoothService, IBluetoothLoo
     private readonly Radio.Infrastructure.Audio.SoundFlow.SoundFlowDeviceManager? _deviceManager;
     private readonly IMetricsCollector? _metricsCollector;
     private readonly SoundFlowPlaybackService? _playbackService;
-    private readonly AlbumArtCacheService? _albumArtCache;
+    private readonly IAlbumArtCacheService? _albumArtCache;
     private BluetoothClient _client;
     private BluetoothRadio? _radio;
     private readonly Timer _stateTimer;
@@ -142,7 +141,7 @@ internal sealed class WindowsBluetoothService : IBluetoothService, IBluetoothLoo
         Radio.Infrastructure.Audio.SoundFlow.SoundFlowDeviceManager? deviceManager = null,
         IMetricsCollector? metricsCollector = null,
         SoundFlowPlaybackService? playbackService = null,
-        AlbumArtCacheService? albumArtCache = null)
+        IAlbumArtCacheService? albumArtCache = null)
     {
         _logger = logger;
         _options = options.Value;

@@ -1,9 +1,9 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using Radio.Infrastructure.Audio.SoundFlow;
+using Radio.Infrastructure.Platform.Bluetooth.Native;
 using Xunit;
 
-namespace Radio.Infrastructure.Tests.Audio.SoundFlow;
+namespace Radio.Infrastructure.Tests.Platform.Bluetooth.Native;
 
 /// <summary>
 /// Unit tests for <see cref="SrcVariableResampler"/> — the libsamplerate

@@ -3,7 +3,6 @@ using Radio.Fingerprinting.Events;
 using Radio.Core.Exceptions;
 using Radio.Core.Interfaces.Audio;
 using Radio.Core.Models.Audio;
-using Radio.Infrastructure.Audio.Fingerprinting;
 using Radio.Infrastructure.Audio.SoundFlow;
 using Radio.Metrics;
 using Radio.Fingerprinting.Services;

@@ -179,3 +179,32 @@ above.
 7. Are `Radio.Tuner.Sdr` / `Radio.Bluetooth` acceptable as new log-switch names, given the research scripts
    and DevTray habits built on the old ones?
 8. `ARCH-4` (#838): ruling on moving the 25 recognition types instead of mirroring them behind adapters.
+
+## 6. Step 5.0 results (2026-12-03, measured on the 5a branch)
+
+Measured on `refactor/arch-5a-seams` (`3ec8d07`, on `main` `81db223`). The 5a seams are in, so these numbers
+describe the tree 5b would start from.
+
+| | Windows | Linux (WSL) |
+|---|---|---|
+| `RadioConsole.sln` Release `--no-incremental` | 34 s, 32/0 | 20 s, 32/0 |
+| `Radio.Infrastructure` alone, `--no-incremental` (warm compiler server) | 2.5–4.5 s | — |
+| `Radio.Infrastructure.Tests` (gate filter) | 1 m 41 s, 1,927 tests | 47 s, 1,927 tests |
+
+Infrastructure.Tests is where `ARCH-3` left it (Windows 1 m 39 s, Linux 46–48 s). Whole-solution builds remain
+small next to the test run, as § 4 expected.
+
+**L1 compiles alone after 5a (compiler, not text).** A scratch project with `GenerateDocumentationFile` built the
+20 L1 files (§ 2d's 19 plus the new `SourceGainLimits`: `Audio/SoundFlow` minus `SDRSoundGenerator`, plus `AudioSourceBase`, `SourceMetadataPrecedence`,
+`PrimaryAudioSourceBase`, `USBAudioSourceBase`, `EventAudioSourceBase`) against Core, Configuration, Metrics,
+Fingerprinting, Cast and SoundFlow only: **0 errors**. No Services, Bluetooth, RTLSDRCore or Dsp reference is
+needed, so both real cycles of § 2 are broken. The engine still names `Radio.Audio.Cast` (§ 2a; 5a step 5,
+deferred to 5b).
+
+**Two cref-only edges remain** (warnings CS1574, not errors):
+- `SoundFlowAudioEngine.cs:1186` → `DiagnosticCaptureService`, already in § 2a.
+- `USBAudioSourceBase.cs:541` → `BluetoothAudioSource`. **Not in § 2**; a doc link from L1 up to the Bluetooth
+  source. It does not affect compilation, and 5b would turn both into `<c>`. Recorded here rather than stopping,
+  since § 3's stop rule is about compile edges.
+
+L2a, L2b and the host remainder were not re-probed: their carves are parked.

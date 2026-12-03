@@ -37,7 +37,7 @@ public class AudioHotPathLoggingLintTests
     { "src/Radio.Infrastructure/Audio/SoundFlow/BufferedSoundGenerator.cs", "private void CompensateClockDrift(int channels)", true },
     { "src/Radio.Infrastructure/Audio/SoundFlow/BufferedSoundGenerator.cs", "private void ApplyCrossfadeFloat(int startPos, int rampLength)", true },
     // LOG-8: called from OnProcess for every buffer when the input resampler is on (the default).
-    { "src/Radio.Infrastructure/Audio/SoundFlow/SrcVariableResampler.cs", "public unsafe int Process(ReadOnlySpan<float> input, Span<float> output)", false },
+    { "src/Radio.Infrastructure/Platform/Bluetooth/Native/SrcVariableResampler.cs", "public unsafe int Process(ReadOnlySpan<float> input, Span<float> output)", false },
   };
 
   // A logger call, a Serilog static, console/debug/trace output, message formatting, a wall-clock or

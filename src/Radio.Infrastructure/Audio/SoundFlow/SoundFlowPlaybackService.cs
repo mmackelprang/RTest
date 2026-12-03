@@ -1,6 +1,5 @@
 using Microsoft.Extensions.Logging;
 using Radio.Core.Extensions;
-using Radio.Infrastructure.Audio.Services;
 using SoundFlow.Abstracts;
 using SoundFlow.Abstracts.Devices;
 using SoundFlow.Components;
@@ -149,7 +148,7 @@ public class SoundFlowPlaybackService : IDisposable
         gainOffset = _gainOffsets.GetValueOrDefault(sourceId, 1.0f);
         fileDuckMult = _duckingMultipliers.GetValueOrDefault(sourceId, 1.0f);
       }
-      soundPlayer.Volume = Math.Clamp(volume * gainOffset * fileDuckMult, AudioPreferencePersistence.MinGain, AudioPreferencePersistence.MaxGain);
+      soundPlayer.Volume = Math.Clamp(volume * gainOffset * fileDuckMult, SourceGainLimits.Min, SourceGainLimits.Max);
       _logger.LogDebug("PlayFileAsync: SoundPlayer created, Volume: {Volume}, GainOffset: {Gain}", volume, gainOffset);
 
       // Add to the playback device's mixer
@@ -284,7 +283,7 @@ public class SoundFlowPlaybackService : IDisposable
         streamGainOffset = _gainOffsets.GetValueOrDefault(sourceId, 1.0f);
         streamDuckMult = _duckingMultipliers.GetValueOrDefault(sourceId, 1.0f);
       }
-      soundPlayer.Volume = Math.Clamp(volume * streamGainOffset * streamDuckMult, AudioPreferencePersistence.MinGain, AudioPreferencePersistence.MaxGain);
+      soundPlayer.Volume = Math.Clamp(volume * streamGainOffset * streamDuckMult, SourceGainLimits.Min, SourceGainLimits.Max);
 
       // Add to the playback device's mixer
       playbackDevice.MasterMixer.AddComponent(soundPlayer);
@@ -356,7 +355,7 @@ public class SoundFlowPlaybackService : IDisposable
         dpGainOffset = _gainOffsets.GetValueOrDefault(sourceId, 1.0f);
         dpDuckMult = _duckingMultipliers.GetValueOrDefault(sourceId, 1.0f);
       }
-      soundPlayer.Volume = Math.Clamp(volume * dpGainOffset * dpDuckMult, AudioPreferencePersistence.MinGain, AudioPreferencePersistence.MaxGain);
+      soundPlayer.Volume = Math.Clamp(volume * dpGainOffset * dpDuckMult, SourceGainLimits.Min, SourceGainLimits.Max);
 
       // Add to the playback device's mixer
       playbackDevice.MasterMixer.AddComponent(soundPlayer);
@@ -426,7 +425,7 @@ public class SoundFlowPlaybackService : IDisposable
         compGainOffset = _gainOffsets.GetValueOrDefault(sourceId, 1.0f);
         compDuckMult = _duckingMultipliers.GetValueOrDefault(sourceId, 1.0f);
       }
-      component.Volume = Math.Clamp(volume * compGainOffset * compDuckMult, AudioPreferencePersistence.MinGain, AudioPreferencePersistence.MaxGain);
+      component.Volume = Math.Clamp(volume * compGainOffset * compDuckMult, SourceGainLimits.Min, SourceGainLimits.Max);
 
       // Add to the playback device's mixer
       var generatorId = (component as BufferedSoundGenerator<float>)?.GeneratorId;
@@ -710,7 +709,7 @@ public class SoundFlowPlaybackService : IDisposable
   /// </summary>
   /// <param name="sourceId">The source identifier.</param>
   /// <param name="gainOffset">
-  /// Gain offset, clamped to <c>AudioPreferencePersistence.MinGain</c>..<c>MaxGain</c> — currently
+  /// Gain offset, clamped to <see cref="SourceGainLimits.Min"/>..<see cref="SourceGainLimits.Max"/> — currently
   /// <b>0.0 to 5.0</b>, where 1.0 = unity/0dB. (This doc said "0.0 to 2.0" until AUD-2; the constant
   /// has been 5.0f since the migration note at AudioPreferencePersistence.cs:264.)
   /// </param>
@@ -724,7 +723,7 @@ public class SoundFlowPlaybackService : IDisposable
 
     lock (_playersLock)
     {
-      gainOffset = Math.Clamp(gainOffset, AudioPreferencePersistence.MinGain, AudioPreferencePersistence.MaxGain);
+      gainOffset = Math.Clamp(gainOffset, SourceGainLimits.Min, SourceGainLimits.Max);
       _gainOffsets[sourceId] = gainOffset;
       var applied = ApplyEffectiveVolume(sourceId);
 
@@ -872,7 +871,7 @@ public class SoundFlowPlaybackService : IDisposable
     var gainOffset = _gainOffsets.GetValueOrDefault(sourceId, 1.0f);
     var duckMult = _duckingMultipliers.GetValueOrDefault(sourceId, 1.0f);
     var effective = Math.Clamp(baseVol * gainOffset * duckMult,
-      AudioPreferencePersistence.MinGain, AudioPreferencePersistence.MaxGain);
+      SourceGainLimits.Min, SourceGainLimits.Max);
 
     var applied = false;
 

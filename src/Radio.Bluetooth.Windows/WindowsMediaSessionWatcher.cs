@@ -1,7 +1,8 @@
 using System.Runtime.Versioning;
 using Microsoft.Extensions.Logging;
+using Radio.Core.Interfaces;
 using Radio.Core.Interfaces.Audio;
-using Radio.Infrastructure.Audio;
+using Radio.Core.Utilities;
 using Windows.Media.Control;
 using Windows.Storage.Streams;
 
@@ -16,7 +17,7 @@ namespace Radio.Bluetooth.Windows;
 internal sealed class WindowsMediaSessionWatcher : IDisposable
 {
   private readonly ILogger _logger;
-  private readonly AlbumArtCacheService? _albumArtCache;
+  private readonly IAlbumArtCacheService? _albumArtCache;
   private GlobalSystemMediaTransportControlsSessionManager? _sessionManager;
   private GlobalSystemMediaTransportControlsSession? _currentSession;
   private bool _disposed;
@@ -30,7 +31,7 @@ internal sealed class WindowsMediaSessionWatcher : IDisposable
   /// <summary>Fired when playback position changes.</summary>
   public event EventHandler<TimeSpan>? PositionChanged;
 
-  public WindowsMediaSessionWatcher(ILogger logger, AlbumArtCacheService? albumArtCache = null)
+  public WindowsMediaSessionWatcher(ILogger logger, IAlbumArtCacheService? albumArtCache = null)
   {
     _logger = logger;
     _albumArtCache = albumArtCache;
@@ -248,7 +249,7 @@ internal sealed class WindowsMediaSessionWatcher : IDisposable
       }
 
       // Detect MIME type from magic bytes
-      var mime = AlbumArtCacheService.DetectMimeFromBytes(bytes) ?? "image/jpeg";
+      var mime = ImageMimeSniffer.Detect(bytes) ?? "image/jpeg";
 
       // Prefer file cache (produces HTTP URL for Cast devices)
       if (_albumArtCache != null)

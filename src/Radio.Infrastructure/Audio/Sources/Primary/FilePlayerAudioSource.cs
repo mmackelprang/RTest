@@ -5,7 +5,6 @@ using Radio.Fingerprinting.Events;
 using Radio.Core.Interfaces;
 using Radio.Core.Interfaces.Audio;
 using Radio.Core.Models.Audio;
-using Radio.Infrastructure.Audio.Fingerprinting;
 using Radio.Infrastructure.Audio.Services;
 using Radio.Infrastructure.Audio.SoundFlow;
 using Radio.Configuration.Abstractions;
@@ -31,7 +30,7 @@ public class FilePlayerAudioSource : PrimaryAudioSourceBase, IPlayQueue
   private readonly BackgroundIdentificationService? _identificationService;
   private readonly SoundFlowPlaybackService? _playbackService;
   private readonly IConfigurationManager? _configurationManager;
-  private readonly AlbumArtCacheService? _albumArtCache;
+  private readonly IAlbumArtCacheService? _albumArtCache;
   private readonly string _rootDir;
   private readonly Dictionary<string, object> _metadata = new();
   private readonly HashSet<string> _errorFiles = new();
@@ -109,7 +108,7 @@ public class FilePlayerAudioSource : PrimaryAudioSourceBase, IPlayQueue
     IMetricsCollector? metricsCollector = null,
     SoundFlowPlaybackService? playbackService = null,
     IConfigurationManager? configurationManager = null,
-    AlbumArtCacheService? albumArtCache = null,
+    IAlbumArtCacheService? albumArtCache = null,
     IOptionsMonitor<FingerprintingOptions>? fingerprintingOptions = null,
     Func<IAudioSource?>? getActiveSource = null)
     : base(logger, metricsCollector, getActiveSource)
