@@ -1357,6 +1357,19 @@ instead of referencing Infrastructure. **Not renamed to `Radio.Recognition`**: t
 prefix with its own override, and a package's public name is chosen when a second app consumes it. When `ARCH-5`
 carves the sources out, the Bluetooth, SDR, file and USB sources will reference `Radio.Fingerprinting`, as they use
 `TrackMetadata` and the identification events today through Infrastructure (`ARCH-4` dossier).
+**Amended 2026-12-03 (`ARCH-5b`):** the engine is `Radio.Audio.SoundFlow`, carved before (and without)
+`Radio.Audio.Abstractions`: the audio contracts stay in `Radio.Core`, and every carve compiles against them
+(`ARCH-5` plan § 3, 5f parked). It holds `Audio/SoundFlow` minus `SDRSoundGenerator` (the tuner's), plus the source
+base classes, which every concrete source and Bluetooth build on; the concrete sources stay in Infrastructure.
+Compiled alone after `ARCH-5a`'s seams it needed Core, Configuration, Metrics and Fingerprinting, and one edge
+into `Radio.Audio.Cast`: the Cast tear-down testing for `GoogleCastOutput` to call `DisconnectAsync`. That edge is
+a one-method contract, `IDisconnectableAudioOutput` in `Radio.Core`, which `GoogleCastOutput` implements with its
+existing method; the owner had not answered the plan's question on it, and the coordinator chose the contract.
+Registration stays in Infrastructure's `AddSoundFlowAudio`, unchanged. Two `internal virtual` members of
+`PrimaryAudioSourceBase` are overridden across the new boundary, through `InternalsVisibleTo`, and a test pins
+that the overrides keep the base's slot. The engine's Information carve-out
+(`Radio.Infrastructure.Audio.SoundFlow`) became `Radio.Audio.SoundFlow`, same level. The engine's tests stay in
+`Radio.Infrastructure.Tests` until `ARCH-5e` (`ARCH-5` dossier, § 5b).
 
 **Context:** Measured 2026-12-02 on `main` `c94c493`. ⚠ **The figures are line counts and `using` /
 namespace matching, not a compiler dependency graph.** They say where code sits and which folders name

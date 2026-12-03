@@ -6,7 +6,8 @@ block with underrun + drift-compensation event rates plus an estimated clock-ske
 in parts-per-million.
 
 Matches two journal line shapes produced by
-src/Radio.Infrastructure/Audio/SoundFlow/BufferedSoundGenerator.cs:
+src/Radio.Audio.SoundFlow/BufferedSoundGenerator.cs (in Radio.Infrastructure until ARCH-5b;
+the lines log under their owner's category, which did not change):
 
   ⚠️ Buffer underrun (<Type>): <N> underruns, <M> zero samples in last <T>s
     (buffer: <buffered>/<capacity>, total underruns: <total>)

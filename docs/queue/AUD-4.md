@@ -1,6 +1,9 @@
 # AUD-4 — Unify the two source-removal layers, and rename `SoundFlowMasterMixer` — it is not a mixer.
 
 > Queue dossier for row **`AUD-4`** of [`BUILDER_QUEUE.md`](../BUILDER_QUEUE.md).
+>
+> ⚠ **`ARCH-5b` (2026-12-03): the engine files cited below moved** from `src/Radio.Infrastructure/Audio/SoundFlow/` to
+> `src/Radio.Audio.SoundFlow/` (namespace `Radio.Audio.SoundFlow`). Paths and line numbers here are as recorded.
 > The detail below was moved verbatim out of that row's Item cell on 2026-09-06; only
 > whitespace, the table's `\|` escapes and docs-relative link prefixes changed.
 >

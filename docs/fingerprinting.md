@@ -852,8 +852,8 @@ Implementation:
 - Resample from playback rate (e.g., 44100 Hz) to Chromaprint rate (11025 Hz)
 
 Reference existing SoundFlow code in:
-- src/Radio.Infrastructure/Audio/SoundFlow/TappedOutputStream.cs
-- src/Radio.Infrastructure/Audio/SoundFlow/SoundFlowMasterMixer.cs
+- src/Radio.Audio.SoundFlow/TappedOutputStream.cs
+- src/Radio.Audio.SoundFlow/SoundFlowMasterMixer.cs
 ```
 
 ### Step 4.3: Implement Source-Specific Providers

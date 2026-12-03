@@ -2,6 +2,9 @@
 
 [← Builder Queue index](../BUILDER_QUEUE.md)
 
+> ⚠ **`ARCH-5b` (2026-12-03): the engine files cited below moved** from `src/Radio.Infrastructure/Audio/SoundFlow/` to
+> `src/Radio.Audio.SoundFlow/` (namespace `Radio.Audio.SoundFlow`). Paths and line numbers here are as recorded.
+
 🟢 **P3, log noise only.** Filed 2026-10-01 by the batch D Builder (the Cast arc), from the `AUD-54` box UAT. **The Warning is MEASURED in the box's file sink; the mechanism below is read from code** (`main` at `45a220e`).
 
 ## What is logged (MEASURED)

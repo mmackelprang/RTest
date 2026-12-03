@@ -63,8 +63,9 @@ on Windows or Linux.
 
 ## Architecture
 
-The solution is layered. `Radio.Core` holds the domain interfaces and models. `Radio.Infrastructure` wraps the
-SoundFlow audio engine and supplies the sources, outputs, Bluetooth, Cast and platform integrations. `Radio.API`
+The solution is layered. `Radio.Core` holds the domain interfaces and models. `Radio.Audio.SoundFlow` wraps the
+SoundFlow audio engine, and `Radio.Infrastructure` supplies the sources, the local output, Bluetooth and platform
+integrations; Cast is `Radio.Audio.Cast`. `Radio.API`
 is the REST and SignalR service that owns all audio hardware. `Radio.Web` is the Blazor Server UI, which talks to
 the API over HTTP and SignalR. Five reusable libraries are packable as NuGet packages: `RTLSDRCore`,
 `Radio.AudioAnalysis`, `Radio.Metrics`, `Radio.Configuration` and `Radio.Fingerprinting`. Every source feeds one

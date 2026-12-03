@@ -11,9 +11,12 @@ Components            Radio.Audio.Dsp (visualization DSP), Radio.Weather (NWS), 
   ▲                   carved out of Infrastructure by ARCH-3a, each on Radio.Core only, with its own tests;
   ▲                   Radio.Input (encoders, SOURCE/PRESETS selectors), ARCH-3b, on Core + Configuration;
   ▲                   Radio.Audio.Cast (Google Cast, HTTP MP3 stream), ARCH-3c, on Core + Configuration + Metrics
-Radio.Infrastructure  SoundFlow engine wrapper, mixer, device manager; sources (SDR radio, Bluetooth,
-  ▲                   file, vinyl, USB, TTS, audio file); the local output; the Cast volume follower;
-  │                   Bluetooth (BlueZ D-Bus / WinRT), PipeWire interop, DI wiring
+Radio.Audio.SoundFlow The audio engine: SoundFlow wrapper, mixer, device manager, playback service, generators,
+  ▲                   modifiers, output tap, and the source base classes; ARCH-5b, on Core + Configuration +
+  ▲                   Metrics + Fingerprinting
+Radio.Infrastructure  The concrete sources (SDR radio, Bluetooth, file, vinyl, USB, TTS, audio file); the local
+  ▲                   output; the audio services; the Cast volume follower; Bluetooth (BlueZ D-Bus; WinRT is
+  │                   Radio.Bluetooth.Windows), PipeWire interop, DI wiring
 Radio.API             REST controllers under /api/*, SignalR hubs, /stream/audio; owns all hardware
   ▲  (HTTP + SignalR)
 Radio.Web             Blazor Server UI (Radzen); never touches hardware directly
@@ -36,7 +39,7 @@ Radio.Web             Blazor Server UI (Radzen); never touches hardware directly
   Windows.
 - **Carved components (`ARCH-3a`).** `Radio.Audio.Dsp` holds the visualization DSP; Infrastructure references
   it, because `AddVisualization` registers `VisualizerService` and the SoundFlow tap (`VisualizationTapModifier`,
-  still in Infrastructure) feeds it through `IVisualizerService`. `Radio.Weather` and `Radio.Display` are
+  in `Radio.Audio.SoundFlow` since `ARCH-5b`) feeds it through `IVisualizerService`. `Radio.Weather` and `Radio.Display` are
   registered by `Radio.API`'s `Program.cs` (`AddRadioWeather`, and `PanelPowerService` on Linux), and
   Infrastructure does not reference either. `Radio.AudioAnalysis` stays its own package beside `Radio.Audio.Dsp`.
 - **`Radio.Input` (`ARCH-3b`).** The rotary encoders (HID reader, decoder, config codec and verifier, action
@@ -55,8 +58,18 @@ Radio.Web             Blazor Server UI (Radzen); never touches hardware directly
   database), and `IOutputTapDiagnosticsSource` / `IOutputTapReaderDiagnostics` (`Radio.Core`, implemented by the
   engine and its tap reader; log lines only). `AudioOutputBase` moved to `Radio.Core`, since `LocalAudioOutput`
   (still in Infrastructure) shares it. Infrastructure references `Radio.Audio.Cast`: `AddAudioOutputs` registers
-  the outputs as before, and `CastConsoleVolumeFollower` (AUD-81, which listens to the SoundFlow mixer) and the
-  engine use `GoogleCastOutput`. `Radio.Audio.Cast.Tests` references `Radio.Audio.Cast` only.
+  the outputs as before, and `CastConsoleVolumeFollower` (AUD-81, which listens to the SoundFlow mixer) uses
+  `GoogleCastOutput`. The engine did too until `ARCH-5b`; it now reaches `DisconnectAsync` through
+  `IDisconnectableAudioOutput` (`Radio.Core`). `Radio.Audio.Cast.Tests` references `Radio.Audio.Cast` only.
+- **`Radio.Audio.SoundFlow` (`ARCH-5b`).** The engine: `SoundFlowAudioEngine`, `SoundFlowDeviceManager`,
+  `SoundFlowMasterMixer`, `SoundFlowPlaybackService`, `BufferedSoundGenerator`, `SineToneGenerator`, the balance,
+  limiter and tap modifiers, `TappedOutputStream`, `SerializedMiniAudioEngine` and `NativeAudioDeviceGate`,
+  `SourceGainLimits`, and the source base classes (`Sources/`). It references `Radio.Core`, `Radio.Configuration`,
+  `Radio.Metrics` and `Radio.Fingerprinting` only. `SDRSoundGenerator` and every concrete source stayed in
+  Infrastructure, which references the engine and still registers it in `AddSoundFlowAudio`, unchanged.
+  `InternalsVisibleTo` Infrastructure (the sources override two `internal virtual` members of
+  `PrimaryAudioSourceBase`), `Radio.Bluetooth.Windows` and `Radio.Infrastructure.Tests`, which holds the engine's
+  tests until `ARCH-5e`. Logger categories `Radio.Audio.SoundFlow.*`, at Information as before.
 
 ### Audio pipeline
 
