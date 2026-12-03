@@ -2,7 +2,7 @@
 
 [← Builder Queue index](../BUILDER_QUEUE.md)
 
-🔒 **Filed 2026-12-02** with [ADR-037](../decisions/DECISION-LOG.md). Depends on [`ARCH-4`](ARCH-4.md). This
+🔒 **Filed 2026-12-02** with [ADR-037](../decisions/DECISION-LOG.md). Depends on [`ARCH-4`](../../archive/queue/ARCH-4.md). This
 dossier is the scope the owner approved. **Highest risk of the five.**
 
 📝 **2026-12-03: the plan is in [ARCH-5-plan.md](ARCH-5-plan.md).** It re-scopes the row: do the

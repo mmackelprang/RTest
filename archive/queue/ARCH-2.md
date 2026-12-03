@@ -1,8 +1,8 @@
 # `ARCH-2` — Windows Bluetooth in its own project; Infrastructure single-TFM
 
-[← Builder Queue index](../BUILDER_QUEUE.md)
+[← Builder Queue index](../../docs/BUILDER_QUEUE.md)
 
-**Filed 2026-12-02** with [ADR-037](../decisions/DECISION-LOG.md). Depends on [`ARCH-1`](../../archive/queue/ARCH-1.md). No plan;
+**Filed 2026-12-02** with [ADR-037](../../docs/decisions/DECISION-LOG.md). Depends on [`ARCH-1`](ARCH-1.md). No plan;
 this dossier is the scope the owner approved. Outcome at the end.
 
 ## Why
@@ -43,6 +43,8 @@ between the 46-warning Windows baseline and the 32-warning Linux one in `CLAUDE.
 new baseline is in `CLAUDE.md`, and both platforms' gates are green at their (new) baselines.
 
 ## Outcome (2026-12-02)
+
+✅ **Closed 2026-12-03: the last box check passed (§ Box check, at the end); row archived.** *(Was ✅🔬 until then:)*
 
 ✅🔬 **Shipped in [#834](https://github.com/mmackelprang/RTest/pull/834); deployed 2026-12-02 (box on `5cff831`).
 Owner box checks passed except a phone connecting and playing, still outstanding (§ Box check, at the end).**
@@ -198,3 +200,8 @@ console.
   which is expected straight after the restart.
 - ⚠ **Outstanding (owner): a phone actually connects and plays through the console.** Until that is recorded the row
   stays ✅🔬.
+
+**Closed 2026-12-03: ✅ a phone connects and plays.** This was recorded by the owner's ARCH-5a live UAT on `39c9b23`,
+which contains this row's `5cff831`. The deploy restart dropped Bluetooth, so the phone reconnected before that
+check's 5+ minutes of A2DP playback. Play history on the box shows Bluetooth plays at 08:54–08:55 with `Avrcp`
+metadata. Row archived.

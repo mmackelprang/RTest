@@ -1,9 +1,11 @@
 # `ARCH-4` — make Recognition standalone
 
-[← Builder Queue index](../BUILDER_QUEUE.md)
+[← Builder Queue index](../../docs/BUILDER_QUEUE.md)
 
-🔒 **Filed 2026-12-02** with [ADR-037](../decisions/DECISION-LOG.md). Depends on [`ARCH-3`](ARCH-3.md). No plan
+🔒 **Filed 2026-12-02** with [ADR-037](../../docs/decisions/DECISION-LOG.md). Depends on [`ARCH-3`](../../docs/queue/ARCH-3.md). No plan
 yet; this dossier is the scope the owner approved.
+
+✅ **Shipped and closed 2026-12-03:** merged by the owner as `7282211` ([#838](https://github.com/mmackelprang/RTest/pull/838)), deployed and verified the same day, box checks passed (§ Box check, at the end). *(The 🚧 line below is history.)*
 
 🚧 **Built 2026-12-02** on `refactor/arch-4-recognition` ([#838](https://github.com/mmackelprang/RTest/pull/838); open, not merged, not deployed, the box not touched; becomes ✅🔬 on merge).
 `Radio.Fingerprinting` no longer references `Radio.Core`, and its tests no longer reference `Radio.Infrastructure`.
@@ -17,7 +19,7 @@ for **one type**: `FingerprintDbContext` (`src/Radio.Infrastructure/Audio/Finger
 `IFingerprintDataConnection` implementation the SQLite repository tests open, in 5 files. Five more files
 import `Radio.Infrastructure.Audio.Fingerprinting`, whose only type is `SoundFlowAudioTap`, and use nothing
 from it. The repositories and services under test already live in `Radio.Fingerprinting`
-([`ARCH-1`](../../archive/queue/ARCH-1.md) § Test-project references, corrected by its pre-merge review). So the edge is small,
+([`ARCH-1`](ARCH-1.md) § Test-project references, corrected by its pre-merge review). So the edge is small,
 but the package still needs `Radio.Core` to build and the console's Infrastructure to be tested.
 
 ## Scope
@@ -271,3 +273,17 @@ moved, namespace and `using`s only; no reflection, JSON, SignalR or OpenAPI name
 5. Bluetooth: a phone track shows its AVRCP title and artist (not SongRec's); art still fills from recognition where
    AVRCP has none (AUD-1, AUD-17).
 6. `curl -s http://radio:5000/api/system/logging/levels` still lists `Radio.Fingerprinting` at its configured level.
+
+### Box check (2026-12-03, box on `39c9b23`, which contains this row's `7282211`)
+
+✅ **Passed; row archived.**
+
+- **Owner, manually:** song recognition, file playback and casting work.
+- **Read off the box after that** (items 2–6 above; the deploy's SHA verification covers item 1):
+  - **Play history:** new entries for a local file (Cheap Trick: `FileTag` metadata, cover art
+    `/api/albumart/…`) and Bluetooth plays.
+  - **Bluetooth:** Def Leppard shows `metadataSource` `Avrcp` (the phone's title and artist kept),
+    `identificationConfidence` 0.8 (SongRec matched it) and cover art from the cache (`/api/albumart/…`), so
+    AUD-1's precedence holds and recognition still fills the art.
+  - **Logging:** `GET /api/system/logging/levels` shows `Radio.Fingerprinting` at `Information`, as configured.
+- **Owner, ARCH-5a's live UAT the same day:** Bluetooth track art appears.
