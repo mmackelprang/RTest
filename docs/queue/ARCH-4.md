@@ -5,7 +5,7 @@
 🔒 **Filed 2026-12-02** with [ADR-037](../decisions/DECISION-LOG.md). Depends on [`ARCH-3`](ARCH-3.md). No plan
 yet; this dossier is the scope the owner approved.
 
-🚧 **Built 2026-12-02** on `refactor/arch-4-recognition` (one PR; open, not merged, not deployed, the box not touched; becomes ✅🔬 on merge).
+🚧 **Built 2026-12-02** on `refactor/arch-4-recognition` ([#838](https://github.com/mmackelprang/RTest/pull/838); open, not merged, not deployed, the box not touched; becomes ✅🔬 on merge).
 `Radio.Fingerprinting` no longer references `Radio.Core`, and its tests no longer reference `Radio.Infrastructure`.
 Not renamed. See [Outcome](#outcome).
 
