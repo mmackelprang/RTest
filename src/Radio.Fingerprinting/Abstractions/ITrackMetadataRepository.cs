@@ -69,7 +69,8 @@ public interface ITrackMetadataRepository
   /// A URL that any row of <paramref name="source"/> also carries under a different artist is not returned, even
   /// for this song. A row's art can be one the source was still showing from an earlier song (the store records
   /// where a row's title came from, not its art), and art crossing artists is the sign of that which can be
-  /// checked. The cost: art legitimately shared across artists, such as a compilation's cover, is not reused.
+  /// checked. The cost: art legitimately shared across artists, such as a compilation's cover, is not reused; and
+  /// once a song's art has been carried onto another artist's row, the song itself no longer gets it back from here.
   /// </para>
   /// </remarks>
   /// <param name="title">The song's title.</param>

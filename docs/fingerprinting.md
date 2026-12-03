@@ -140,8 +140,9 @@ by #410 (`MetadataLookupService` survives with no callers). A match is raised wi
 
 ⚠ The database records where a row's title came from, not its art. On Bluetooth and the file player the play
 history keeps the art the source was showing when a match has none, so a `Shazam` row can carry another song's
-art. Step 2 drops art that has crossed artists, but art carried between two songs by the same artist is still
-reused. Step 2 does not normalise titles for the same reason it reads only `Shazam` rows: wrong art is worse than
+art. Step 2 drops a URL that another artist's `Shazam` row also carries. That catches carried-over art only when
+the song it came from has a `Shazam` row with it; art carried from a song whose rows are `Avrcp`, or between two
+songs by the same artist, is still reused. Step 2 does not normalise titles for the same reason it reads only `Shazam` rows: wrong art is worse than
 the placeholder.
 
 ### Technology Stack

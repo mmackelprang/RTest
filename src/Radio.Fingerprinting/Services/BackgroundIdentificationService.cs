@@ -547,7 +547,9 @@ public class BackgroundIdentificationService : BackgroundService
       // AUD-115: Shazam's reply carried no image. Only now that the match will be raised — after duplicate
       // suppression, so a suppressed repeat neither queries the store nor logs a reuse — and before
       // SongChanged and TrackIdentified, reuse art this host already stored for the same song. Both events
-      // then carry it exactly as they would have carried art from the reply.
+      // then carry it exactly as they would have carried art from the reply. The status record
+      // (UpdateCurrentEventMatch, above) was written from the reply, so its HasAlbumArt says whether Shazam
+      // supplied art, not whether art was published.
       var matched = result.Metadata;
       if (string.IsNullOrEmpty(matched.CoverArtUrl))
       {
@@ -556,7 +558,6 @@ public class BackgroundIdentificationService : BackgroundService
         {
           matched = matched with { CoverArtUrl = storedArt };
           result = result with { Metadata = matched };
-          MarkCurrentEventHasAlbumArt();
         }
       }
 
@@ -621,14 +622,15 @@ public class BackgroundIdentificationService : BackgroundService
   /// <para>
   /// ⚠ The store does not record where a row's ART came from. On Bluetooth and the file player the play history
   /// merges a match with the source's own metadata, and when the match has no art the row keeps the art the
-  /// source was showing. So a <c>Shazam</c> row can carry art that is not its song's. The query drops any URL a
-  /// <c>Shazam</c> row also carries under another artist, which catches art carried across artists; art carried
-  /// between two songs by the same artist is not caught, and would be reused.
+  /// source was showing. So a <c>Shazam</c> row can carry art that is not its song's. The query drops any URL
+  /// that another artist's <c>Shazam</c> row also carries, which catches carried-over art only when the song it
+  /// came from has a <c>Shazam</c> row with it. It is not caught, and would be reused, when that song's own rows
+  /// are <c>Avrcp</c> (its title came from the phone) or when both songs are by the same artist.
   /// </para>
   /// <para>
   /// The newest URL whose cached copy still exists wins (<see cref="ICoverArtCache.TryReuse"/>), among the
-  /// <see cref="StoredCoverArtCandidates"/> newest; an external URL, or a copy since expired, is never published. No repository or no cache registered means
-  /// no reuse. A placeholder title or artist (<see cref="SongRecRecognitionService.UnknownTitle"/>) names no
+  /// <see cref="StoredCoverArtCandidates"/> newest; an external URL, or a copy since expired, is never
+  /// published. No repository or no cache registered means no reuse. A placeholder title or artist (<see cref="SongRecRecognitionService.UnknownTitle"/>) names no
   /// song and is never looked up.
   /// </para>
   /// </remarks>
@@ -860,23 +862,6 @@ public class BackgroundIdentificationService : BackgroundService
         _recentEvents.RemoveAt(0);
       }
     }
-  }
-
-  /// <summary>
-  /// AUD-115: the match just recorded by <see cref="UpdateCurrentEventMatch"/> is being raised with art reused from
-  /// the store, so the status record reports the art that was published, not the reply's lack of it.
-  /// </summary>
-  private void MarkCurrentEventHasAlbumArt()
-  {
-    lock (_statusLock)
-    {
-      if (_currentEvent is { IsMatch: true })
-      {
-        _currentEvent.HasAlbumArt = true;
-        _eventsVersion++;
-      }
-    }
-    FireStatusChanged();
   }
 
   /// <summary>
