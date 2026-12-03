@@ -4,7 +4,7 @@ using System.Threading;
 using Microsoft.Extensions.Logging;
 using static Radio.Infrastructure.Platform.Bluetooth.Native.PipeWireNative;
 
-namespace Radio.Infrastructure.Audio.SoundFlow;
+namespace Radio.Infrastructure.Platform.Bluetooth.Native;
 
 /// <summary>
 /// Managed wrapper around libsamplerate's variable-rate sample-rate converter.

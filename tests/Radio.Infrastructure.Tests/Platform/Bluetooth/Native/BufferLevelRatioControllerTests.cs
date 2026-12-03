@@ -1,7 +1,7 @@
-using Radio.Infrastructure.Audio.SoundFlow;
+using Radio.Infrastructure.Platform.Bluetooth.Native;
 using Xunit;
 
-namespace Radio.Infrastructure.Tests.Audio.SoundFlow;
+namespace Radio.Infrastructure.Tests.Platform.Bluetooth.Native;
 
 /// <summary>
 /// AUD-15: closed-loop control of the BT input resampler ratio, holding the playback buffer at a target.

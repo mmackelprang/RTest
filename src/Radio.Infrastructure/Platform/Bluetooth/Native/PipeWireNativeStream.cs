@@ -4,7 +4,6 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading;
 using Microsoft.Extensions.Logging;
-using Radio.Infrastructure.Audio.SoundFlow;
 using static Radio.Infrastructure.Platform.Bluetooth.Native.PipeWireNative;
 
 namespace Radio.Infrastructure.Platform.Bluetooth.Native;
