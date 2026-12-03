@@ -282,6 +282,6 @@ owner to file one.
 |---|---|---|
 | 5c `Radio.Tuner` | Parked | No second consumer, and the open rows `AUD-113`, `AUD-83`, `AUD-114`, `AUD-25`, `AUD-20`, `AUD-4` touch these files; a move would collide with their fixes and confound their UAT ([plan](ARCH-5-plan.md) § 4). If unparked, Tuner before Bluetooth |
 | 5d `Radio.Bluetooth` | Parked | Same reason (plan § 4); its own open rows are `AUD-113`, `AUD-83`, `AUD-114`, `AUD-25` (plan § 3) |
-| 5e engine tests out of Infrastructure.Tests | Not scheduled | The plan neither recommended nor parked it. Low risk and test-only; the engine-only part could be done without 5c/5d, the Bluetooth and SDR parts wait for them. Until then the engine's tests stay in `Radio.Infrastructure.Tests` and the engine is in no `.slnf` |
+| 5e engine tests out of Infrastructure.Tests | Engine part: filed and done as [`ARCH-6`](../../docs/queue/ARCH-6.md) (owner: "Let's do 5e", 2026-12-03). Bluetooth and SDR parts: waiting | The plan neither recommended nor parked it. The engine's own tests are in `tests/Radio.Audio.SoundFlow.Tests` (in `Leaves.slnf`), which references no Infrastructure. The Bluetooth and SDR test moves wait for 5d and 5c, since their code has not left Infrastructure |
 | 5f `Radio.Audio.Abstractions` | Parked | Not a prerequisite: every carve compiles against Core (plan § 3) |
 | 5g rename the host | Not done | The plan recommends against it (plan § 3) |

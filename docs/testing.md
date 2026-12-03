@@ -12,7 +12,8 @@ This document describes the testing infrastructure and practices for the Radio C
 | `tests/RTLSDRCore.Tests` | 315 | Unit tests for RTLSDRCore NuGet package |
 | `tests/Radio.AudioAnalysis.Tests` | 35 | Unit tests for Radio.AudioAnalysis NuGet package |
 | `tests/Radio.Core.Tests` | 221 | Unit tests for core domain models and interfaces |
-| `tests/Radio.Infrastructure.Tests` | 2,443 | Unit tests for infrastructure implementations (audio, BT, platform), and for `Radio.Audio.SoundFlow` (the engine, carved out by `ARCH-5b`) until `ARCH-5e` moves them |
+| `tests/Radio.Infrastructure.Tests` | 2,443 | Unit tests for infrastructure implementations (audio sources and services, BT, platform). The engine's own tests left for `Radio.Audio.SoundFlow.Tests` in `ARCH-6`; the tests of the concrete sources and `AudioManager` that drive the engine stay |
+| `tests/Radio.Audio.SoundFlow.Tests` | — | The audio engine (`Radio.Audio.SoundFlow`): engine, device manager, mixer, playback service, generators and modifiers, output tap, native-device gate, source base classes; split from Infrastructure.Tests by `ARCH-6` (272 tests at the move; references the engine, plus `Radio.AudioAnalysis` and `Radio.Audio.Dsp` as test instruments, and no Infrastructure) |
 | `tests/Radio.Audio.Dsp.Tests` | — | Visualization DSP (spectrum, bands, levels, waveform); split from Infrastructure.Tests by `ARCH-3a` |
 | `tests/Radio.Weather.Tests` | — | NWS weather client; split from Infrastructure.Tests by `ARCH-3a` |
 | `tests/Radio.Display.Tests` | — | Kiosk panel power; split from Infrastructure.Tests by `ARCH-3a` |
