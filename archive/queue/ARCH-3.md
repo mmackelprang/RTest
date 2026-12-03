@@ -1,8 +1,8 @@
 # `ARCH-3` — carve out the leaves only DI uses: Visualization, Input, Weather/Display, then Cast
 
-[← Builder Queue index](../BUILDER_QUEUE.md)
+[← Builder Queue index](../../docs/BUILDER_QUEUE.md)
 
-🚧 **Filed 2026-12-02** with [ADR-037](../decisions/DECISION-LOG.md). Depends on [`ARCH-2`](../../archive/queue/ARCH-2.md). No plan
+🚧 **Filed 2026-12-02** with [ADR-037](../../docs/decisions/DECISION-LOG.md). Depends on [`ARCH-2`](ARCH-2.md). No plan
 yet; this dossier is the scope the owner approved.
 
 ## Split into three PRs (owner, 2026-12-02)
@@ -13,7 +13,8 @@ yet; this dossier is the scope the owner approved.
 | **3b** | `Radio.Input` (item 2) | Merged in [#836](https://github.com/mmackelprang/RTest/pull/836) (`bc5c61a`). Its `RadioBandSwitch` edge (Why, below) is resolved by a contract; outcome below. |
 | **3c** | `Radio.Audio.Cast` (item 4) | Branch `refactor/arch-3c-cast`, [#837](https://github.com/mmackelprang/RTest/pull/837) open, not merged. The compiler found three Infrastructure edges, each covered by a contract, so the stop condition did not apply; outcome below. |
 
-With 3c the scope is done; the row is ✅🔬 until the owner's box checks for 3a, 3b and 3c are recorded.
+✅ **Closed 2026-12-03: the owner's box checks for 3a, 3b and 3c all passed; row archived** (§ Result, at the end).
+*(Was: "With 3c the scope is done; the row is ✅🔬 until the owner's box checks for 3a, 3b and 3c are recorded.")*
 
 ## Why
 
@@ -748,5 +749,10 @@ one. Read off the box:
 - item 3: the journal has AUD-112's "falling back to HttpMp3" Warning once in the 90 minutes before;
 - item 7: 0 `[INF]` lines under `[Radio.Audio.Cast.` in the file sink.
 
-**Still outstanding (owner):** 3a (visualizer animates, sleep-screen forecast renders) and 3b (the encoder checks
-above). The row stays ✅🔬 until they are recorded.
+*(As first recorded: **still outstanding (owner):** 3a (visualizer animates, sleep-screen forecast renders) and 3b (the encoder checks
+above). The row stays ✅🔬 until they are recorded.)*
+
+✅ **3a and 3b passed, 2026-12-03, owner, box on `39c9b23`:** "Visualizer and sleep screens pass. Knobs pass."
+That is the visualizer animating and the sleep screen with its forecast (3a), and the encoder checks above (3b).
+For 3b item 6, the file sink has 12 lines under `[Radio.Input.` since the deploy: the encoder's firmware check
+passed and its configuration was applied and verified. **ARCH-3 closed; row archived.**

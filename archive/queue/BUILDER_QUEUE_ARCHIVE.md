@@ -18,7 +18,7 @@
 
 ---
 
-## Shipped rows (140)
+## Shipped rows (141)
 
 ### GV-1 — GV Messages PR1 — Foundation + IA shell.
 
@@ -3767,3 +3767,17 @@ The plan claimed the **Stop button, doorbell preemption, `MaxPlaybackSeconds` (A
 **Detail: [`queue/ARCH-2.md`](ARCH-2.md)**
 
 ✅🔬 **SHIPPED 2026-12-02 in [#834](https://github.com/mmackelprang/RTest/pull/834) and deployed (box on `5cff831`, verified by the owner 2026-12-02). Box checks passed: `:5000/api/health/version` on `5cff831`, `/api/bluetooth/status` answers (`isAvailable`, `state: On`, paired phone listed). Outstanding (owner): a phone connects and plays.** The Windows Bluetooth code is `src/Radio.Bluetooth.Windows`; `Radio.Infrastructure` is `net10.0` on every host and `WINDOWS_TARGET` is gone. The platform choice is a run-time seam (`IPlatformBluetoothServiceFactory`, registered by Radio.API on its Windows TFM only); Linux registrations are unchanged (same 135 descriptors). **Windows warning baseline 46 → 32**, the 14 having been Infrastructure's Windows-TFM duplicates; Linux stays 32. No build-time saving on Windows. The linux-x64 publish loses `InTheHand.Net.Bluetooth.dll` and `Linux.Bluetooth.dll`, both unused on Linux, hence 🔬. — **Windows Bluetooth into its own project, so `Radio.Infrastructure` is single-TFM; re-measure the Windows warning baseline** (ADR-037 step 2). — [detail](ARCH-2.md)
+
+### ARCH-3 — Carve the leaves out of Infrastructure: Radio.Audio.Dsp, Radio.Weather, Radio.Display (3a), Radio.Input (3b), Radio.Audio.Cast (3c)
+
+| Field | Value |
+|---|---|
+| Status | ✅ Three PRs: 3a [#835](https://github.com/mmackelprang/RTest/pull/835) (`f772c89`), 3b [#836](https://github.com/mmackelprang/RTest/pull/836) (`bc5c61a`), 3c [#837](https://github.com/mmackelprang/RTest/pull/837) (`e741a6f`), merged 2026-12-02. Deployed with `e741a6f` the same day; box checks passed 2026-12-03 on `39c9b23` (owner: casting; visualizer and sleep screens; knobs). The "Outstanding (owner)" in the prose below is history. |
+| Plan | _scope in dossier; split 3a/3b/3c_ |
+| Spec / handoff | [ADR-037](../../docs/decisions/DECISION-LOG.md) |
+| Depends on | ARCH-2 |
+| Branch | `refactor/arch-3a-dsp-weather-display` (3a), `refactor/arch-3b-input` (3b), `refactor/arch-3c-cast` (3c) |
+
+**Detail: [`queue/ARCH-3.md`](ARCH-3.md)**
+
+✅🔬 **SHIPPED AS THREE PRs (owner split, 2026-12-02): 3a `Radio.Audio.Dsp` + Weather/Display (merged in [#835](https://github.com/mmackelprang/RTest/pull/835), `f772c89`); 3b Input (merged in [#836](https://github.com/mmackelprang/RTest/pull/836), `bc5c61a`); 3c Cast (merged in [#837](https://github.com/mmackelprang/RTest/pull/837), `e741a6f`). Box checks: 3c Cast passed (owner, 2026-12-03, on `39c9b23`). Outstanding (owner): 3a (visualizer, sleep forecast) and 3b (encoders), dossier.** 3a: `src/Radio.Audio.Dsp` (Visualization; `Radio.AudioAnalysis` sits beside it, unmerged), `src/Radio.Weather`, `src/Radio.Display`, each with its tests split out of `Radio.Infrastructure.Tests` (290 moved, none lost) and `Leaves.slnf`. 3b: `src/Radio.Input` with `tests/Radio.Input.Tests` (315 moved, none lost); its `RadioBandSwitch` edge goes through `IRadioBandSwitch` (`Radio.Core`), which Infrastructure implements; registration order unchanged. 3c: `src/Radio.Audio.Cast` with `tests/Radio.Audio.Cast.Tests` (251 moved, none lost); `ICastDeviceCache` (Cast) and the tap-diagnostics interfaces and `AudioOutputBase` (`Radio.Core`) replace its three Infrastructure edges; `Radio.Audio.Cast` held at Warning like the `Radio.Infrastructure.Audio` it came from. — **Carve out the leaves only DI uses — Visualization, Input, Weather/Display, then Cast — each with its tests split out of `Radio.Infrastructure.Tests`** (ADR-037 step 3). — [detail](ARCH-3.md)

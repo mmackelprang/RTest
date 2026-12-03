@@ -2,7 +2,7 @@
 
 [← Builder Queue index](../BUILDER_QUEUE.md)
 
-📋 **Filed 2026-12-02** by the `ARCH-4` Builder, from the `ARCH-3c` measurements ([`ARCH-3`](ARCH-3.md) § 3c,
+📋 **Filed 2026-12-02** by the `ARCH-4` Builder, from the `ARCH-3c` measurements ([`ARCH-3`](../../archive/queue/ARCH-3.md) § 3c,
 Measurements). **Pre-existing; the test did not change in `ARCH-3c` or `ARCH-4`.** No plan.
 
 ## What was measured
