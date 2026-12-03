@@ -8,7 +8,7 @@ This document describes the testing infrastructure and practices for the Radio C
 |---------|-------|---------|
 | `tests/Radio.Metrics.Tests` | 28 | Unit tests for Radio.Metrics NuGet package |
 | `tests/Radio.Configuration.Tests` | 115 | Unit tests for Radio.Configuration NuGet package |
-| `tests/Radio.Fingerprinting.Tests` | 113 | Unit + integration tests for Radio.Fingerprinting NuGet package |
+| `tests/Radio.Fingerprinting.Tests` | 113 | Unit + integration tests for Radio.Fingerprinting NuGet package; since `ARCH-4` it references the package and `Radio.Core` only, compiling Infrastructure's `FingerprintDbContext` in by link |
 | `tests/RTLSDRCore.Tests` | 315 | Unit tests for RTLSDRCore NuGet package |
 | `tests/Radio.AudioAnalysis.Tests` | 35 | Unit tests for Radio.AudioAnalysis NuGet package |
 | `tests/Radio.Core.Tests` | 221 | Unit tests for core domain models and interfaces |

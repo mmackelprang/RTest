@@ -361,7 +361,7 @@ Continuous loop:
    the source left missing — title, artist, album and cover art are decided independently, and an
    empty/whitespace string or a placeholder (`--`, the fallback art path, the filename on files, the
    default title / device name on Bluetooth) counts as missing. One rule, in
-   `Radio.Core.Models.Audio.SourceMetadataPrecedence`, used by both `BluetoothAudioSource` and
+   `Radio.Infrastructure.Audio.Sources.SourceMetadataPrecedence` (in `Radio.Core` until `ARCH-4`), used by both `BluetoothAudioSource` and
    `FilePlayerAudioSource`. Whether SongRec runs at all is the call policy's decision (item 4a), never
    whether its answer replaces anything; `UseShazamForAllSources` is no longer read. ⚠ `PlayHistoryTracker` does not follow
    this rule yet — History still records the fingerprint's title (`AUD-19`).

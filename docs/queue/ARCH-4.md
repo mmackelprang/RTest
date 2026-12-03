@@ -5,6 +5,10 @@
 🔒 **Filed 2026-12-02** with [ADR-037](../decisions/DECISION-LOG.md). Depends on [`ARCH-3`](ARCH-3.md). No plan
 yet; this dossier is the scope the owner approved.
 
+✅🔬 **Built 2026-12-02** on `refactor/arch-4-recognition` (one PR; not merged, not deployed, the box not touched).
+`Radio.Fingerprinting` no longer references `Radio.Core`, and its tests no longer reference `Radio.Infrastructure`.
+Not renamed. See [Outcome](#outcome).
+
 ## Why
 
 `Radio.Fingerprinting` is described and packed as a standalone package, but uses `Radio.Core` in 8 files
@@ -36,3 +40,194 @@ but the package still needs `Radio.Core` to build and the console's Infrastructu
   test with it.
 - Run `pack-local.ps1` for the package to prove it packs without `Radio.Core`. Publishing it is not in scope
   (ADR-037: a package is produced once a second app consumes it).
+
+## Outcome
+
+Built 2026-12-02 on `refactor/arch-4-recognition`, from `main` `e741a6f`. Code commits: `251c637` (the cover-art
+contract), `108eaae` (the move), `d3ca97e` (the test project); every gate below ran on `d3ca97e`, and the commits
+after it are docs only.
+
+### The edge, measured by the compiler
+
+`src/Radio.Fingerprinting` was copied to a scratch project with no `Radio.Core` reference (only `Radio.Metrics` and
+its own packages), with XML docs on to catch `cref`s. Pass 1 failed on 20 `Radio.Core` types; the compiler stops
+binding a body at a missing type, so the rest came from matching all 242 `Radio.Core` type names against the
+package's source. **26 types in all**, and the package's final build without `Radio.Core` (0 warnings, 0 errors) is
+the proof the list was complete. (`108eaae`'s message says 27; it is 26.)
+
+| Kind | Types |
+|---|---|
+| Models (`Radio.Core.Models.Audio`) | `TrackMetadata`, `MetadataSource`, `PlayHistoryEntry`, `PlaySource`, `PlayStatistics`, `ArtistPlayCount`, `TrackPlayCount`, `CachedFingerprint`, `FingerprintData`, `FingerprintStatusSnapshot`, `FingerprintPhase`, `FingerprintEventRecord`, `SongRecRecognitionResult`, `SongRecOutcome`, `MetadataLookupResult`, `LookupSource`, `AudioSampleBuffer` |
+| Contracts (`Radio.Core.Interfaces.Audio`) | `IFingerprintCacheRepository`, `ITrackMetadataRepository`, `IPlayHistoryRepository`, `IMetadataLookupService`, `ISongRecRecognitionService`, `IAudioSampleProvider` |
+| Events (`Radio.Core.Events`, the namespace's only two types) | `TrackIdentifiedEventArgs`, `SongChangedEventArgs` |
+| Host service (`Radio.Core.Interfaces`) | `IAlbumArtCacheService` (one call, `SaveFromUrlAsync`) |
+
+**Large by count, but not entangled.** The 25 recognition types are a closed set: nothing that stays in `Radio.Core`
+names any of them, once `SourceMetadataPrecedence` (which takes a `TrackMetadata`) leaves. None of the audio contracts
+`ARCH-5` will move (`IAudioSource`, `IAudioEngine`, the mixer and source managers) uses them; `IAudioSource` mentions
+`PlaySource.Radio` only as `<c>` text in a doc comment. So the dossier's stop condition did not apply.
+
+### Decisions
+
+- **Move the recognition domain into the package, not mirror it.** The 25 types are the package's own vocabulary
+  (what it recognises, stores and raises). Giving the package copies and having the host map them would have
+  duplicated 17 models and put a mapper on every repository call and both events. Moved unchanged; namespaces follow
+  the assembly, as in 3c: `Radio.Fingerprinting.Models`, `.Abstractions` (beside the existing
+  `IFingerprintDataConnection`) and `.Events`. Each moved file differs from its original only in its `namespace` and
+  `using` lines. `Radio.Core` does **not** reference the package.
+- **One contract the host adapts: `ICoverArtCache`** (`Radio.Fingerprinting.Abstractions`), the one method
+  `BackgroundIdentificationService` used from `IAlbumArtCacheService`. The album-art cache is a host service (the
+  Bluetooth source and `/api/albumart` use it too), so it stays in Core and the package declares only what it needs.
+  `AlbumArtCacheService` implements both; `AddSoundFlowAudio` forwards `ICoverArtCache` to the same singleton, right
+  after the `IAlbumArtCacheService` forward. ⚠ The service resolves it with `GetService`, so a missing registration
+  would keep the CDN URL silently. `CoverArtCacheRegistrationTests` pins the forward (fails with the line deleted);
+  `BackgroundIdentificationServiceCoverArtTests` pins what a match raises with a cache, a cache that fails, and none
+  (the first fails when the service ignores the cache's answer).
+- **`SourceMetadataPrecedence` (with `MetadataFillResult`) moved to `Radio.Infrastructure.Audio.Sources`**, not into the
+  package: it uses Core's `StandardMetadataKeys` and only Infrastructure uses it (`PlayHistoryTracker`, the Bluetooth
+  and file sources). Its tests moved with it.
+- **Nothing under `Audio/Fingerprinting` moved.** `SoundFlowAudioTap` is the engine adapter for `IAudioSampleProvider`
+  (scope: it stays with the host). `FingerprintDbContext` creates the whole `fingerprints.db` schema, seven
+  non-recognition tables included (presets, audio files, playlists, playlist items, TTS cache and favourites, the Cast
+  device cache), and takes Core's `DatabasePathResolver`, so it is the host's. `SqliteAudioFileRepository`,
+  `SqliteRadioPresetRepository` and `SqliteTTSVoiceRepository` sit there only because they share the database file;
+  they are not recognition. `CastDeviceCacheRepository` (ARCH-3c) still uses the unchanged context.
+- **Not renamed to `Radio.Recognition`.** The namespace is also the logger category prefix: `Radio.Fingerprinting` has
+  its own override in `src/Radio.API/appsettings.json` (`:25`, Information) and so its own LOG-5 runtime switch. A
+  rename would move every category, need a new override and switch, and change the package id, both pack lists
+  (`pack-local.ps1`, `build.yml`) and the docs, for no change in behaviour. ADR-037 produces a package only once a
+  second app consumes it; that is the time to choose its public name.
+- **`Radio.API` and the AudioUAT tool reference the package directly** (their own code names the moved types);
+  `Radio.Infrastructure` already did. The only other project-file changes are the package's (drops `Radio.Core`) and
+  its test project's (below).
+
+### Tests
+
+`Radio.Fingerprinting.Tests` drops `Radio.Infrastructure`. It used one type from it, `FingerprintDbContext`, which it now
+**compiles in by link** (`Shared\FingerprintDbContext.cs`), so the repository tests still run against the production
+DDL instead of a copy that could drift. It keeps `Radio.Core` for `DatabasePathResolver` only. The five
+`using Radio.Infrastructure.Audio.Fingerprinting;` lines were dead and are deleted. The project joined
+`Libraries.slnf`, which builds with no Infrastructure project on Windows and Linux. `Radio.Configuration.Tests` binds
+`Radio.Fingerprinting.FingerprintingOptions`, which did not change; its 115 tests pass.
+
+### Test accounting (gate filter `Category!=Integration&FullyQualifiedName!~E2ETests`)
+
+From TRX name lists, Windows (SDK 10.0.400) `main` `e741a6f` against `d3ca97e`:
+
+| Project | `main` | ARCH-4 | Moved |
+|---|---|---|---|
+| Radio.Core.Tests | 269 | **245** | −24: `TrackIdentifiedEventArgsTests` (4) and `SourceMetadataPrecedenceTests` (20) followed their types |
+| Radio.Fingerprinting.Tests | 150 | **157** | +4 `TrackIdentifiedEventArgsTests` (now `…Fingerprinting.Tests.Events.`), +3 new `BackgroundIdentificationServiceCoverArtTests` |
+| Radio.Infrastructure.Tests | 1,908 | **1,929** | +20 `SourceMetadataPrecedenceTests` (now `…Infrastructure.Tests.Audio.Sources.`), +1 new `CoverArtCacheRegistrationTests` |
+| Every other project | unchanged | unchanged | — |
+
+Every name on `main`, with the two class prefixes mapped, is in the branch's lists, and every branch name is a `main`
+name or one of the four new tests. Linux (WSL, `~/dotnet10`, SDK 10.0.403) reports the same lists; the one textual
+difference, in a project this PR does not touch, is how each platform prints `double.NegativeInfinity` in a
+`LogSpectrumBandsTests` theory's display name (`-∞` / `-Infinity`).
+
+### Registrations
+
+The `arch4_dump` console app (scratch, not committed) calls `AddSoundFlowAudio` and `AddFingerprinting` on fresh
+collections, then opens a temp database with the production `FingerprintDbContext` and lists `sqlite_master`.
+
+- `AddSoundFlowAudio`: 136 descriptors on Windows, 137 on Linux at `main`; one more on each at `d3ca97e`, **`ICoverArtCache`,
+  Singleton, factory**, immediately after `IAlbumArtCacheService`.
+- `AddFingerprinting`: 49 on both. Six service types changed namespace only (`Radio.Core.Interfaces.Audio.X` →
+  `Radio.Fingerprinting.Abstractions.X` for the three repositories, `IMetadataLookupService`, `IAudioSampleProvider`,
+  `ISongRecRecognitionService`); same implementations and lifetimes.
+- With the index column dropped, the two dumps are otherwise **identical on both platforms**: same services, order,
+  lifetimes and implementation kinds, so hosted-service start order is unchanged.
+
+### Schema
+
+`sqlite_master` of a fresh database created by the context: **35 objects, identical** text and order at `main` and
+`d3ca97e`, on Windows and Linux (`FingerprintDbContext.cs` is not in the diff). The UAT databases, written through the
+API, are identical too (below).
+
+### Logging
+
+No logger category changed: the package keeps its namespace, and none of the moved types logs (none takes an
+`ILogger`). `GET /api/system/logging/levels` is identical on both builds (`Radio.Fingerprinting`: Information,
+configured Information), and the two file sinks are identical after normalising timestamps and ids.
+`ShippedLogLevelsTests` gained nothing: 3c's case was a category crossing an override boundary, and none moved here.
+
+### Package
+
+`dotnet pack src/Radio.Fingerprinting/Radio.Fingerprinting.csproj -c Release` (what `pack-local.ps1` and `build.yml`
+run, written to a scratch directory rather than the `./packages` feed; not published). The nuspec's dependency
+group at `main` began with `Radio.Core 1.0.0`, a package nothing produces (`pack-local.ps1` lists it as "Future"), so
+`main`'s package could not have been restored outside this repo. At `d3ca97e` it is `Radio.Metrics 2.0.0`, the
+Microsoft packages and SQLitePCLRaw only.
+
+### UAT (local, Windows)
+
+The Release `Radio.API` (Windows TFM, `Development`, `127.0.0.1:5199`, Bluetooth start-up and auto-accept off) was
+copied to a fresh directory, so it created its own `./data` (no real `fingerprints.db` was opened), started, driven,
+and stopped by PID: `main` (`e741a6f`), then `d3ca97e`. No `Radio.API` process was left.
+
+Each run wrote four plays through `POST /api/playhistory` (Radio/Shazam, Bluetooth/Avrcp, File/FileTag, an untitled
+Vinyl), a bad source (400) and a duplicate (409), then read them back (the list, `today`,
+`source/{Radio,Bluetooth,All,Cassette}`, `search`, `statistics`, by id, a missing id; not `range` or `date/{date}`),
+read `/api/audio/fingerprint/status`, saved and re-read the System Config page's `fingerprinting` section
+(`useShazamForAllSources: true`) in its own empty store, and read `logging/levels` and `/openapi/v1.json`.
+
+**All 25 responses have the same status and, with ids, timestamps and the SHA normalised, the same body**, the
+359 KB OpenAPI document included (schema ids unchanged). The databases match row for row: `Source` stored as `Radio`,
+`Bluetooth`, `File`, `Vinyl`, `MetadataSource` as `Shazam`, `Avrcp`, `FileTag`. The stored configuration keys are the
+same six, `fingerprinting:useShazamForAllSources` among them. File sinks: 112 lines each, 0 `[ERR]`/`[FTL]`.
+
+Not exercised here: SongRec, a real identification and its cover-art download (the box; the moved and new tests cover
+the cycle).
+
+### Measurements
+
+| | `main` | ARCH-4 |
+|---|---|---|
+| `RadioConsole.sln -c Release --no-incremental`, Windows | 32.9 s | 26.6 s |
+| `Radio.Fingerprinting.Tests` (Duration), Windows / Linux | 27 s / not run | 26 s / 26 s |
+
+`Radio.Fingerprinting` alone, `--no-incremental`, at `d3ca97e`: 0 warnings, 0 errors, building `Radio.Metrics` and
+itself only, on Windows and Linux.
+
+One sample each on a machine running other work: read the direction, not the decimals.
+
+**Warnings: 32 / 0 on both platforms**, `--no-incremental`, at `main` and `d3ca97e`. The file:line lists match except
+two lines shifted by the `using`s added above them: `BluetoothAudioSource.cs` 782 → 784 and `USBAudioSourceBase.cs`
+478 → 479, the same statements (checked). Every `.slnf` builds on Linux: Web 8 warnings, Tuner 0, Libraries 3,
+Leaves 3, all 0 errors; Libraries builds `Radio.Fingerprinting.Tests` and nothing from Infrastructure.
+
+### Publish diff (deploy-shaped: `-f net10.0 -r linux-x64`, framework-dependent, on Linux)
+
+`main` `e741a6f` against `d3ca97e`: **same 76 files, same 46 libraries in `deps.json`, `runtimeconfig.json` identical.**
+
+- `Radio.Core.dll` 256,512 → 216,064 (and `.pdb`, `.xml`): it lost 175 documented members.
+- `Radio.Fingerprinting.dll` 166,912 → 199,680 and `Radio.Infrastructure.dll` 1,084,416 → 1,087,488 (and their `.pdb`,
+  `.xml`): every one of Core's 175 members reappears in one of them under its new namespace, and the only other
+  documented changes are `ICoverArtCache` (2 members) and 37 members whose doc ids changed because a parameter's type
+  changed namespace.
+- `Radio.API.dll`/`.pdb`: `using` lines and the direct reference. `Radio.API.xml` +24 bytes: four doc ids that name a
+  moved type.
+- `Radio.API.deps.json` +10 bytes: `Radio.API` gains its `Radio.Fingerprinting` dependency and `Radio.Fingerprinting`
+  loses `Radio.Core`.
+- `Radio.Audio.Cast`, `Radio.Audio.Dsp`, `Radio.Display`, `Radio.Input`, `Radio.Weather` `.dll`/`.pdb`: same size, a few
+  bytes differ: they reference `Radio.Core`, whose content changed (deterministic MVID), as in 3b and 3c.
+- Everything else byte-identical, `appsettings.json` included.
+
+### Gates (final, `d3ca97e`; later commits are docs only)
+
+| | Windows (SDK 10.0.400) | Linux (WSL, SDK 10.0.403) |
+|---|---|---|
+| `RadioConsole.sln -c Release --no-incremental` | 32 / 0 | 32 / 0 |
+| Tests | all green but the six known `SrcVariableResamplerTests` (Infrastructure.Tests 1,921 passed, 6 failed, 2 skipped of 1,929) | all green (Infrastructure.Tests 1,928 passed, 1 skipped of 1,929) |
+
+### For the owner after a deploy (none of this was exercised on the box)
+
+1. `curl -s http://radio:5000/api/health/version` shows the merge SHA (and `:5002` the same).
+2. On the radio, let a song play for a minute: it is identified, and `curl -s http://radio:5000/api/audio/fingerprint/status`
+   shows the match.
+3. `curl -s 'http://radio:5000/api/playhistory?limit=3'` lists that play as a new entry with its title and artist.
+4. The identified song's cover art URL starts with `/api/albumart/` (the cache), not the Shazam CDN.
+5. Bluetooth: a phone track shows its AVRCP title and artist (not SongRec's); art still fills from recognition where
+   AVRCP has none (AUD-1, AUD-17).
+6. `curl -s http://radio:5000/api/system/logging/levels` still lists `Radio.Fingerprinting` at its configured level.
