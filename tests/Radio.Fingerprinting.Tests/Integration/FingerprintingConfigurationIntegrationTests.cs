@@ -9,6 +9,7 @@ using Radio.Fingerprinting;
 using Radio.Fingerprinting.Abstractions;
 using Radio.Fingerprinting.Data;
 using Radio.Fingerprinting.Tests.TestSupport;
+using Radio.Fingerprinting.Models;
 
 namespace Radio.Fingerprinting.Tests.Integration;
 

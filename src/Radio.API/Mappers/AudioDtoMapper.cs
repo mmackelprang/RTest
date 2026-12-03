@@ -1,6 +1,7 @@
 using Radio.API.Models;
 using Radio.Core.Interfaces.Audio;
 using Radio.Core.Models.Audio;
+using Radio.Fingerprinting.Models;
 using Radio.Infrastructure.Audio.Sources.Events;
 
 namespace Radio.API.Mappers;

@@ -3,11 +3,12 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
-using Radio.Core.Events;
+using Radio.Fingerprinting.Events;
 using Radio.Core.Interfaces.Audio;
 using Radio.Core.Models.Audio;
 using Radio.Fingerprinting.Abstractions;
 using Radio.Fingerprinting.Services;
+using Radio.Fingerprinting.Models;
 
 namespace Radio.Fingerprinting.Tests.Services;
 

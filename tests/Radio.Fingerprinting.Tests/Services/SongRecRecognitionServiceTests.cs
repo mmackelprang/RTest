@@ -8,6 +8,7 @@ using Radio.Infrastructure.Audio.Fingerprinting;
 using Xunit;
 using Radio.Fingerprinting.Services;
 using Radio.Fingerprinting;
+using Radio.Fingerprinting.Models;
 
 namespace Radio.Fingerprinting.Tests.Services;
 

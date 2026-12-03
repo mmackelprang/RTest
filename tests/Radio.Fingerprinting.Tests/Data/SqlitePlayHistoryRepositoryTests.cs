@@ -7,6 +7,7 @@ using Radio.Infrastructure.Audio.Fingerprinting.Data;
 using Radio.Fingerprinting;
 using Radio.Fingerprinting.Abstractions;
 using Radio.Fingerprinting.Data;
+using Radio.Fingerprinting.Models;
 
 namespace Radio.Fingerprinting.Tests.Data;
 

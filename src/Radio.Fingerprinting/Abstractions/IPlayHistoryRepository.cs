@@ -1,6 +1,6 @@
-using Radio.Core.Models.Audio;
+using Radio.Fingerprinting.Models;
 
-namespace Radio.Core.Interfaces.Audio;
+namespace Radio.Fingerprinting.Abstractions;
 
 /// <summary>
 /// Repository for play history operations.

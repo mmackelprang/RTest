@@ -13,6 +13,7 @@ using Radio.Configuration.Abstractions;
 using Radio.Configuration.Models;
 using Radio.Metrics;
 using Radio.Fingerprinting.Services;
+using Radio.Fingerprinting.Models;
 using RTLSDRCore;
 using RTLSDRCore.Bands;
 using RTLSDRCore.Enums;
@@ -1010,7 +1011,7 @@ public class SDRRadioAudioSource : PrimaryAudioSourceBase, Radio.Core.Interfaces
   /// Handles the TrackIdentified event from the fingerprinting service.
   /// Updates metadata with identified track information for radio streams.
   /// </summary>
-  private void OnTrackIdentified(object? sender, Radio.Core.Events.TrackIdentifiedEventArgs e)
+  private void OnTrackIdentified(object? sender, Radio.Fingerprinting.Events.TrackIdentifiedEventArgs e)
   {
     // TrackIdentified is broadcast to every subscriber, not just the source the
     // audio came from. Only the active source may adopt an identification —

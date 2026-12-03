@@ -3,10 +3,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Radio.Core.Events;
+using Radio.Fingerprinting.Events;
 using Radio.Fingerprinting.Abstractions;
-using Radio.Core.Interfaces.Audio;
-using Radio.Core.Models.Audio;
+using Radio.Fingerprinting.Models;
 using Radio.Metrics;
 
 namespace Radio.Fingerprinting.Services;
