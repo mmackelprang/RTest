@@ -12,7 +12,8 @@
       "tests\\RTLSDRCore.Tests\\RTLSDRCore.Tests.csproj",
       "tests\\Radio.AudioAnalysis.Tests\\Radio.AudioAnalysis.Tests.csproj",
       "tests\\Radio.Metrics.Tests\\Radio.Metrics.Tests.csproj",
-      "tests\\Radio.Configuration.Tests\\Radio.Configuration.Tests.csproj"
+      "tests\\Radio.Configuration.Tests\\Radio.Configuration.Tests.csproj",
+      "tests\\Radio.Fingerprinting.Tests\\Radio.Fingerprinting.Tests.csproj"
     ]
   }
 }

@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Mvc;
 using Radio.API.Models;
 using Radio.Core.Interfaces.Audio;
 using Radio.Core.Models.Audio;
+using Radio.Fingerprinting.Abstractions;
+using Radio.Fingerprinting.Models;
 
 namespace Radio.API.Controllers;
 

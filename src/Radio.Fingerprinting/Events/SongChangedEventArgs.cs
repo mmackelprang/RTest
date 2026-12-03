@@ -1,6 +1,6 @@
-using Radio.Core.Models.Audio;
+using Radio.Fingerprinting.Models;
 
-namespace Radio.Core.Events;
+namespace Radio.Fingerprinting.Events;
 
 /// <summary>
 /// Event arguments for when a song change is detected via fingerprinting.

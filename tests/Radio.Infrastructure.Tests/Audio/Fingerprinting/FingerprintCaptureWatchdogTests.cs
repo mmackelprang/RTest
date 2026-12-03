@@ -5,6 +5,7 @@ using Radio.Core.Models.Audio;
 using Radio.Fingerprinting.Services;
 using Radio.Metrics;
 using Xunit;
+using Radio.Fingerprinting.Models;
 
 namespace Radio.Infrastructure.Tests.Audio.Fingerprinting;
 

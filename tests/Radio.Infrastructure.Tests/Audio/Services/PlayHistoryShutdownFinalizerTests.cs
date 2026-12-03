@@ -6,6 +6,8 @@ using Radio.Core.Interfaces;
 using Radio.Core.Interfaces.Audio;
 using Radio.Core.Models.Audio;
 using Radio.Infrastructure.Audio.Services;
+using Radio.Fingerprinting.Models;
+using Radio.Fingerprinting.Abstractions;
 
 namespace Radio.Infrastructure.Tests.Audio.Services;
 

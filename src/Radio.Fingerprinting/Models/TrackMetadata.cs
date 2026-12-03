@@ -1,4 +1,4 @@
-namespace Radio.Core.Models.Audio;
+namespace Radio.Fingerprinting.Models;
 
 /// <summary>
 /// Represents metadata about a track identified via fingerprinting or manual entry.

@@ -12,6 +12,7 @@ using Radio.Infrastructure.Audio.Fingerprinting;
 using Radio.Audio.Cast;
 using Radio.Infrastructure.Audio.Services;
 using Radio.Fingerprinting.Services;
+using Radio.Fingerprinting.Models;
 
 namespace Radio.API.Services;
 

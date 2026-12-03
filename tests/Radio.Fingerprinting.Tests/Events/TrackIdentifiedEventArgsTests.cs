@@ -1,8 +1,8 @@
-using Radio.Core.Events;
-using Radio.Core.Models.Audio;
+using Radio.Fingerprinting.Events;
+using Radio.Fingerprinting.Models;
 using Xunit;
 
-namespace Radio.Core.Tests;
+namespace Radio.Fingerprinting.Tests.Events;
 
 /// <summary>AUD-33: the staleness comparison sources use to drop a result sampled from the previous track.</summary>
 public class TrackIdentifiedEventArgsTests
