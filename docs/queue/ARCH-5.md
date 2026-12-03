@@ -42,3 +42,60 @@ contract files for every domain.
   shipped silent-audio bugs that a green suite did not catch (`CLAUDE.md` § *Pre-Merge Review*).
 - PipeWire native interop (`libpw_helper`, pinning) and `InternalsVisibleTo` seams.
 - Needs box UAT with real audio on every moved source: FM, Bluetooth A2DP, file, vinyl, Cast, TTS.
+
+## 5a outcome (2026-12-03, branch `refactor/arch-5a-seams`)
+
+Four commits, no new project:
+
+1. **13 dead usings deleted** of `Radio.Infrastructure.Audio.Fingerprinting`, whose only type is `SoundFlowAudioTap`.
+   The plan counted 10; `AudioController`, `AudioStateUpdateService` and `AudioServiceExtensions` were dead too.
+2. **The engine clamps to `SourceGainLimits`** (`Audio/SoundFlow`, 0.0f..5.0f). `AudioPreferencePersistence.MinGain`
+   and `MaxGain` alias it. Both are `const`, so every clamp compiles to the same literal. The engine no longer
+   imports `Audio/Services`.
+3. **`SrcVariableResampler` and `BufferLevelRatioController` moved to `Platform/Bluetooth/Native`**, with their
+   tests and namespace. `AudioHotPathLoggingLintTests` was repointed. Logger categories are unchanged: the
+   resampler logs through `PipeWireNativeStream`'s logger, and the controller does not log. The six
+   `SrcVariableResamplerTests` that fail on Windows (`libsamplerate.so.0`) now have the namespace
+   `Radio.Infrastructure.Tests.Platform.Bluetooth.Native`.
+4. **The album art cache is passed by interface.** `BluetoothServiceFactory`, `IPlatformBluetoothServiceFactory`,
+   `Radio.Bluetooth.Windows`, `AudioSourceFactory` and `FilePlayerAudioSource` take `IAlbumArtCacheService`.
+   `AlbumArtCacheService.DetectMimeFromBytes` became `Radio.Core.Utilities.ImageMimeSniffer.Detect`, unchanged.
+   The registrations already forwarded the interface to the singleton, and two new tests pin that the source
+   factory and the platform Bluetooth factory receive it.
+
+The engine → Cast contract (5a step 5) waits for 5b.
+
+**Evidence.**
+- **Build:** Release `--no-incremental` gives 32/0 on Windows and Linux. The warning set is the same 32;
+  four locations moved up one line in the three files that each lost a using line.
+- **Tests (gate filter, both platforms):** green, apart from the six known Windows resampler failures.
+  Compared name by name with `ARCH-4`'s final run:
+  - 4 MIME tests moved from `AlbumArtCacheServiceTests` to `Radio.Core.Tests` `ImageMimeSnifferTests`, and the
+    pre-merge review fix renamed them from `DetectMimeFromBytes_*` to `Detect_*`;
+  - the resampler and controller tests changed namespace;
+  - one lint-theory case's display name follows the new path;
+  - 3 tests are new (WebP, two injection tests);
+  - nothing was lost.
+
+  Core.Tests went 245 → 250 and Infrastructure.Tests 1,929 → 1,927.
+- **DI:** the `AddSoundFlowAudio` and `AddFingerprinting` dumps (138 + 49 descriptors) are byte-identical,
+  `main` vs branch.
+- **Layering:** the 5.0 probe shows L1 compiling alone ([plan § 6](ARCH-5-plan.md#6-step-50-results-2026-12-03-measured-on-the-5a-branch)).
+
+**Box checks (owner, after deploy):**
+- FM plays.
+- At least 5 minutes of Bluetooth A2DP from the phone, with no new `[ERR]`.
+- A local file with embedded tags and art shows its art.
+- Bluetooth track art appears.
+
+**Pre-merge review (independent, session model, 2026-12-03): nothing blocking.**
+- **Fixed:**
+  - a stale reason on Infrastructure's `InternalsVisibleTo` for `Radio.Bluetooth.Windows`, which still cited
+    `DetectMimeFromBytes` (should-fix);
+  - the `AudioSourceFactory.AlbumArtCache` doc, which left out the Bluetooth sources;
+  - the `SourceGainLimits` summary, which named one of its three clamp uses;
+  - the MIME test method names.
+- **Left alone:**
+  - `LogRateLimiterTests.cs:70` uses the old namespace as an arbitrary category label, which nothing keys on.
+  - Step 2's "identical IL" rests on C# constant semantics (each clamp still loads the literals 0 and 5), with
+    no IL dump recorded; the review accepted that reasoning.
