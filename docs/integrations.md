@@ -387,6 +387,7 @@ Or open **System Config → Integrations → Rotary Encoders** in the Web UI and
 - **Encoder turns in wrong direction:** open **System Config → Integrations → Rotary Encoders** and toggle **Direction** for that knob. It is sent to the device immediately and verified. ⛔ **Do not swap the A/B pins on the Pico or negate the delta in firmware** — that was the pre-`ENC-2` remedy, and doing it as well as setting `reverse` reverses the knob twice, leaving it exactly as wrong as before
 - **No response on button press:** check the button bitmask at **payload offset 16** of report `0x01` (buffer index 17) in the Pico firmware. The service uses bit N for encoder N (bit 0 = encoder 0)
 - **Service starts but can't find device:** Try setting `DevicePath` explicitly to `/dev/hidraw0` (or whichever device the Pico is)
+- **Finding the encoder's log lines:** since `ARCH-3b` the encoder code lives in `src/Radio.Input`, so its logger categories are `Radio.Input.*` (e.g. `[Radio.Input.HidRotaryEncoderService]`), not `Radio.Infrastructure.Platform.Input.*`. Same level as before (Information, file sink only; journald gets Warning and above): `grep '\[Radio.Input\.' /opt/radio-console/logs/radio-*.txt`
 
 ### Sleep, wake, and the three states (`ENC-6`)
 
@@ -1634,8 +1635,10 @@ Status indicators update in real-time via SignalR — no page refresh needed.
 | Core | `Interfaces/Audio/IAnnouncementService.cs` | TTS announcement contract |
 | Core | `Configuration/RotaryEncoderOptions.cs` | Encoder config options |
 | Core | `Configuration/PhoneIntegrationOptions.cs` | Phone config options |
-| Infrastructure | `Platform/Input/HidRotaryEncoderService.cs` | USB HID reader + event firing |
-| Infrastructure | `Platform/Input/RotaryEncoderActionRouter.cs` | Maps encoder events → audio actions |
+| Input | `HidRotaryEncoderService.cs` | USB HID reader + event firing (`src/Radio.Input` since `ARCH-3b`) |
+| Input | `RotaryEncoderActionRouter.cs` | Maps encoder events → audio actions |
+| Input | `SourceSelectorService.cs`, `PresetSelectorService.cs` | SOURCE and PRESETS overlays; band change and recall through `IRadioBandSwitch` |
+| Input | `InputServiceExtensions.cs` | `AddRotaryEncoders`, called by Infrastructure's `AddSoundFlowAudio` |
 | Infrastructure | `External/PhoneCallClient.cs` | SignalR client for RotaryPhone hub (contract corrected by `PHN-12`) |
 | Web | `Services/IncomingCallBannerService.cs` | Incoming-call banner state, per circuit (`PHN-11`) |
 | Web | `Components/Shared/IncomingCallBanner.razor` | The banner; hosted by `MainLayout` and `/sleep` |
