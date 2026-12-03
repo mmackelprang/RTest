@@ -1,7 +1,8 @@
 using Microsoft.Extensions.Logging;
 using Radio.Core.Interfaces.Audio;
 using Radio.Core.Models.Audio;
-using Radio.Infrastructure.Audio.SoundFlow;
+using Radio.Audio.SoundFlow;
+using Radio.Audio.SoundFlow.Sources.Primary;
 
 namespace Radio.Infrastructure.Audio.Sources.Primary;
 

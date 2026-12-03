@@ -3,7 +3,7 @@ using Radio.API.Extensions;
 using Radio.API.Mappers;
 using Radio.API.Models;
 using Radio.Core.Interfaces.Audio;
-using Radio.Infrastructure.Audio.SoundFlow;
+using Radio.Audio.SoundFlow;
 using Radio.Fingerprinting.Services;
 
 namespace Radio.API.Controllers;

@@ -1,4 +1,4 @@
-using Radio.Infrastructure.Audio.SoundFlow;
+using Radio.Audio.SoundFlow;
 
 namespace Radio.Infrastructure.Tests.Audio.SoundFlow;
 

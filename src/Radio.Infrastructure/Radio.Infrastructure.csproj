@@ -15,9 +15,9 @@
          in-process TestServer, which only Radio.API.Tests can host; it needs the client's internal
          connection seam. -->
     <InternalsVisibleTo Include="Radio.API.Tests" />
-    <!-- ARCH-2: the Windows Bluetooth implementation moved out of this assembly and still uses
-         SerializedMiniAudioEngine and IBluetoothLoopbackCapture (its MIME detection is Radio.Core's public
-         ImageMimeSniffer since ARCH-5a). -->
+    <!-- ARCH-2: the Windows Bluetooth implementation moved out of this assembly and still implements
+         IBluetoothLoopbackCapture (its MIME detection is Radio.Core's public ImageMimeSniffer since ARCH-5a, and
+         SerializedMiniAudioEngine, which it also used, is Radio.Audio.SoundFlow's since ARCH-5b, with its own grant). -->
     <InternalsVisibleTo Include="Radio.Bluetooth.Windows" />
   </ItemGroup>
   <!-- Common packages -->

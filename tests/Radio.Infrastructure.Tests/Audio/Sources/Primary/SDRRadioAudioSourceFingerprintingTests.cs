@@ -7,7 +7,7 @@ using Radio.Core.Interfaces;
 using Radio.Core.Interfaces.Audio;
 using Radio.Core.Models.Audio;
 using Radio.Infrastructure.Audio.Fingerprinting;
-using Radio.Infrastructure.Audio.Sources;
+using Radio.Audio.SoundFlow.Sources;
 using Radio.Infrastructure.Audio.Sources.Primary;
 using Radio.Metrics;
 using RTLSDRCore;

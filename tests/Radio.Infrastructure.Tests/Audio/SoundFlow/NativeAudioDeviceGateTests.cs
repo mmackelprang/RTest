@@ -1,5 +1,5 @@
 using System.Reflection;
-using Radio.Infrastructure.Audio.SoundFlow;
+using Radio.Audio.SoundFlow;
 using SoundFlow.Backends.MiniAudio;
 
 namespace Radio.Infrastructure.Tests.Audio.SoundFlow;

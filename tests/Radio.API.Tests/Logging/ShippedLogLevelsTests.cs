@@ -110,7 +110,7 @@ public class ShippedLogLevelsTests : IDisposable
     // Not over-broad: the rest of Radio.*, and the carve-outs, keep Information.
     logger.ForContext(Constants.SourceContextPropertyName, "Radio.API.Services.AudioStateUpdateService").Information("api info");
     logger.ForContext(Constants.SourceContextPropertyName, "Radio.Infrastructure.Audio.Services.AudioManager").Information("switching source");
-    logger.ForContext(Constants.SourceContextPropertyName, "Radio.Infrastructure.Audio.SoundFlow.SoundFlowDeviceManager").Information("device selected");
+    logger.ForContext(Constants.SourceContextPropertyName, "Radio.Audio.SoundFlow.SoundFlowDeviceManager").Information("device selected");
 
     Assert.Equal(new[] { "⚠️ Buffer underrun (Single): underrun", "api info", "switching source", "device selected" }, sink.Take());
 

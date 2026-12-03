@@ -4,7 +4,7 @@ using Moq;
 using Radio.Core.Interfaces.Audio;
 using Radio.Audio.Cast;
 using Radio.Infrastructure.Audio.Services;
-using Radio.Infrastructure.Audio.SoundFlow;
+using Radio.Audio.SoundFlow;
 using Radio.Audio.Cast.Tests;
 using Xunit;
 

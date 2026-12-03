@@ -21,6 +21,9 @@
     <PackageReference Include="NAudio" Version="2.2.1" />
   </ItemGroup>
   <ItemGroup>
+    <!-- ARCH-5b: WasapiLoopbackCaptureSource, WindowsBluetoothService and its registration name the engine
+         types. Infrastructure references it too; this one is direct because this project's own code uses it. -->
+    <ProjectReference Include="..\Radio.Audio.SoundFlow\Radio.Audio.SoundFlow.csproj" />
     <ProjectReference Include="..\Radio.Infrastructure\Radio.Infrastructure.csproj" />
   </ItemGroup>
 </Project>

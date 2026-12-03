@@ -3,7 +3,7 @@ using Moq;
 using Radio.Core.Interfaces.Audio;
 using Radio.Core.Models.Audio;
 using Radio.Infrastructure.Audio.Services;
-using Radio.Infrastructure.Audio.Sources.Primary;
+using Radio.Audio.SoundFlow.Sources.Primary;
 
 namespace Radio.Infrastructure.Tests.Audio.Services;
 

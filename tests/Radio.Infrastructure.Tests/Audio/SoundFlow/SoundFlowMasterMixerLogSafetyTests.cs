@@ -1,5 +1,5 @@
 using Radio.Core.Interfaces.Audio;
-using Radio.Infrastructure.Audio.SoundFlow;
+using Radio.Audio.SoundFlow;
 using Radio.Infrastructure.Audio.Sources.Events;
 using Radio.Infrastructure.Tests.External;
 

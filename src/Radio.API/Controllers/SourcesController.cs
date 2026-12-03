@@ -7,7 +7,7 @@ using Radio.Core.Configuration;
 using Radio.Core.Interfaces.Audio;
 using Radio.Core.Utilities;
 using Radio.Infrastructure.Audio.Services;
-using Radio.Infrastructure.Audio.SoundFlow;
+using Radio.Audio.SoundFlow;
 
 namespace Radio.API.Controllers;
 

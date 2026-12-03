@@ -6,6 +6,7 @@ using Radio.Core.Configuration;
 using Radio.Core.Interfaces;
 using Radio.Core.Interfaces.Audio;
 using Radio.Core.Models.Audio;
+using Radio.Audio.SoundFlow;
 using Radio.Infrastructure.Audio.Sources.Primary;
 using Radio.Infrastructure.Configuration;
 using Radio.Configuration.Abstractions;
@@ -35,7 +36,7 @@ public class AudioSourceFactory : IAudioSourceFactory
   private readonly BackgroundIdentificationService? _identificationService;
   private readonly IMetricsCollector? _metricsCollector;
   private readonly Radio.Configuration.Abstractions.IConfigurationManager? _configurationManager;
-  private readonly SoundFlow.SoundFlowPlaybackService? _playbackService;
+  private readonly SoundFlowPlaybackService? _playbackService;
   private readonly IServiceScopeFactory? _serviceScopeFactory;
   private readonly IAlbumArtCacheService? _albumArtCache;
   private readonly DeviceOptionsResolver? _deviceOptionsResolver;
@@ -57,7 +58,7 @@ public class AudioSourceFactory : IAudioSourceFactory
     BackgroundIdentificationService? identificationService = null,
     IMetricsCollector? metricsCollector = null,
     Radio.Configuration.Abstractions.IConfigurationManager? configurationManager = null,
-    SoundFlow.SoundFlowPlaybackService? playbackService = null,
+    SoundFlowPlaybackService? playbackService = null,
     IServiceScopeFactory? serviceScopeFactory = null,
     IAlbumArtCacheService? albumArtCache = null,
     DeviceOptionsResolver? deviceOptionsResolver = null,

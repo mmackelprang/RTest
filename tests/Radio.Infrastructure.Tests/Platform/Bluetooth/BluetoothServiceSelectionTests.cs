@@ -85,8 +85,8 @@ public class BluetoothServiceSelectionTests
     {
       var linux = Assert.IsType<LinuxBluetoothService>(service);
       platform.Verify(p => p.Create(It.IsAny<Microsoft.Extensions.Logging.ILoggerFactory>(), It.IsAny<IOptions<BluetoothOptions>>(),
-        It.IsAny<Radio.Infrastructure.Audio.SoundFlow.SoundFlowDeviceManager?>(), It.IsAny<IMetricsCollector?>(),
-        It.IsAny<Radio.Infrastructure.Audio.SoundFlow.SoundFlowPlaybackService?>(),
+        It.IsAny<Radio.Audio.SoundFlow.SoundFlowDeviceManager?>(), It.IsAny<IMetricsCollector?>(),
+        It.IsAny<Radio.Audio.SoundFlow.SoundFlowPlaybackService?>(),
         It.IsAny<Radio.Core.Interfaces.IAlbumArtCacheService?>()), Times.Never);
       await linux.DisposeAsync();
     }

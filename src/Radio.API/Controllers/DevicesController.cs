@@ -9,7 +9,7 @@ using Radio.Core.Interfaces.Audio;
 using Radio.Core.Models.Audio;
 using Radio.Audio.Cast;
 using Radio.Infrastructure.Audio.Outputs;
-using Radio.Infrastructure.Audio.SoundFlow;
+using Radio.Audio.SoundFlow;
 using Radio.Configuration.Models;
 using IRadioConfigurationManager = Radio.Configuration.Abstractions.IConfigurationManager;
 
@@ -1535,7 +1535,7 @@ public class DevicesController : ControllerBase
     try
     {
       // Get USB port info from the device manager's reservations
-      var reservations = (_deviceManager as Radio.Infrastructure.Audio.SoundFlow.SoundFlowDeviceManager)?
+      var reservations = (_deviceManager as Radio.Audio.SoundFlow.SoundFlowDeviceManager)?
         .GetUSBPortReservations() ?? new Dictionary<string, string>();
 
       // Get actual USB audio devices from the device manager

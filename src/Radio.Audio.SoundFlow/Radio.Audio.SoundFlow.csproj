@@ -18,12 +18,27 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Each grant is what the compiler reported missing with it removed (ARCH-5b); all were one assembly before.
+         Radio.Infrastructure: the concrete sources override PrimaryAudioSourceBase's internal virtuals
+         (FilePlayerAudioSource.KeepPlaceOnNextStop, BluetoothAudioSource.PrepareForSwitchAwayAsync), and AudioManager
+         and BluetoothAutoSwitchService call them and MarkActivated; FilePlayerAudioSource constructs
+         SerializedMiniAudioEngine; DiagnosticCaptureService uses the engine's Add/RemoveDiagnosticModifier and
+         GetGeneratorFromSource. -->
     <InternalsVisibleTo Include="Radio.Infrastructure" />
+    <!-- Radio.Bluetooth.Windows: WindowsBluetoothService constructs SerializedMiniAudioEngine (ARCH-2 had the same
+         grant from Infrastructure for it). -->
     <InternalsVisibleTo Include="Radio.Bluetooth.Windows" />
+    <!-- Radio.Infrastructure.Tests: the engine tests stay there until ARCH-5e, and use the test seams and internal
+         types: SoundFlowPlaybackService's and SoundFlowDeviceManager's internal members, TappedOutputStream,
+         NativeAudioDeviceGate, SerializedMiniAudioEngine, USBAudioSourceBase.CaptureDeviceMatch, BufferedSoundGenerator's
+         diagnostics, and the source bases' internal members (LatestTrackBoundaryUtc, MarkActivated and others).
+         Radio.API.Tests and Radio.IntegrationTests build without a grant. -->
     <InternalsVisibleTo Include="Radio.Infrastructure.Tests" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Moved from Radio.Infrastructure, which still declares it for its own SoundFlow code. -->
+    <!-- The version Radio.Infrastructure declares too, for its own SoundFlow code (the concrete sources,
+         Bluetooth capture, SDRSoundGenerator). Microsoft.Extensions.Options and .Logging.Abstractions come from
+         Radio.Core's references. -->
     <PackageReference Include="SoundFlow" Version="1.4.1" />
   </ItemGroup>
   <ItemGroup>

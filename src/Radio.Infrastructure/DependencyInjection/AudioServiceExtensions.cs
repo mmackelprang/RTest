@@ -15,7 +15,7 @@ using Radio.Fingerprinting.Services;
 using Radio.Audio.Cast;
 using Radio.Infrastructure.Audio.Outputs;
 using Radio.Infrastructure.Audio.Services;
-using Radio.Infrastructure.Audio.SoundFlow;
+using Radio.Audio.SoundFlow;
 using Radio.Audio.Dsp.Visualization;
 using Radio.Infrastructure.Configuration;
 using Radio.Configuration.Abstractions;
@@ -180,7 +180,7 @@ public static class AudioServiceExtensions
         var options = sp.GetRequiredService<IOptions<BluetoothOptions>>();
         var deviceManager = sp.GetRequiredService<IAudioDeviceManager>() as SoundFlowDeviceManager;
         var metricsCollector = sp.GetService<IMetricsCollector>();
-        var playbackService = sp.GetService<Audio.SoundFlow.SoundFlowPlaybackService>();
+        var playbackService = sp.GetService<SoundFlowPlaybackService>();
         var mgmtMonitor = sp.GetService<Platform.Bluetooth.BluetoothMgmtMonitor>();
         return new Platform.Bluetooth.LinuxBluetoothService(
           loggerFactory.CreateLogger<Platform.Bluetooth.LinuxBluetoothService>(),

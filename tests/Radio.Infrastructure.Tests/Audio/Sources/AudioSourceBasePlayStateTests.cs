@@ -1,7 +1,8 @@
 using Microsoft.Extensions.Logging;
 using Moq;
 using Radio.Core.Interfaces.Audio;
-using Radio.Infrastructure.Audio.Sources;
+using Radio.Audio.SoundFlow.Sources;
+using Radio.Audio.SoundFlow.Sources.Primary;
 using Radio.Infrastructure.Audio.Sources.Events;
 using Radio.Infrastructure.Audio.Sources.Primary;
 using Radio.Infrastructure.Tests.Audio;

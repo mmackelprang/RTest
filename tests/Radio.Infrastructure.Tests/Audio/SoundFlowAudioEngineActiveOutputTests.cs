@@ -5,7 +5,7 @@ using Radio.Configuration.Abstractions;
 using Radio.Configuration.Models;
 using Radio.Core.Configuration;
 using Radio.Core.Interfaces.Audio;
-using Radio.Infrastructure.Audio.SoundFlow;
+using Radio.Audio.SoundFlow;
 using Xunit;
 
 namespace Radio.Infrastructure.Tests.Audio;

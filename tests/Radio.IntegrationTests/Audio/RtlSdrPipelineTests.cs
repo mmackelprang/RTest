@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Moq;
-using Radio.Infrastructure.Audio.SoundFlow;
+using Radio.Audio.SoundFlow;
 using RTLSDRCore;
 using RTLSDRCore.Enums;
 using RTLSDRCore.Hardware;

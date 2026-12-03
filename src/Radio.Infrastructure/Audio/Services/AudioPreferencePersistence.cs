@@ -6,7 +6,7 @@ using Radio.Core.Extensions;
 using Radio.Core.Interfaces.Audio;
 using Radio.Configuration.Abstractions;
 using Radio.Configuration.Models;
-using Radio.Infrastructure.Audio.SoundFlow;
+using Radio.Audio.SoundFlow;
 
 namespace Radio.Infrastructure.Audio.Services;
 

@@ -6,7 +6,7 @@ using Radio.Core.Interfaces;
 using Radio.Core.Interfaces.Audio;
 using Radio.Core.Utilities;
 using Radio.Infrastructure.Audio.Sources.Events;
-using Radio.Infrastructure.Audio.SoundFlow;
+using Radio.Audio.SoundFlow;
 using Radio.Metrics;
 
 namespace Radio.Infrastructure.Audio.Services;

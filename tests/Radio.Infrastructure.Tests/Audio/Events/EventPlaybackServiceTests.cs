@@ -8,6 +8,7 @@ using Radio.Infrastructure.Audio.Services;
 using Radio.Infrastructure.Audio.Sources.Events;
 using Radio.Infrastructure.External;
 using Radio.Infrastructure.Tests.External;
+using Radio.Audio.SoundFlow.Sources.Events;
 
 namespace Radio.Infrastructure.Tests.Audio.Events;
 

@@ -7,7 +7,7 @@ using Radio.Core.Interfaces.Audio;
 using Radio.Fingerprinting;
 using Radio.Core.Models.Audio;
 using Radio.Infrastructure.Audio;
-using Radio.Infrastructure.Audio.SoundFlow;
+using Radio.Audio.SoundFlow;
 using Radio.Infrastructure.Audio.Sources.Primary;
 using Radio.Infrastructure.Tests.Audio.SoundFlow;
 using Radio.Fingerprinting.Models;
@@ -2539,7 +2539,7 @@ public class FilePlayerAudioSourceTests : IDisposable
   /// </summary>
   private static void SetState(FilePlayerAudioSource source, AudioSourceState state)
   {
-    var stateField = typeof(Radio.Infrastructure.Audio.Sources.AudioSourceBase).GetField(
+    var stateField = typeof(Radio.Audio.SoundFlow.Sources.AudioSourceBase).GetField(
       "_state",
       System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
     stateField!.SetValue(source, state);

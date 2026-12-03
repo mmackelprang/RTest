@@ -7,8 +7,9 @@ using Radio.Core.Exceptions;
 using Radio.Core.Interfaces.Audio;
 using Radio.Core.Models.Audio;
 using Radio.Infrastructure.Audio.Sources.Primary;
-using Radio.Infrastructure.Audio.SoundFlow;
+using Radio.Audio.SoundFlow;
 using Radio.Fingerprinting.Models;
+using Radio.Audio.SoundFlow.Sources.Primary;
 
 namespace Radio.Infrastructure.Tests.Audio.Sources.Primary;
 
@@ -413,7 +414,7 @@ public class USBAudioSourceTests
   /// </summary>
   private static void SetState(VinylAudioSource source, AudioSourceState state)
   {
-    var stateField = typeof(Radio.Infrastructure.Audio.Sources.AudioSourceBase).GetField(
+    var stateField = typeof(Radio.Audio.SoundFlow.Sources.AudioSourceBase).GetField(
       "_state",
       System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
     stateField!.SetValue(source, state);
