@@ -1346,7 +1346,9 @@ mirroring. Compiled without `Radio.Core`, it needed 26 Core types: 25 recognitio
 `IAudioSampleProvider`; and `TrackIdentifiedEventArgs` / `SongChangedEventArgs`, all of `Radio.Core.Events`) and
 `IAlbumArtCacheService`. The 25 are a closed set that nothing left in Core names, and none of the audio contracts
 `ARCH-5` will move uses them, so they moved unchanged into the package (`Radio.Fingerprinting.Models`, `.Abstractions`,
-`.Events`) and the host references it; no copies, no mapping. `SourceMetadataPrecedence`, which uses `TrackMetadata` and
+`.Events`) and the host references it; no copies, no mapping. ⚠ That departs from step 4 as written below ("its own
+small contracts and the host adapts them"); it was the Builder's call under its brief, pending the owner's
+confirmation. `SourceMetadataPrecedence`, which uses `TrackMetadata` and
 Core's `StandardMetadataKeys` and is used only by Infrastructure, moved to `Radio.Infrastructure.Audio.Sources`. The
 album-art cache stays a host service: the package declares the one method it uses as `ICoverArtCache`, which
 `AlbumArtCacheService` implements. `FingerprintDbContext` stays in Infrastructure (it creates the host's whole

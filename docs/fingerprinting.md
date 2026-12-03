@@ -146,7 +146,8 @@ above and its own types: `Radio.Fingerprinting.Models` (`TrackMetadata`, `PlayHi
 `ICoverArtCache`) and `Radio.Fingerprinting.Events` (`TrackIdentifiedEventArgs`, `SongChangedEventArgs`). It does not
 reference `Radio.Core`. The host side stays in `Radio.Infrastructure`: `SoundFlowAudioTap`, `FingerprintDbContext`,
 `SourceMetadataPrecedence` (`Audio/Sources`) and `AlbumArtCacheService`, which is the package's `ICoverArtCache`. The
-phase guide below names the types' original `Radio.Core` paths.
+phase guide below and the File Structure Summary at the end of this document predate this and still name the types'
+original `Radio.Core` paths.
 
 ### Metrics
 
