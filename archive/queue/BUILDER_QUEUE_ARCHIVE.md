@@ -18,7 +18,7 @@
 
 ---
 
-## Shipped rows (138)
+## Shipped rows (140)
 
 ### GV-1 — GV Messages PR1 — Foundation + IA shell.
 
@@ -3739,3 +3739,31 @@ The plan claimed the **Stop button, doorbell preemption, `MaxPlaybackSeconds` (A
 **Detail: [`queue/ARCH-1.md`](ARCH-1.md)**
 
 ✅🔬 **SHIPPED 2026-12-02 in [#833](https://github.com/mmackelprang/RTest/pull/833); not deployed — owner box check outstanding (after a deploy: `radio-web` active, `:5002/api/health/version` on the merge SHA, kiosk live, new lines in `/opt/radio-console/logs/web-*.txt`).** `Radio.Web` no longer references `Radio.Infrastructure`; `Serilog` 4.4.0 pinned directly in Web and `RTLSDRCore` referenced directly by `Radio.Web.Tests`, both of which had arrived through it. Web's publish output loses 27 files (the audio stack), no remaining package changes version. `Web.slnf`, `Tuner.slnf`, `Libraries.slnf` added. Test-project references checked: `Radio.IntegrationTests` → Configuration and Fingerprinting were unused (both still transitive) and are removed; the two candidates the plan named are used and stay. — **Web stops referencing Infrastructure; per-area solution filters** (ADR-037 step 1). — [detail](ARCH-1.md)
+
+### ARCH-4 — Radio.Fingerprinting drops Radio.Core; its tests drop Infrastructure
+
+| Field | Value |
+|---|---|
+| Status | ✅ [#838](https://github.com/mmackelprang/RTest/pull/838) (squash `7282211`), merged 2026-12-03 by the owner. Deployed and verified the same day; box checks passed 2026-12-03 (owner: recognition, file playback, casting, Bluetooth art; play history, cache art, AVRCP precedence and log level read off the box on `39c9b23`). The "owner should confirm" in the prose below is history: the owner accepted the moved types by merging. |
+| Plan | _scope in dossier_ |
+| Spec / handoff | [ADR-037](../../docs/decisions/DECISION-LOG.md) |
+| Depends on | ARCH-3 |
+| Branch | `refactor/arch-4-recognition` |
+
+**Detail: [`queue/ARCH-4.md`](ARCH-4.md)**
+
+✅🔬 **SHIPPED 2026-12-03 (merged in [#838](https://github.com/mmackelprang/RTest/pull/838), `7282211`; deployed and verified on the box the same day). The owner accepted moving the 25 recognition types out of `Radio.Core` instead of the "small contracts the host adapts" this row approved, by merging it (dossier § Decisions). Outstanding (owner): the box checks in the dossier — song recognition, play history, Bluetooth metadata and art.** `Radio.Fingerprinting`'s only project reference is `Radio.Metrics`: the 25 recognition types it took from `Radio.Core` moved into it unchanged, and the album-art cache is reached through its own `ICoverArtCache`, which the host's `AlbumArtCacheService` implements. `Radio.Fingerprinting.Tests` drops Infrastructure and joins `Libraries.slnf`. Not renamed to `Radio.Recognition` (dossier). — **Make Recognition standalone: `Radio.Fingerprinting` gets its own small contracts, the host adapts them to `Radio.Core`** (ADR-037 step 4). — [detail](ARCH-4.md)
+
+### ARCH-2 — Windows Bluetooth in its own project; Infrastructure single-TFM
+
+| Field | Value |
+|---|---|
+| Status | ✅ [#834](https://github.com/mmackelprang/RTest/pull/834) (squash `5cff831`), merged 2026-12-02. Deployed with `5cff831`; box checks passed: version and Bluetooth status 2026-12-02 (owner), and a phone connecting and playing 2026-12-03 (owner's ARCH-5a live UAT on `39c9b23`, which contains this row). The "Outstanding (owner)" in the prose below is history. |
+| Plan | _scope in dossier_ |
+| Spec / handoff | [ADR-037](../../docs/decisions/DECISION-LOG.md) |
+| Depends on | ARCH-1 |
+| Branch | `refactor/arch-2-windows-bt-project` |
+
+**Detail: [`queue/ARCH-2.md`](ARCH-2.md)**
+
+✅🔬 **SHIPPED 2026-12-02 in [#834](https://github.com/mmackelprang/RTest/pull/834) and deployed (box on `5cff831`, verified by the owner 2026-12-02). Box checks passed: `:5000/api/health/version` on `5cff831`, `/api/bluetooth/status` answers (`isAvailable`, `state: On`, paired phone listed). Outstanding (owner): a phone connects and plays.** The Windows Bluetooth code is `src/Radio.Bluetooth.Windows`; `Radio.Infrastructure` is `net10.0` on every host and `WINDOWS_TARGET` is gone. The platform choice is a run-time seam (`IPlatformBluetoothServiceFactory`, registered by Radio.API on its Windows TFM only); Linux registrations are unchanged (same 135 descriptors). **Windows warning baseline 46 → 32**, the 14 having been Infrastructure's Windows-TFM duplicates; Linux stays 32. No build-time saving on Windows. The linux-x64 publish loses `InTheHand.Net.Bluetooth.dll` and `Linux.Bluetooth.dll`, both unused on Linux, hence 🔬. — **Windows Bluetooth into its own project, so `Radio.Infrastructure` is single-TFM; re-measure the Windows warning baseline** (ADR-037 step 2). — [detail](ARCH-2.md)

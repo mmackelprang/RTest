@@ -2,7 +2,7 @@
 
 [← Builder Queue index](../BUILDER_QUEUE.md)
 
-🚧 **Filed 2026-12-02** with [ADR-037](../decisions/DECISION-LOG.md). Depends on [`ARCH-2`](ARCH-2.md). No plan
+🚧 **Filed 2026-12-02** with [ADR-037](../decisions/DECISION-LOG.md). Depends on [`ARCH-2`](../../archive/queue/ARCH-2.md). No plan
 yet; this dossier is the scope the owner approved.
 
 ## Split into three PRs (owner, 2026-12-02)
@@ -738,3 +738,15 @@ nothing else (script, deploy file, live doc) names the old category.
 6. Stop casting: the speaker stops and the console plays locally again.
 7. In the file sink, the Cast lines carry the new category and only at Warning or above:
    `grep -h '\[Radio\.Audio\.Cast\.' /opt/radio-console/logs/radio-*.txt | grep -c '\[INF\]'` prints `0`.
+
+#### Result (2026-12-03, box on `39c9b23`, which contains 3c's `e741a6f`)
+
+✅ **3c Cast: owner verified casting manually.** The owner's report was "casting" as a whole, not items 3–6 one by
+one. Read off the box:
+- item 1 is covered by the deploy's SHA verification;
+- item 2: `Radio.Audio.Cast` at `Warning`, configured `Warning`;
+- item 3: the journal has AUD-112's "falling back to HttpMp3" Warning once in the 90 minutes before;
+- item 7: 0 `[INF]` lines under `[Radio.Audio.Cast.` in the file sink.
+
+**Still outstanding (owner):** 3a (visualizer animates, sleep-screen forecast renders) and 3b (the encoder checks
+above). The row stays ✅🔬 until they are recorded.
