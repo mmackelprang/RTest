@@ -191,7 +191,7 @@ place of checking it.
 ```
 RadioConsole.sln
 ├── src/Radio.Core              # Domain interfaces, models, events (no dependencies)
-├── src/Radio.Infrastructure    # Audio engine, BT, Cast, sources, outputs, DI wiring
+├── src/Radio.Infrastructure    # Audio engine, BT, sources, the local output, DI wiring
 │   ├── Audio/SoundFlow/        # Engine, mixer, device manager, tapped output stream
 │   ├── Audio/Sources/          # Primary (SDR radio, BT, File, Vinyl, USB) + Event (TTS, AudioFile)
 │   ├── Audio/Outputs/          # LocalAudioOutput, CastDeviceCacheRepository (Cast moved out, ARCH-3c)

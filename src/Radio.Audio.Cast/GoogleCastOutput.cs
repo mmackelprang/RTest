@@ -511,8 +511,8 @@ public class GoogleCastOutput : AudioOutputBase
 
   // AUD-81: set once by CastConsoleVolumeFollower. The console's mute state, read when
   // streaming starts, and the logger the console lines go to (Radio.Audio.Cast is held at Warning:
-  // LOG-2 held it as Radio.Infrastructure.Audio.Outputs, and ARCH-3c kept that level with its own
-  // override; the follower's namespace is not).
+  // LOG-2's Radio.Infrastructure.Audio override held this code there as ...Audio.Outputs, and ARCH-3c
+  // kept that level with an override of its own; the follower's namespace is not held).
   private Func<bool>? _isConsoleMuted;
   private ILogger? _consoleLogger;
 

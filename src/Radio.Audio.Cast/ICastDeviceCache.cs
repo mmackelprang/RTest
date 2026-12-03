@@ -18,8 +18,8 @@ namespace Radio.Audio.Cast;
 public interface ICastDeviceCache
 {
   /// <summary>
-  /// Gets all cached devices, keyed by device id. Returns an empty dictionary when the store cannot be
-  /// read.
+  /// Gets the cached devices it could read, keyed by device id: empty when the store cannot be read at
+  /// all, and the rows read so far when a later row fails.
   /// </summary>
   Task<Dictionary<string, CachedCastDevice>> GetAllAsync(CancellationToken ct = default);
 

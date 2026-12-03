@@ -36,4 +36,28 @@ public class CastDeviceCacheRegistrationTests
 
     Assert.Same(provider.GetRequiredService<CastDeviceCacheRepository>(), provider.GetRequiredService<ICastDeviceCache>());
   }
+
+  /// <summary>
+  /// The end that matters: the output the container builds holds the repository singleton. This also catches
+  /// a later change to the constructor's parameter type, or a second constructor, that the forward above
+  /// would not (pre-merge review).
+  /// </summary>
+  [Fact]
+  public async Task TheContainerBuiltGoogleCastOutput_HoldsTheRepositorySingleton()
+  {
+    var services = new ServiceCollection();
+    services.AddSoundFlowAudio(new ConfigurationBuilder().Build());
+    services.AddSingleton(new FingerprintDbContext(
+      NullLogger<FingerprintDbContext>.Instance,
+      new DatabasePathResolver(Options.Create(new DatabaseOptions()))));
+    await using ServiceProvider provider = services.BuildServiceProvider();
+
+    GoogleCastOutput output = provider.GetRequiredService<GoogleCastOutput>();
+
+    object? cache = typeof(GoogleCastOutput)
+      .GetField("_cacheRepository", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+      .GetValue(output);
+    Assert.NotNull(cache);
+    Assert.Same(provider.GetRequiredService<CastDeviceCacheRepository>(), cache);
+  }
 }

@@ -485,7 +485,7 @@ ahead.
 
 Inbound (Infrastructure naming Cast types) is fine for a one-way reference: `AddAudioOutputs` registers the outputs,
 `CastConsoleVolumeFollower` (AUD-81) holds a `GoogleCastOutput`, and `SoundFlowAudioEngine` tests its Cast output for
-`GoogleCastOutput` (the console-mute release on deactivation).
+`GoogleCastOutput` to call `DisconnectAsync` when it stops Cast.
 
 ### Decisions
 
@@ -518,7 +518,8 @@ Inbound (Infrastructure naming Cast types) is fine for a one-way reference: `Add
   `SharpCasterCallbackGuard`, `ICastDeviceCache`. Namespace `Radio.Audio.Cast`. Each file differs from its original
   only in its `namespace` line, except `GoogleCastOutput.cs` (the seam's constructor parameter type, and the LOG-2
   comment above `_consoleLogger`, which now names `Radio.Audio.Cast`), `DirectCastStreamingService.cs` (the seam) and
-  `CastDeviceVolumeStore.cs` (the `cref`).
+  `CastDeviceVolumeStore.cs` (the `cref`). `WavChunkEncoder` moved as it was although nothing in `src/`, `tests/` or
+  `tools/` calls it any more (DirectChannel sends raw PCM); deleting it is not this PR's business.
 - **Packages:** SharpCaster 3.0.0 and NAudio.Lame.CrossPlatform 2.2.1 moved from Infrastructure to
   `Radio.Audio.Cast`; nothing else in Infrastructure used them. `Radio.Bluetooth.Windows` declares its own `NAudio`,
   and `tools/CastDebug` its own SharpCaster (not in the solution).

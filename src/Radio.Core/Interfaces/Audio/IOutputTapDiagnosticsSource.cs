@@ -26,9 +26,9 @@ public interface IOutputTapDiagnosticsSource
 /// </summary>
 /// <remarks>
 /// ARCH-3c: the counterpart of <see cref="IOutputTapDiagnosticsSource"/> for one reader.
-/// <c>DirectCastStreamingService</c> logs these two values (at start, and for the first reads of a
-/// stream). It used to test the stream for Infrastructure's internal <c>TappedOutputStreamReader</c>,
-/// which implements this. Diagnostics only. An <c>ARCH-5</c> move candidate, to
+/// <c>DirectCastStreamingService</c> logs both when a stream starts, and <see cref="Available"/> (at Debug)
+/// after each read within the first five chunks. It used to test the stream for Infrastructure's internal
+/// <c>TappedOutputStreamReader</c>, which implements this. Diagnostics only. An <c>ARCH-5</c> move candidate, to
 /// <c>Radio.Audio.Abstractions</c>.
 /// </remarks>
 public interface IOutputTapReaderDiagnostics
