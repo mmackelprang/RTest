@@ -4,7 +4,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Radio.Core.Events;
-using Radio.Core.Interfaces;
+using Radio.Fingerprinting.Abstractions;
 using Radio.Core.Interfaces.Audio;
 using Radio.Core.Models.Audio;
 using Radio.Metrics;
@@ -475,7 +475,7 @@ public class BackgroundIdentificationService : BackgroundService
         {
           try
           {
-            var albumArtCache = scope.ServiceProvider.GetService<IAlbumArtCacheService>();
+            var albumArtCache = scope.ServiceProvider.GetService<ICoverArtCache>();
             if (albumArtCache != null)
             {
               var localPath = await albumArtCache.SaveFromUrlAsync(songRecMetadata.CoverArtUrl);
