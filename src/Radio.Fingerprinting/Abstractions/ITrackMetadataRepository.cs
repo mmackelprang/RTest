@@ -65,6 +65,12 @@ public interface ITrackMetadataRepository
   /// artist both equal <paramref name="title"/> and <paramref name="artist"/> once surrounding spaces are
   /// trimmed, ignoring case in the ASCII range only (a non-ASCII letter in a different case is no match). No
   /// other normalisation: "Song" and "Song - Live" are different songs here. Rows with no URL are skipped.
+  /// <para>
+  /// A URL that any row of <paramref name="source"/> also carries under a different artist is not returned, even
+  /// for this song. A row's art can be one the source was still showing from an earlier song (the store records
+  /// where a row's title came from, not its art), and art crossing artists is the sign of that which can be
+  /// checked. The cost: art legitimately shared across artists, such as a compilation's cover, is not reused.
+  /// </para>
   /// </remarks>
   /// <param name="title">The song's title.</param>
   /// <param name="artist">The song's artist.</param>

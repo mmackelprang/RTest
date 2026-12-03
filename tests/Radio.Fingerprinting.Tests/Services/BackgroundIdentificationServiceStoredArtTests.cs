@@ -98,6 +98,34 @@ public sealed class BackgroundIdentificationServiceStoredArtTests : IAsyncLifeti
     Assert.Equal(OlderArt, raised.Track.CoverArtUrl);
   }
 
+  /// <summary>
+  /// A repeat match suppressed as a duplicate is not raised, so it must not look up, refresh or log a reuse
+  /// either: the reuse line would describe art that was never published.
+  /// </summary>
+  [Fact]
+  public async Task SuppressedDuplicateMatch_DoesNotConsultTheStore_OrLogAReuse()
+  {
+    await InsertAsync(Title, Artist, MetadataSource.Shazam, NewerArt, Later);
+    var cache = new FakeCoverArtCache(NewerArt);
+    var logger = new ListLogger<BackgroundIdentificationService>();
+    var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 3, 14, 57, 0, TimeSpan.Zero));
+    using var service = CreateService(ArtlessMatch(), cache, logger, _repository, clock);
+    var events = new List<TrackIdentifiedEventArgs>();
+    service.TrackIdentified += (_, e) => events.Add(e);
+
+    var first = await service.RunOneCycleWithResultForTestingAsync();
+    // The radio schedule allows the next attempt 15 s after the first started.
+    clock.Advance(TimeSpan.FromSeconds(16));
+    var second = await service.RunOneCycleWithResultForTestingAsync();
+
+    Assert.True(first.CalledRecognizer);
+    Assert.True(second.CalledRecognizer);
+    TrackIdentifiedEventArgs raised = Assert.Single(events);
+    Assert.Equal(NewerArt, raised.Track.CoverArtUrl);
+    Assert.Single(cache.ReuseRequests);
+    Assert.Single(logger.Lines(LogLevel.Information), l => l.StartsWith("Reusing stored cover art"));
+  }
+
   // --- Acceptance 2: nothing stored, or nothing still cached, publishes no art ---
 
   [Fact]
@@ -186,6 +214,22 @@ public sealed class BackgroundIdentificationServiceStoredArtTests : IAsyncLifeti
   }
 
   /// <summary>
+  /// The carried-over art case: the play history can store a <c>Shazam</c> row for this song holding art the
+  /// Bluetooth source was still showing from another artist's song. That art also sits on the other song's own
+  /// rows, so it has crossed artists, and is not reused.
+  /// </summary>
+  [Fact]
+  public async Task ArtlessMatch_DoesNotReuseArtThatAlsoBelongsToAnotherArtistsSong()
+  {
+    await InsertAsync("Time After Time", "Cyndi Lauper", MetadataSource.Shazam, NewerArt, Earlier);
+    await InsertAsync(Title, Artist, MetadataSource.Shazam, NewerArt, Later);
+
+    TrackIdentifiedEventArgs raised = await RunOneArtlessMatchAsync(new FakeCoverArtCache(NewerArt));
+
+    Assert.Null(raised.Track.CoverArtUrl);
+  }
+
+  /// <summary>
   /// An <c>Avrcp</c> row's title is the phone's, and its art is whatever an identification filled under it — not
   /// evidence of what this song's art is.
   /// </summary>
@@ -257,23 +301,9 @@ public sealed class BackgroundIdentificationServiceStoredArtTests : IAsyncLifeti
     ListLogger<BackgroundIdentificationService>? logger = null,
     ITrackMetadataRepository? repository = null)
   {
-    var services = new ServiceCollection();
-    services.AddSingleton<IAudioSampleProvider>(new ImmediateTap());
-    services.AddSingleton<ISongRecRecognitionService>(new MatchingSongRec(match));
-    services.AddSingleton(repository ?? _repository);
-    if (cache != null)
-    {
-      services.AddSingleton<ICoverArtCache>(cache);
-    }
-    var monitor = new Mock<IOptionsMonitor<FingerprintingOptions>>();
-    monitor.Setup(o => o.CurrentValue).Returns(new FingerprintingOptions { SampleDurationSeconds = 1 });
-
-    using var service = new BackgroundIdentificationService(
-      (ILogger<BackgroundIdentificationService>?)logger ?? NullLogger<BackgroundIdentificationService>.Instance,
-      services.BuildServiceProvider(), monitor.Object)
-    {
-      TimeProvider = new FakeTimeProvider(new DateTimeOffset(2026, 12, 3, 14, 57, 0, TimeSpan.Zero))
-    };
+    using var service = CreateService(
+      match, cache, logger, repository ?? _repository,
+      new FakeTimeProvider(new DateTimeOffset(2026, 12, 3, 14, 57, 0, TimeSpan.Zero)));
     var events = new List<TrackIdentifiedEventArgs>();
     service.TrackIdentified += (_, e) => events.Add(e);
 
@@ -281,6 +311,32 @@ public sealed class BackgroundIdentificationServiceStoredArtTests : IAsyncLifeti
 
     Assert.True(cycle.CalledRecognizer);
     return Assert.Single(events);
+  }
+
+  private static BackgroundIdentificationService CreateService(
+    TrackMetadata match,
+    FakeCoverArtCache? cache,
+    ListLogger<BackgroundIdentificationService>? logger,
+    ITrackMetadataRepository repository,
+    FakeTimeProvider clock)
+  {
+    var services = new ServiceCollection();
+    services.AddSingleton<IAudioSampleProvider>(new ImmediateTap());
+    services.AddSingleton<ISongRecRecognitionService>(new MatchingSongRec(match));
+    services.AddSingleton(repository);
+    if (cache != null)
+    {
+      services.AddSingleton<ICoverArtCache>(cache);
+    }
+    var monitor = new Mock<IOptionsMonitor<FingerprintingOptions>>();
+    monitor.Setup(o => o.CurrentValue).Returns(new FingerprintingOptions { SampleDurationSeconds = 1 });
+
+    return new BackgroundIdentificationService(
+      (ILogger<BackgroundIdentificationService>?)logger ?? NullLogger<BackgroundIdentificationService>.Instance,
+      services.BuildServiceProvider(), monitor.Object)
+    {
+      TimeProvider = clock
+    };
   }
 
   private static TrackMetadata ArtlessMatch() => new()

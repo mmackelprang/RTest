@@ -151,13 +151,13 @@ public class AlbumArtCacheServiceTests : IDisposable
   {
     var url = await _service.SaveAsync(UniqueBytes(), "image/jpeg");
     var path = _service.GetFilePath(url.Split('/').Last())!;
+    // Six days, not eight: a sweep run by a parallel test must not remove the file before TryReuse sees it.
     File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddDays(-6));
 
     Assert.True(_service.TryReuse(url));
 
+    // The refreshed timestamp is what pins the touch.
     Assert.True(DateTime.UtcNow - File.GetLastWriteTimeUtc(path) < TimeSpan.FromHours(1));
-    _service.CleanupExpired();
-    Assert.True(File.Exists(path));
     File.Delete(path);
   }
 

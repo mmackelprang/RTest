@@ -490,17 +490,6 @@ public class BackgroundIdentificationService : BackgroundService
               songRecMetadata.CoverArtUrl);
           }
         }
-        else
-        {
-          // AUD-115: Shazam's reply carried no image. Before the match is raised (TrackIdentified, and
-          // SongChanged below), reuse art this host has already stored for the same song, so the raised
-          // track carries it exactly as it would have carried art from the reply.
-          var storedArt = await FindStoredCoverArtAsync(scope.ServiceProvider, songRecMetadata, ct);
-          if (storedArt != null)
-          {
-            songRecMetadata = songRecMetadata with { CoverArtUrl = storedArt };
-          }
-        }
 
         result = new MetadataLookupResult
         {
@@ -555,10 +544,26 @@ public class BackgroundIdentificationService : BackgroundService
         return new CycleResult(true, true, null);
       }
 
+      // AUD-115: Shazam's reply carried no image. Only now that the match will be raised — after duplicate
+      // suppression, so a suppressed repeat neither queries the store nor logs a reuse — and before
+      // SongChanged and TrackIdentified, reuse art this host already stored for the same song. Both events
+      // then carry it exactly as they would have carried art from the reply.
+      var matched = result.Metadata;
+      if (string.IsNullOrEmpty(matched.CoverArtUrl))
+      {
+        var storedArt = await FindStoredCoverArtAsync(scope.ServiceProvider, matched, ct);
+        if (storedArt != null)
+        {
+          matched = matched with { CoverArtUrl = storedArt };
+          result = result with { Metadata = matched };
+          MarkCurrentEventHasAlbumArt();
+        }
+      }
+
       MarkAsRecentlyIdentified(trackKey, result.Confidence);
 
       // Song change detection: compare with last identification
-      DetectSongChange(trackKey, result.Metadata, result.Confidence, sourceTag);
+      DetectSongChange(trackKey, matched, result.Confidence, sourceTag);
     }
     else if (outcome == CallOutcome.Error)
     {
@@ -597,7 +602,8 @@ public class BackgroundIdentificationService : BackgroundService
   }
 
   /// <summary>How many of a song's most recently stored art URLs are checked against the cache (AUD-115).</summary>
-  private const int StoredCoverArtCandidates = 5;
+  /// <remarks>Ten, not fewer: Shazam URLs kept after a failed download are candidates the cache always refuses.</remarks>
+  private const int StoredCoverArtCandidates = 10;
 
   /// <summary>
   /// AUD-115: cover art already stored for the song a SongRec match names, for a match whose reply carried none.
@@ -615,11 +621,13 @@ public class BackgroundIdentificationService : BackgroundService
   /// <para>
   /// ⚠ The store does not record where a row's ART came from. On Bluetooth and the file player the play history
   /// merges a match with the source's own metadata, and when the match has no art the row keeps the art the
-  /// source was showing. So a <c>Shazam</c> row can carry art that is not its song's, and this would reuse it.
+  /// source was showing. So a <c>Shazam</c> row can carry art that is not its song's. The query drops any URL a
+  /// <c>Shazam</c> row also carries under another artist, which catches art carried across artists; art carried
+  /// between two songs by the same artist is not caught, and would be reused.
   /// </para>
   /// <para>
-  /// The newest URL whose cached copy still exists wins (<see cref="ICoverArtCache.TryReuse"/>); an
-  /// external URL, or a copy since expired, is never published. No repository or no cache registered means
+  /// The newest URL whose cached copy still exists wins (<see cref="ICoverArtCache.TryReuse"/>), among the
+  /// <see cref="StoredCoverArtCandidates"/> newest; an external URL, or a copy since expired, is never published. No repository or no cache registered means
   /// no reuse. A placeholder title or artist (<see cref="SongRecRecognitionService.UnknownTitle"/>) names no
   /// song and is never looked up.
   /// </para>
@@ -852,6 +860,23 @@ public class BackgroundIdentificationService : BackgroundService
         _recentEvents.RemoveAt(0);
       }
     }
+  }
+
+  /// <summary>
+  /// AUD-115: the match just recorded by <see cref="UpdateCurrentEventMatch"/> is being raised with art reused from
+  /// the store, so the status record reports the art that was published, not the reply's lack of it.
+  /// </summary>
+  private void MarkCurrentEventHasAlbumArt()
+  {
+    lock (_statusLock)
+    {
+      if (_currentEvent is { IsMatch: true })
+      {
+        _currentEvent.HasAlbumArt = true;
+        _eventsVersion++;
+      }
+    }
+    FireStatusChanged();
   }
 
   /// <summary>

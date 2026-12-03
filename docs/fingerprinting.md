@@ -127,19 +127,22 @@ by #410 (`MetadataLookupService` survives with no callers). A match is raised wi
 1. **Shazam's image**, downloaded into the album-art cache (`ICoverArtCache.SaveFromUrlAsync`, on the console
    `AlbumArtCacheService`) and published as its local `/api/albumart/…` path. If the download fails, Shazam's
    URL is published as it is.
-2. **Otherwise, art already stored for the same song (`AUD-115`).** Some Shazam replies carry no image. The
-   service then reads the `TrackMetadata` rows recorded as `Shazam` whose title and artist equal the match's
-   (trimmed, ASCII case ignored, no other normalisation), newest first, and publishes the first URL the cache
-   still holds (`ICoverArtCache.TryReuse`, which also restarts that copy's 7-day expiry). Local only, no network.
-   It logs one Information line, `Reusing stored cover art for '…' by '…': /api/albumart/… (the SongRec match
-   carried none)`, and the `Identified track …` line that follows shows the reused path.
+2. **Otherwise, art already stored for the same song (`AUD-115`).** Some Shazam replies carry no image. Once
+   the match has passed duplicate suppression (a suppressed repeat is not raised, so it looks nothing up), the
+   service reads the `TrackMetadata` rows recorded as `Shazam` whose title and artist equal the match's
+   (trimmed, ASCII case ignored, no other normalisation). It skips any URL a `Shazam` row also carries under
+   another artist, then takes the ten newest URLs and publishes the first one the cache still holds
+   (`ICoverArtCache.TryReuse`, which also restarts that copy's 7-day expiry). Local only, no network. Each reuse
+   logs one Information line, `Reusing stored cover art for '…' by '…': /api/albumart/… (the SongRec match
+   carried none)`, and the `Identified track …` line for that match shows the reused path.
 3. **Otherwise no art.** What the panel then shows is the source's business: its own art if it has any,
    else the placeholder.
 
 ⚠ The database records where a row's title came from, not its art. On Bluetooth and the file player the play
 history keeps the art the source was showing when a match has none, so a `Shazam` row can carry another song's
-art, and step 2 would reuse it. Step 2 does not normalise titles for the same reason it reads only `Shazam`
-rows: wrong art is worse than the placeholder.
+art. Step 2 drops art that has crossed artists, but art carried between two songs by the same artist is still
+reused. Step 2 does not normalise titles for the same reason it reads only `Shazam` rows: wrong art is worse than
+the placeholder.
 
 ### Technology Stack
 

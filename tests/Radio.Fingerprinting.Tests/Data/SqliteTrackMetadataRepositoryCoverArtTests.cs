@@ -92,6 +92,38 @@ public sealed class SqliteTrackMetadataRepositoryCoverArtTests : IAsyncLifetime
     Assert.Equal(new[] { "/api/albumart/same.jpg" }, urls);
   }
 
+  /// <summary>NOCASE folds ASCII only, so a non-ASCII letter in another case is a miss — never a wrong match.</summary>
+  [Fact]
+  public async Task NonAsciiLetterInAnotherCase_IsNoMatch()
+  {
+    await InsertAsync("Über", "Band", "/api/albumart/u.jpg", "2026-10-01T10:00:00.0000000Z");
+
+    Assert.Empty(await _repository.FindRecentCoverArtUrlsAsync("über", "Band", MetadataSource.Shazam, 10));
+    Assert.Equal(
+      new[] { "/api/albumart/u.jpg" },
+      await _repository.FindRecentCoverArtUrlsAsync("Über", "band", MetadataSource.Shazam, 10));
+  }
+
+  /// <summary>
+  /// A URL also carried by a row of the same source under another artist is dropped, newest or not; one shared
+  /// only with this artist's other songs (the same album's cover) is kept. Rows of another source do not count.
+  /// </summary>
+  [Fact]
+  public async Task UrlAlsoCarriedUnderAnotherArtist_IsNotReturned()
+  {
+    await InsertAsync("Song", "Band", "/api/albumart/crossed.jpg", "2026-10-03T10:00:00.0000000Z");
+    await InsertAsync("Other Song", "Other Band", "/api/albumart/crossed.jpg", "2026-09-01T10:00:00.0000000Z");
+    await InsertAsync("Song", "Band", "/api/albumart/album.jpg", "2026-10-02T10:00:00.0000000Z");
+    await InsertAsync("Sister Song", " band ", "/api/albumart/album.jpg", "2026-10-01T10:00:00.0000000Z");
+    await InsertAsync("Song", "Band", "/api/albumart/avrcp-shared.jpg", "2026-10-01T09:00:00.0000000Z");
+    await InsertAsync("Anything", "Someone Else", "/api/albumart/avrcp-shared.jpg", "2026-10-01T08:00:00.0000000Z",
+      MetadataSource.Avrcp);
+
+    var urls = await _repository.FindRecentCoverArtUrlsAsync("Song", "Band", MetadataSource.Shazam, 10);
+
+    Assert.Equal(new[] { "/api/albumart/album.jpg", "/api/albumart/avrcp-shared.jpg" }, urls);
+  }
+
   [Fact]
   public async Task NoMatchingRow_ReturnsEmpty()
   {
