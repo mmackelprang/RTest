@@ -10,7 +10,7 @@ yet; this dossier is the scope the owner approved.
 | Slice | Scope | State |
 |---|---|---|
 | **3a** | `Radio.Audio.Dsp` (scope item 1) and Weather/Display (item 3) | Merged in [#835](https://github.com/mmackelprang/RTest/pull/835) (`f772c89`). Outcome below. |
-| **3b** | `Radio.Input` (item 2) | Branch `refactor/arch-3b-input`, PR open, not merged. Its `RadioBandSwitch` edge (Why, below) is resolved by a contract; outcome below. |
+| **3b** | `Radio.Input` (item 2) | Branch `refactor/arch-3b-input`, [#836](https://github.com/mmackelprang/RTest/pull/836) open, not merged. Its `RadioBandSwitch` edge (Why, below) is resolved by a contract; outcome below. |
 | **3c** | `Radio.Audio.Cast` (item 4) | Not started. |
 
 The row stays 🚧 until 3c merges.
