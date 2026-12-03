@@ -143,6 +143,46 @@ public sealed class AlbumArtCacheService : IAlbumArtCacheService, ICoverArtCache
     }
   }
 
+  /// <inheritdoc/>
+  /// <remarks>
+  /// Only <c>/api/albumart/{filename}</c> paths are this cache's, and the filename goes through
+  /// <see cref="GetFilePath"/>'s checks. The refresh is the same touch <see cref="SaveAsync"/> gives a duplicate:
+  /// the 7-day expiry is measured from the last write, so without it art republished from an old copy could be
+  /// swept within hours of being handed to the UI.
+  /// </remarks>
+  public bool TryReuse(string servedPath)
+  {
+    const string servedPrefix = "/api/albumart/";
+    if (string.IsNullOrEmpty(servedPath) || !servedPath.StartsWith(servedPrefix, StringComparison.Ordinal))
+    {
+      return false;
+    }
+
+    var filePath = GetFilePath(servedPath[servedPrefix.Length..]);
+    if (filePath == null)
+    {
+      return false;
+    }
+
+    _writeLock.Wait();
+    try
+    {
+      File.SetLastWriteTimeUtc(filePath, DateTime.UtcNow);
+      return true;
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+    {
+      // Removed since the existence check (FileNotFoundException is an IOException), or not touchable. A
+      // copy that is still there is served either way; only its retention was not refreshed.
+      _logger.LogDebug(ex, "Could not refresh retention of cached album art {Path}", filePath);
+      return File.Exists(filePath);
+    }
+    finally
+    {
+      _writeLock.Release();
+    }
+  }
+
   /// <summary>
   /// Gets the full file path for a cached filename, or null if not found.
   /// </summary>

@@ -58,6 +58,29 @@ public interface ITrackMetadataRepository
     CancellationToken ct = default);
 
   /// <summary>
+  /// The cover art URLs stored for one song, most recently written first, each URL once.
+  /// </summary>
+  /// <remarks>
+  /// A row matches when its <see cref="TrackMetadata.Source"/> is <paramref name="source"/> and its title and
+  /// artist both equal <paramref name="title"/> and <paramref name="artist"/> once surrounding spaces are
+  /// trimmed, ignoring case in the ASCII range only (a non-ASCII letter in a different case is no match). No
+  /// other normalisation: "Song" and "Song - Live" are different songs here. Rows with no URL are skipped.
+  /// </remarks>
+  /// <param name="title">The song's title.</param>
+  /// <param name="artist">The song's artist.</param>
+  /// <param name="source">Only rows recorded with this source are read.</param>
+  /// <param name="limit">The most URLs to return.</param>
+  /// <param name="ct">Cancellation token.</param>
+  /// <returns>Distinct URLs, ordered by the latest <see cref="TrackMetadata.UpdatedAt"/> among the rows carrying
+  /// each; empty when no row matches.</returns>
+  Task<IReadOnlyList<string>> FindRecentCoverArtUrlsAsync(
+    string title,
+    string artist,
+    MetadataSource source,
+    int limit,
+    CancellationToken ct = default);
+
+  /// <summary>
   /// Updates the cover art URL for existing track metadata.
   /// </summary>
   /// <param name="id">The metadata ID.</param>

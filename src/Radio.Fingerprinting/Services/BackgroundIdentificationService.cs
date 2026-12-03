@@ -490,6 +490,17 @@ public class BackgroundIdentificationService : BackgroundService
               songRecMetadata.CoverArtUrl);
           }
         }
+        else
+        {
+          // AUD-115: Shazam's reply carried no image. Before the match is raised (TrackIdentified, and
+          // SongChanged below), reuse art this host has already stored for the same song, so the raised
+          // track carries it exactly as it would have carried art from the reply.
+          var storedArt = await FindStoredCoverArtAsync(scope.ServiceProvider, songRecMetadata, ct);
+          if (storedArt != null)
+          {
+            songRecMetadata = songRecMetadata with { CoverArtUrl = storedArt };
+          }
+        }
 
         result = new MetadataLookupResult
         {
@@ -583,6 +594,83 @@ public class BackgroundIdentificationService : BackgroundService
     _logger.LogDebug("Identification cycle completed in {TotalElapsed}ms (lookup: {Lookup}ms)",
       totalElapsed, lookupElapsed);
     return new CycleResult(true, true, null);
+  }
+
+  /// <summary>How many of a song's most recently stored art URLs are checked against the cache (AUD-115).</summary>
+  private const int StoredCoverArtCandidates = 5;
+
+  /// <summary>
+  /// AUD-115: cover art already stored for the song a SongRec match names, for a match whose reply carried none.
+  /// Local only: the fingerprint database and the host's album-art cache, no network call.
+  /// </summary>
+  /// <remarks>
+  /// <para>
+  /// The song is matched on title and artist exactly (trimmed, ASCII case ignored), and only rows recorded
+  /// with <see cref="MetadataSource.Shazam"/> are read: on those the TITLE came from an identification
+  /// (<see cref="TrackMetadata.Source"/> records the title's provenance), where an <c>Avrcp</c> or
+  /// <c>FileTag</c> row's title is the source's, and its art may belong to whatever was identified under it.
+  /// No title normalisation: stripping "- Live" or "(Remastered)" would hand a studio cover to a live
+  /// recording, and wrong art is worse than the placeholder.
+  /// </para>
+  /// <para>
+  /// ⚠ The store does not record where a row's ART came from. On Bluetooth and the file player the play history
+  /// merges a match with the source's own metadata, and when the match has no art the row keeps the art the
+  /// source was showing. So a <c>Shazam</c> row can carry art that is not its song's, and this would reuse it.
+  /// </para>
+  /// <para>
+  /// The newest URL whose cached copy still exists wins (<see cref="ICoverArtCache.TryReuse"/>); an
+  /// external URL, or a copy since expired, is never published. No repository or no cache registered means
+  /// no reuse. A placeholder title or artist (<see cref="SongRecRecognitionService.UnknownTitle"/>) names no
+  /// song and is never looked up.
+  /// </para>
+  /// </remarks>
+  /// <returns>The cache's served path, or null when nothing reusable is stored.</returns>
+  private async Task<string?> FindStoredCoverArtAsync(
+    IServiceProvider services, TrackMetadata track, CancellationToken ct)
+  {
+    var title = track.Title?.Trim();
+    var artist = track.Artist?.Trim();
+    if (string.IsNullOrEmpty(title) || string.IsNullOrEmpty(artist)
+        || string.Equals(title, SongRecRecognitionService.UnknownTitle, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(artist, SongRecRecognitionService.UnknownArtist, StringComparison.OrdinalIgnoreCase))
+    {
+      return null;
+    }
+
+    var repository = services.GetService<ITrackMetadataRepository>();
+    var cache = services.GetService<ICoverArtCache>();
+    if (repository == null || cache == null)
+    {
+      return null;
+    }
+
+    try
+    {
+      var candidates = await repository.FindRecentCoverArtUrlsAsync(
+        title, artist, MetadataSource.Shazam, StoredCoverArtCandidates, ct);
+      foreach (var url in candidates)
+      {
+        if (cache.TryReuse(url))
+        {
+          _logger.LogInformation(
+            "Reusing stored cover art for '{Title}' by '{Artist}': {CoverArtUrl} (the SongRec match carried none)",
+            track.Title, track.Artist, url);
+          return url;
+        }
+      }
+    }
+    catch (OperationCanceledException) when (ct.IsCancellationRequested)
+    {
+      throw;
+    }
+    catch (Exception ex)
+    {
+      // A failed lookup costs the art, not the identification.
+      _logger.LogWarning(ex, "Could not look up stored cover art for '{Title}' by '{Artist}'",
+        track.Title, track.Artist);
+    }
+
+    return null;
   }
 
   /// <summary>
