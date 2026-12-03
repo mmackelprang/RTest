@@ -1,7 +1,7 @@
 using Radio.Core.Interfaces.Audio;
 using SoundFlow.Structs;
 
-namespace Radio.Infrastructure.Audio.SoundFlow;
+namespace Radio.Audio.SoundFlow;
 
 /// <summary>
 /// A passthrough audio modifier that taps audio samples and forwards them

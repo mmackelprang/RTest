@@ -6,7 +6,7 @@ using Radio.Core.Interfaces;
 using Radio.Core.Interfaces.Audio;
 using Radio.Core.Models.Audio;
 using Radio.Infrastructure.Audio.Services;
-using Radio.Infrastructure.Audio.SoundFlow;
+using Radio.Audio.SoundFlow;
 using Radio.Infrastructure.Audio.Sources.Primary;
 using Radio.Metrics;
 using Radio.Fingerprinting.Services;

@@ -3,7 +3,7 @@ using Radio.Fingerprinting.Events;
 using Radio.Core.Exceptions;
 using Radio.Core.Interfaces.Audio;
 using Radio.Core.Models.Audio;
-using Radio.Infrastructure.Audio.SoundFlow;
+using Radio.Audio.SoundFlow;
 using Radio.Metrics;
 using Radio.Fingerprinting.Services;
 using Radio.Fingerprinting.Models;
@@ -12,7 +12,7 @@ using SoundFlow.Backends.MiniAudio;
 using SoundFlow.Enums;
 using SoundFlow.Structs;
 
-namespace Radio.Infrastructure.Audio.Sources.Primary;
+namespace Radio.Audio.SoundFlow.Sources.Primary;
 
 /// <summary>
 /// Base class for USB audio sources that capture audio from USB audio input devices.
@@ -538,7 +538,7 @@ public abstract class USBAudioSourceBase : PrimaryAudioSourceBase
   /// <remarks>
   /// ⚠ This default REPLACES Title/Artist/Album/AlbumArtUrl unconditionally, which is right
   /// for a capture source with no metadata of its own (vinyl, line-in) and wrong for one that
-  /// has some. <see cref="BluetoothAudioSource"/> overrides it to do nothing and applies the
+  /// has some. <c>BluetoothAudioSource</c> (Radio.Infrastructure) overrides it to do nothing and applies the
   /// AUD-1 per-field rule in its own handler instead. The log line lives here rather than in
   /// the caller so that an override which writes nothing does not log that it updated anything.
   /// </remarks>

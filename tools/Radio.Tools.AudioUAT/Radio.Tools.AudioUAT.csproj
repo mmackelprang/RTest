@@ -11,6 +11,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Radio.Audio.Cast\Radio.Audio.Cast.csproj" />
     <ProjectReference Include="..\..\src\Radio.Audio.Dsp\Radio.Audio.Dsp.csproj" />
+    <!-- ARCH-5b: Program.cs names the engine types. -->
+    <ProjectReference Include="..\..\src\Radio.Audio.SoundFlow\Radio.Audio.SoundFlow.csproj" />
     <ProjectReference Include="..\..\src\Radio.Core\Radio.Core.csproj" />
     <ProjectReference Include="..\..\src\Radio.Fingerprinting\Radio.Fingerprinting.csproj" />
     <ProjectReference Include="..\..\src\Radio.Infrastructure\Radio.Infrastructure.csproj" />

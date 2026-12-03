@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Moq;
-using Radio.Infrastructure.Audio.SoundFlow;
+using Radio.Audio.SoundFlow;
 using Radio.Metrics;
 using SoundFlow.Abstracts;
 using SoundFlow.Enums;

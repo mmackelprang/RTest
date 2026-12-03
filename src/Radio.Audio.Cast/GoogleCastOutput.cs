@@ -20,7 +20,7 @@ namespace Radio.Audio.Cast;
 /// Google Chromecast audio output implementation using SharpCaster.
 /// Streams audio to Chromecast devices via HTTP stream endpoint.
 /// </summary>
-public class GoogleCastOutput : AudioOutputBase
+public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
 {
   private readonly ILogger<GoogleCastOutput> _logger;
   private readonly GoogleCastOutputOptions _options;

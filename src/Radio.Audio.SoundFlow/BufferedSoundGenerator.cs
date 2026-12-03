@@ -6,7 +6,7 @@ using SoundFlow.Abstracts;
 using SoundFlow.Structs;
 using System.Runtime.InteropServices;
 
-namespace Radio.Infrastructure.Audio.SoundFlow;
+namespace Radio.Audio.SoundFlow;
 
 /// <summary>
 /// Delegate for diagnostic capture hooks on BufferedSoundGenerator.

@@ -15,6 +15,7 @@ using Radio.Infrastructure.Audio.Sources.Primary;
 using Radio.Infrastructure.Platform.Bluetooth;
 using Radio.Metrics;
 using Radio.Fingerprinting.Models;
+using Radio.Audio.SoundFlow.Sources.Primary;
 
 namespace Radio.Infrastructure.Tests.Audio;
 
@@ -1433,7 +1434,7 @@ public class BluetoothAudioSourceTests : IAsyncDisposable
     {
       SampleRate = 48000, Channels = 2, Format = global::SoundFlow.Enums.SampleFormat.F32
     };
-    var generator = new Radio.Infrastructure.Audio.SoundFlow.BufferedSoundGenerator<float>(
+    var generator = new Radio.Audio.SoundFlow.BufferedSoundGenerator<float>(
       null!, format, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
     var btMock = BuildBtMock(generator, new CaptureAcquisitionProbe());
     await using var source = BuildSource(btMock);
@@ -1678,7 +1679,7 @@ public class BluetoothAudioSourceTests : IAsyncDisposable
   private BluetoothAudioSource BuildSourceWithActive(
     Mock<IBluetoothService> btMock,
     Func<IAudioSource?> getActiveSource,
-    Radio.Infrastructure.Audio.SoundFlow.SoundFlowPlaybackService? playback = null,
+    Radio.Audio.SoundFlow.SoundFlowPlaybackService? playback = null,
     TimeProvider? timeProvider = null) =>
     new(
       _loggerMock.Object,
@@ -1992,7 +1993,7 @@ public class BluetoothAudioSourceTests : IAsyncDisposable
     {
       SampleRate = 48000, Channels = 2, Format = global::SoundFlow.Enums.SampleFormat.F32
     };
-    var generator = new Radio.Infrastructure.Audio.SoundFlow.BufferedSoundGenerator<float>(
+    var generator = new Radio.Audio.SoundFlow.BufferedSoundGenerator<float>(
       null!, format, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
     generator.AddSamples(new float[96000]);
     var btMock = BuildBtMock(generator, new CaptureAcquisitionProbe());
@@ -2017,7 +2018,7 @@ public class BluetoothAudioSourceTests : IAsyncDisposable
     {
       SampleRate = 48000, Channels = 2, Format = global::SoundFlow.Enums.SampleFormat.F32
     };
-    var generator = new Radio.Infrastructure.Audio.SoundFlow.BufferedSoundGenerator<float>(
+    var generator = new Radio.Audio.SoundFlow.BufferedSoundGenerator<float>(
       null!, format, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
     generator.ConfigurePriming(0.1f);
     generator.AddSamples(new float[96000]);

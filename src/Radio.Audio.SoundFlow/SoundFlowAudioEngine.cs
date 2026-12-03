@@ -12,7 +12,7 @@ using SoundFlow.Backends.MiniAudio;
 using SoundFlow.Enums;
 using SoundFlow.Structs;
 
-namespace Radio.Infrastructure.Audio.SoundFlow;
+namespace Radio.Audio.SoundFlow;
 
 // Import our local AudioEngineState to avoid collision with SoundFlow's
 using AudioEngineState = Radio.Core.Interfaces.Audio.AudioEngineState;
@@ -483,7 +483,9 @@ public class SoundFlowAudioEngine : IAudioEngine, IOutputTapDiagnosticsSource
       // unless it must release a console mute — see the summary). Only GoogleCastOutput knows how to do this — the
       // IAudioOutput interface doesn't expose it. Runtime cast keeps the
       // engine's _castOutput field typed as IAudioOutput? for testability.
-      if (_castOutput is Radio.Audio.Cast.GoogleCastOutput cast)
+      // ARCH-5b: tested through IDisconnectableAudioOutput (Radio.Core), which only GoogleCastOutput implements
+      // today, so the engine does not reference Radio.Audio.Cast.
+      if (_castOutput is IDisconnectableAudioOutput cast)
       {
         await cast.DisconnectAsync(automaticAttempt, castCts.Token).ConfigureAwait(false);
       }
@@ -1183,7 +1185,7 @@ public class SoundFlowAudioEngine : IAudioEngine, IOutputTapDiagnosticsSource
 
   /// <summary>
   /// Adds a diagnostic modifier to the playback device's mixer.
-  /// Used by <see cref="Radio.Infrastructure.Audio.Diagnostics.DiagnosticCaptureService"/>
+  /// Used by <c>DiagnosticCaptureService</c> (Radio.Infrastructure)
   /// to attach capture taps during diagnostic sessions.
   /// </summary>
   internal void AddDiagnosticModifier(SoundModifier modifier)

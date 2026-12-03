@@ -10,7 +10,7 @@ using Radio.Configuration.Models;
 using SoundFlow.Backends.MiniAudio;
 using SoundFlow.Structs;
 
-namespace Radio.Infrastructure.Audio.SoundFlow;
+namespace Radio.Audio.SoundFlow;
 
 /// <summary>
 /// SoundFlow implementation of audio device management.

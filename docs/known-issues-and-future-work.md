@@ -3208,7 +3208,7 @@ entry exists so the code side has a home for it too.
 
 ### What exists
 
-`src/Radio.Infrastructure/Audio/SoundFlow/SoundFlowMasterMixer.cs`'s `RemoveSource` logs
+`src/Radio.Audio.SoundFlow/SoundFlowMasterMixer.cs` (in Infrastructure until `ARCH-5b`)'s `RemoveSource` logs
 *"Removed audio source … from mixer"* while only mutating a `List<IAudioSource>`. The real detach is
 `AudioPlaybackDevice.MasterMixer.RemoveComponent` — SoundFlow's own mixer, **a different object**.
 

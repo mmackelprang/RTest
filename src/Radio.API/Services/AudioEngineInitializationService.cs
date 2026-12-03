@@ -8,7 +8,7 @@ using Radio.Core.Models.Audio;
 using Radio.Fingerprinting.Abstractions;
 using Radio.Audio.Cast;
 using Radio.Infrastructure.Audio.Services;
-using Radio.Infrastructure.Audio.SoundFlow;
+using Radio.Audio.SoundFlow;
 using Radio.Configuration.Models;
 using IAppConfigurationManager = Radio.Configuration.Abstractions.IConfigurationManager;
 

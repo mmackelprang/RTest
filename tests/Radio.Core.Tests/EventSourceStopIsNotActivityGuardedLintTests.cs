@@ -3,7 +3,8 @@ using System.Text.RegularExpressions;
 namespace Radio.Core.Tests;
 
 /// <summary>
-/// A regression lint over <c>src/Radio.Infrastructure/Audio/Sources/</c>: no <c>if</c> that encloses a
+/// A regression lint over <c>src/Radio.Infrastructure/Audio/Sources/</c> and, since ARCH-5b moved the source
+/// bases there, <c>src/Radio.Audio.SoundFlow/Sources/</c>: no <c>if</c> that encloses a
 /// call to <c>_playbackService.StopAsync(...)</c> may test a private <c>bool</c> field of the same
 /// class.
 /// </summary>
@@ -86,7 +87,20 @@ namespace Radio.Core.Tests;
 /// </remarks>
 public class EventSourceStopIsNotActivityGuardedLintTests
 {
-  private const string SourcesRelativePath = "src/Radio.Infrastructure/Audio/Sources";
+  /// <summary>
+  /// The directories scanned, each with the fewest <c>.cs</c> files it may hold before the scan is assumed to
+  /// be looking at the wrong place.
+  /// </summary>
+  /// <remarks>
+  /// ARCH-5b moved the five source base classes to <c>Radio.Audio.SoundFlow</c>, leaving 11 files in the old
+  /// directory and 5 in the new. The old single floor (12) would have failed on the old directory alone, but a
+  /// floor per directory is what stops either path from going stale without notice.
+  /// </remarks>
+  private static readonly (string RelativePath, int MinFiles)[] SourceDirectories =
+  [
+    ("src/Radio.Infrastructure/Audio/Sources", 9),
+    ("src/Radio.Audio.SoundFlow/Sources", 4),
+  ];
 
   /// <summary>
   /// <c>private|protected [readonly|volatile|static|internal] bool[?] _name[, _other];</c> — the
@@ -99,6 +113,10 @@ public class EventSourceStopIsNotActivityGuardedLintTests
   /// <c>StopCoreAsync</c> is the same defect with a wider blast radius — and
   /// <c>private bool _a, _b;</c> would have hidden BOTH names from a per-name pattern. Widened in
   /// pre-merge review.
+  ///
+  /// ⚠ Fields are collected PER FILE, so a <c>protected</c> flag declared in a base class and tested in a
+  /// derived source's stop guard (another file) is NOT caught. Since ARCH-5b the bases are in another
+  /// directory and assembly (<c>Radio.Audio.SoundFlow/Sources</c>), which makes that split more likely.
   ///
   /// ⚠ Still restricted to an UNDERSCORE-PREFIXED name, which is the house convention for instance
   /// fields, and to a field rather than an auto-property. Both misses are in the class remarks'
@@ -640,8 +658,8 @@ public class EventSourceStopIsNotActivityGuardedLintTests
     Regex.Replace(condition, @"\s+", " ").Trim();
 
   /// <summary>
-  /// Resolves the audio-sources directory and its <c>.cs</c> files, failing loudly if either is
-  /// missing.
+  /// Resolves the audio-sources directories and their <c>.cs</c> files, failing loudly if a directory is
+  /// missing or holds fewer files than its floor.
   /// </summary>
   /// <remarks>
   /// ⚠ The resolved directory is returned so every failure message can name it. Violations are
@@ -652,22 +670,31 @@ public class EventSourceStopIsNotActivityGuardedLintTests
   private static (string Directory, List<string> Files) SourceFiles()
   {
     var root = RepositoryRoot.Find();
-    var dir = Path.Combine(root, SourcesRelativePath.Replace('/', Path.DirectorySeparatorChar));
+    var dirs = new List<string>();
+    var files = new List<string>();
 
-    Assert.True(
-      Directory.Exists(dir),
-      $"Expected the audio sources at '{dir}'. Repository root resolved to '{root}'.");
+    foreach (var (relativePath, minFiles) in SourceDirectories)
+    {
+      var dir = Path.Combine(root, relativePath.Replace('/', Path.DirectorySeparatorChar));
 
-    var files = Directory
-      .EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories)
-      .OrderBy(f => f, StringComparer.Ordinal)
-      .ToList();
+      Assert.True(
+        Directory.Exists(dir),
+        $"Expected audio sources at '{dir}'. Repository root resolved to '{root}'.");
 
-    Assert.True(
-      files.Count >= 12,
-      $"Only {files.Count} source files found under '{dir}'; there were 15 when this lint was "
-      + "written. The scan is looking at the wrong place.");
+      var found = Directory
+        .EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories)
+        .OrderBy(f => f, StringComparer.Ordinal)
+        .ToList();
 
-    return (dir, files);
+      Assert.True(
+        found.Count >= minFiles,
+        $"Only {found.Count} source files found under '{dir}'; the floor is {minFiles}. "
+        + "The scan is looking at the wrong place.");
+
+      dirs.Add(dir);
+      files.AddRange(found);
+    }
+
+    return (string.Join("' and '", dirs), files);
   }
 }

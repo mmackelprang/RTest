@@ -6,7 +6,7 @@ using Radio.Fingerprinting.Events;
 using Radio.Core.Interfaces;
 using Radio.Core.Interfaces.Audio;
 using Radio.Core.Models.Audio;
-using Radio.Infrastructure.Audio.SoundFlow;
+using Radio.Audio.SoundFlow;
 using Radio.Infrastructure.Platform.Bluetooth;
 using Radio.Metrics;
 using Radio.Fingerprinting.Services;
@@ -17,6 +17,8 @@ using SoundFlow.Abstracts;
 using SoundFlow.Abstracts.Devices;
 using SoundFlow.Components;
 using SoundFlow.Enums;
+using Radio.Audio.SoundFlow.Sources;
+using Radio.Audio.SoundFlow.Sources.Primary;
 
 namespace Radio.Infrastructure.Audio.Sources.Primary;
 

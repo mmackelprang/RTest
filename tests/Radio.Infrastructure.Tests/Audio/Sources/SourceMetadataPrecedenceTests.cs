@@ -1,7 +1,7 @@
 using Radio.Core.Models.Audio;
 using Radio.Fingerprinting.Models;
 using Xunit;
-using Radio.Infrastructure.Audio.Sources;
+using Radio.Audio.SoundFlow.Sources;
 
 namespace Radio.Infrastructure.Tests.Audio.Sources;
 

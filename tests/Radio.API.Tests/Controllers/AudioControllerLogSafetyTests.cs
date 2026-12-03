@@ -5,7 +5,7 @@ using Moq;
 using Radio.API.Controllers;
 using Radio.API.Tests.TestSupport;
 using Radio.Core.Interfaces.Audio;
-using Radio.Infrastructure.Audio.SoundFlow;
+using Radio.Audio.SoundFlow;
 using Radio.Infrastructure.Audio.Sources.Events;
 
 namespace Radio.API.Tests.Controllers;

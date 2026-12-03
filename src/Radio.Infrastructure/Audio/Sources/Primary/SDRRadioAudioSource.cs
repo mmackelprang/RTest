@@ -7,7 +7,7 @@ using Radio.Core.Interfaces;
 using Radio.Core.Interfaces.Audio;
 using Radio.Core.Models.Audio;
 using Radio.Infrastructure.Audio.Services;
-using Radio.Infrastructure.Audio.SoundFlow;
+using Radio.Audio.SoundFlow;
 using Radio.Configuration.Abstractions;
 using Radio.Configuration.Models;
 using Radio.Metrics;
@@ -16,6 +16,7 @@ using Radio.Fingerprinting.Models;
 using RTLSDRCore;
 using RTLSDRCore.Bands;
 using RTLSDRCore.Enums;
+using Radio.Audio.SoundFlow.Sources.Primary;
 
 namespace Radio.Infrastructure.Audio.Sources.Primary;
 

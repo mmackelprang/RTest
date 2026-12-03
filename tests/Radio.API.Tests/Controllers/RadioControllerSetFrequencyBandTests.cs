@@ -5,7 +5,6 @@ using Radio.API.Controllers;
 using Radio.API.Models;
 using Radio.Core.Interfaces.Audio;
 using Radio.Core.Models.Audio;
-using Radio.Infrastructure.Audio.Sources.Primary;
 
 namespace Radio.API.Tests.Controllers;
 

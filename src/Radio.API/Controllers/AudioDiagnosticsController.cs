@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Radio.Core.Interfaces.Audio;
 using Radio.Infrastructure.Audio.Diagnostics;
-using Radio.Infrastructure.Audio.SoundFlow;
+using Radio.Audio.SoundFlow;
 
 namespace Radio.API.Controllers;
 

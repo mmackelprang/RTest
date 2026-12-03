@@ -3,7 +3,7 @@ using Microsoft.Extensions.Options;
 using Moq;
 using Radio.Configuration.Abstractions;
 using Radio.Core.Configuration;
-using Radio.Infrastructure.Audio.SoundFlow;
+using Radio.Audio.SoundFlow;
 
 namespace Radio.Infrastructure.Tests.Audio.SoundFlow;
 

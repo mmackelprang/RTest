@@ -42,6 +42,10 @@
          CastReconnectWatcher name GoogleCastOutput and HttpStreamOutput. Infrastructure references it too;
          this one is direct because Radio.API's own code uses it. -->
     <ProjectReference Include="..\Radio.Audio.Cast\Radio.Audio.Cast.csproj" />
+    <!-- ARCH-5b: AudioController, AudioDiagnosticsController, DevicesController, SourcesController and
+         AudioEngineInitializationService name the engine types (SoundFlowAudioEngine, SoundFlowDeviceManager and
+         others). Infrastructure references it too; this one is direct because Radio.API's own code uses it. -->
+    <ProjectReference Include="..\Radio.Audio.SoundFlow\Radio.Audio.SoundFlow.csproj" />
     <ProjectReference Include="..\Radio.Configuration\Radio.Configuration.csproj" />
     <ProjectReference Include="..\Radio.Core\Radio.Core.csproj" />
     <!-- ARCH-3a: Program.cs registers PanelPowerService (Linux only). -->

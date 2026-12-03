@@ -11,8 +11,8 @@ public class TappedOutputStreamTests
   private static Stream CreateTappedOutputStream(int sampleRate = 48000, int channels = 2, int bufferSizeSeconds = 1)
   {
     // Use reflection to access the internal TappedOutputStream class
-    var assembly = typeof(Radio.Infrastructure.DependencyInjection.AudioServiceExtensions).Assembly;
-    var type = assembly.GetType("Radio.Infrastructure.Audio.SoundFlow.TappedOutputStream")!;
+    var assembly = typeof(Radio.Audio.SoundFlow.SoundFlowAudioEngine).Assembly;
+    var type = assembly.GetType("Radio.Audio.SoundFlow.TappedOutputStream")!;
     return (Stream)Activator.CreateInstance(type, sampleRate, channels, bufferSizeSeconds, null)!;
   }
 

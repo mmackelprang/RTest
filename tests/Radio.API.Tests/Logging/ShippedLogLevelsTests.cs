@@ -1,5 +1,8 @@
 using Microsoft.Extensions.Configuration;
 using Radio.API.Logging;
+using Radio.Audio.SoundFlow;
+using Radio.Infrastructure.Audio.Sources.Events;
+using Radio.Infrastructure.Audio.Sources.Primary;
 using Serilog;
 using Serilog.Core;
 using Serilog.Events;
@@ -79,7 +82,7 @@ public class ShippedLogLevelsTests : IDisposable
     Assert.Equal(LogEventLevel.Information, switches.Get("Radio")!.Level);
     // Carve-outs: source switching / announcements, and engine / device selection, stay visible.
     Assert.Equal(LogEventLevel.Information, switches.Get("Radio.Infrastructure.Audio.Services")!.Level);
-    Assert.Equal(LogEventLevel.Information, switches.Get("Radio.Infrastructure.Audio.SoundFlow")!.Level);
+    Assert.Equal(LogEventLevel.Information, switches.Get("Radio.Audio.SoundFlow")!.Level);
     // LOG-12: SongRec's demoted lines come back with their own switch, not the whole of Radio.*.
     Assert.Equal(LogEventLevel.Information, switches.Get("Radio.Fingerprinting")!.Level);
   }
@@ -110,7 +113,7 @@ public class ShippedLogLevelsTests : IDisposable
     // Not over-broad: the rest of Radio.*, and the carve-outs, keep Information.
     logger.ForContext(Constants.SourceContextPropertyName, "Radio.API.Services.AudioStateUpdateService").Information("api info");
     logger.ForContext(Constants.SourceContextPropertyName, "Radio.Infrastructure.Audio.Services.AudioManager").Information("switching source");
-    logger.ForContext(Constants.SourceContextPropertyName, "Radio.Infrastructure.Audio.SoundFlow.SoundFlowDeviceManager").Information("device selected");
+    logger.ForContext(Constants.SourceContextPropertyName, "Radio.Audio.SoundFlow.SoundFlowDeviceManager").Information("device selected");
 
     Assert.Equal(new[] { "⚠️ Buffer underrun (Single): underrun", "api info", "switching source", "device selected" }, sink.Take());
 
@@ -165,6 +168,73 @@ public class ShippedLogLevelsTests : IDisposable
       "warn Radio.Infrastructure.Audio.Outputs." + type,
       "warn Radio.Audio.Cast." + type,
     }, sink.Take());
+  }
+
+  /// <summary>
+  /// ARCH-5b moved the engine from <c>Radio.Infrastructure.Audio.SoundFlow</c>, LOG-2's Information carve-out
+  /// under the <c>Radio.Infrastructure.Audio</c> Warning hold, to <c>Radio.Audio.SoundFlow</c>, and the carve-out
+  /// moved with it. Each category the engine logs through (its four <c>ILogger&lt;T&gt;</c>; the tap modifiers
+  /// write through the engine's) keeps Information and drops Debug, as before. Without the override the level
+  /// would still be Information (from <c>Radio</c>), but the engine would lose its own runtime switch (LOG-5), and
+  /// raising <c>Radio</c> would raise it: the switch assertion is what catches that.
+  /// </summary>
+  [Theory]
+  [InlineData(false, typeof(SoundFlowAudioEngine))]
+  [InlineData(false, typeof(SoundFlowDeviceManager))]
+  [InlineData(false, typeof(SoundFlowMasterMixer))]
+  [InlineData(false, typeof(SoundFlowPlaybackService))]
+  [InlineData(true, typeof(SoundFlowAudioEngine))]
+  [InlineData(true, typeof(SoundFlowDeviceManager))]
+  [InlineData(true, typeof(SoundFlowMasterMixer))]
+  [InlineData(true, typeof(SoundFlowPlaybackService))]
+  public void Engine_KeepsTheInformationCarveOutItHadAsInfrastructureAudioSoundFlow(bool withDeployOverlay, Type type)
+  {
+    var config = Load(withDeployOverlay);
+    var switches = LogLevelSwitches.FromConfiguration(config);
+    var sink = new Collector();
+    using var logger = ApiLoggerConfiguration.Build(config, switches).WriteTo.Sink(sink).CreateLogger();
+    string category = type.FullName!;
+
+    Assert.StartsWith("Radio.Audio.SoundFlow.", category);
+    Assert.Equal(LogEventLevel.Information, switches.Get("Radio.Audio.SoundFlow")!.Level);
+    Assert.Null(switches.Get("Radio.Infrastructure.Audio.SoundFlow"));
+    var log = logger.ForContext(Constants.SourceContextPropertyName, category);
+    log.Debug("debug");
+    log.Information("info");
+    log.Warning("warn");
+
+    Assert.Equal(new[] { "info", "warn" }, sink.Take());
+  }
+
+  /// <summary>
+  /// ARCH-5b: the source base classes moved to <c>Radio.Audio.SoundFlow.Sources</c>, but they log through the
+  /// <c>ILogger</c> the derived source passes in, and the derived sources stayed in
+  /// <c>Radio.Infrastructure.Audio.Sources</c>. Those categories are unchanged, and stay under LOG-2's
+  /// <c>Radio.Infrastructure.Audio</c> Warning hold: Information dropped, Warning kept. The first assertion
+  /// pins that each source's category is still the string it was.
+  /// </summary>
+  [Theory]
+  [InlineData(typeof(BluetoothAudioSource), "Radio.Infrastructure.Audio.Sources.Primary.BluetoothAudioSource")]
+  [InlineData(typeof(FilePlayerAudioSource), "Radio.Infrastructure.Audio.Sources.Primary.FilePlayerAudioSource")]
+  [InlineData(typeof(GenericUSBAudioSource), "Radio.Infrastructure.Audio.Sources.Primary.GenericUSBAudioSource")]
+  [InlineData(typeof(SDRRadioAudioSource), "Radio.Infrastructure.Audio.Sources.Primary.SDRRadioAudioSource")]
+  [InlineData(typeof(TestToneAudioSource), "Radio.Infrastructure.Audio.Sources.Primary.TestToneAudioSource")]
+  [InlineData(typeof(VinylAudioSource), "Radio.Infrastructure.Audio.Sources.Primary.VinylAudioSource")]
+  [InlineData(typeof(AudioFileEventSource), "Radio.Infrastructure.Audio.Sources.Events.AudioFileEventSource")]
+  [InlineData(typeof(TTSEventSource), "Radio.Infrastructure.Audio.Sources.Events.TTSEventSource")]
+  public void DerivedSources_StayUnderTheAudioWarningHold(Type source, string category)
+  {
+    Assert.Equal(category, source.FullName);
+    var config = Load(withDeployOverlay: true);
+    var switches = LogLevelSwitches.FromConfiguration(config);
+    var sink = new Collector();
+    using var logger = ApiLoggerConfiguration.Build(config, switches).WriteTo.Sink(sink).CreateLogger();
+
+    var log = logger.ForContext(Constants.SourceContextPropertyName, category);
+    log.Information("info");
+    log.Warning("warn");
+
+    Assert.Equal(new[] { "warn" }, sink.Take());
   }
 
   private sealed class Collector : ILogEventSink

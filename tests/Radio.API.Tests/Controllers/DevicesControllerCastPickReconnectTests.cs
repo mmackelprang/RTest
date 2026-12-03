@@ -10,7 +10,7 @@ using Radio.API.Services;
 using Radio.Core.Configuration;
 using Radio.Core.Interfaces.Audio;
 using Radio.Audio.Cast;
-using Radio.Infrastructure.Audio.SoundFlow;
+using Radio.Audio.SoundFlow;
 using IRadioConfigurationManager = Radio.Configuration.Abstractions.IConfigurationManager;
 
 namespace Radio.API.Tests.Controllers;

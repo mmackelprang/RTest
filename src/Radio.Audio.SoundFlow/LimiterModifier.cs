@@ -1,6 +1,6 @@
 using SoundFlow.Abstracts;
 
-namespace Radio.Infrastructure.Audio.SoundFlow;
+namespace Radio.Audio.SoundFlow;
 
 /// <summary>
 /// A SoundFlow modifier that applies soft-knee tanh limiting to prevent

@@ -9,7 +9,8 @@ using Radio.Metrics;
 using Radio.Fingerprinting.Services;
 using Radio.Fingerprinting.Abstractions;
 using Radio.Fingerprinting.Models;
-using Radio.Infrastructure.Audio.Sources;
+using Radio.Audio.SoundFlow.Sources;
+using Radio.Audio.SoundFlow.Sources.Primary;
 
 namespace Radio.Infrastructure.Audio.Services;
 

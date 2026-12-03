@@ -1,7 +1,7 @@
 using SoundFlow.Abstracts;
 using SoundFlow.Structs;
 
-namespace Radio.Infrastructure.Audio.SoundFlow;
+namespace Radio.Audio.SoundFlow;
 
 /// <summary>
 /// A SoundFlow audio component that generates a stereo diagnostic tone.

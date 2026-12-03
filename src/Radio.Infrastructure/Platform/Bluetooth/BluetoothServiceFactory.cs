@@ -5,7 +5,7 @@ using Microsoft.Extensions.Options;
 using Radio.Core.Configuration;
 using Radio.Core.Interfaces;
 using Radio.Core.Interfaces.Audio;
-using Radio.Infrastructure.Audio.SoundFlow;
+using Radio.Audio.SoundFlow;
 using Radio.Metrics;
 
 namespace Radio.Infrastructure.Platform.Bluetooth;
@@ -29,7 +29,7 @@ public static class BluetoothServiceFactory
       IServiceProvider serviceProvider,
       IOptions<BluetoothOptions> options,
       ILoggerFactory loggerFactory,
-      Radio.Infrastructure.Audio.SoundFlow.SoundFlowDeviceManager? deviceManager,
+      Radio.Audio.SoundFlow.SoundFlowDeviceManager? deviceManager,
       IMetricsCollector? metricsCollector = null)
   {
       if (!options.Value.Enabled)

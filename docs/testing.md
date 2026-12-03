@@ -12,7 +12,7 @@ This document describes the testing infrastructure and practices for the Radio C
 | `tests/RTLSDRCore.Tests` | 315 | Unit tests for RTLSDRCore NuGet package |
 | `tests/Radio.AudioAnalysis.Tests` | 35 | Unit tests for Radio.AudioAnalysis NuGet package |
 | `tests/Radio.Core.Tests` | 221 | Unit tests for core domain models and interfaces |
-| `tests/Radio.Infrastructure.Tests` | 2,443 | Unit tests for infrastructure implementations (audio, BT, platform) |
+| `tests/Radio.Infrastructure.Tests` | 2,443 | Unit tests for infrastructure implementations (audio, BT, platform), and for `Radio.Audio.SoundFlow` (the engine, carved out by `ARCH-5b`) until `ARCH-5e` moves them |
 | `tests/Radio.Audio.Dsp.Tests` | — | Visualization DSP (spectrum, bands, levels, waveform); split from Infrastructure.Tests by `ARCH-3a` |
 | `tests/Radio.Weather.Tests` | — | NWS weather client; split from Infrastructure.Tests by `ARCH-3a` |
 | `tests/Radio.Display.Tests` | — | Kiosk panel power; split from Infrastructure.Tests by `ARCH-3a` |

@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- ARCH-5b (ADR-037): the audio engine, moved out of Radio.Infrastructure. The SoundFlow wrapper
+       (SoundFlowAudioEngine, the device manager, the master mixer, SoundFlowPlaybackService), the generators and
+       modifiers (BufferedSoundGenerator, SineToneGenerator, balance, limiter and the tap modifiers), the output tap
+       (TappedOutputStream), the serialized MiniAudio factory and its native-device gate, SourceGainLimits, and the
+       source base classes under Sources/ (AudioSourceBase, PrimaryAudioSourceBase, USBAudioSourceBase,
+       EventAudioSourceBase, SourceMetadataPrecedence).
+       It depends on Radio.Core, Radio.Configuration, Radio.Metrics and Radio.Fingerprinting only. Its one former
+       edge into Radio.Audio.Cast (the Cast tear-down's disconnect) is IDisconnectableAudioOutput, in Radio.Core.
+       SDRSoundGenerator stays in Infrastructure (it belongs to the tuner), as do the concrete sources.
+       Infrastructure references this project and still registers everything in it (AddSoundFlowAudio, unchanged);
+       this project exports no Add* method. The edge runs one way. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Each grant is what the compiler reported missing with it removed (ARCH-5b); all were one assembly before.
+         Radio.Infrastructure: the concrete sources override PrimaryAudioSourceBase's internal virtuals
+         (FilePlayerAudioSource.KeepPlaceOnNextStop, BluetoothAudioSource.PrepareForSwitchAwayAsync), and AudioManager
+         and BluetoothAutoSwitchService call them and MarkActivated; FilePlayerAudioSource constructs
+         SerializedMiniAudioEngine; DiagnosticCaptureService uses the engine's Add/RemoveDiagnosticModifier and
+         GetGeneratorFromSource. -->
+    <InternalsVisibleTo Include="Radio.Infrastructure" />
+    <!-- Radio.Bluetooth.Windows: WindowsBluetoothService constructs SerializedMiniAudioEngine (ARCH-2 had the same
+         grant from Infrastructure for it). -->
+    <InternalsVisibleTo Include="Radio.Bluetooth.Windows" />
+    <!-- Radio.Infrastructure.Tests: the engine tests stay there until ARCH-5e, and use the test seams and internal
+         types: SoundFlowPlaybackService's and SoundFlowDeviceManager's internal members, TappedOutputStream,
+         NativeAudioDeviceGate, SerializedMiniAudioEngine, USBAudioSourceBase.CaptureDeviceMatch, BufferedSoundGenerator's
+         diagnostics, and the source bases' internal members (LatestTrackBoundaryUtc, MarkActivated and others).
+         Radio.API.Tests and Radio.IntegrationTests build without a grant. -->
+    <InternalsVisibleTo Include="Radio.Infrastructure.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The version Radio.Infrastructure declares too, for its own SoundFlow code (the concrete sources,
+         Bluetooth capture, SDRSoundGenerator). Microsoft.Extensions.Options and .Logging.Abstractions come from
+         Radio.Core's references. -->
+    <PackageReference Include="SoundFlow" Version="1.4.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Radio.Configuration\Radio.Configuration.csproj" />
+    <ProjectReference Include="..\Radio.Core\Radio.Core.csproj" />
+    <!-- SourceMetadataPrecedence and USBAudioSourceBase use the recognition models and events. -->
+    <ProjectReference Include="..\Radio.Fingerprinting\Radio.Fingerprinting.csproj" />
+    <!-- IMetricsCollector: the engine, the generators and the tap report metrics. -->
+    <ProjectReference Include="..\Radio.Metrics\Radio.Metrics.csproj" />
+  </ItemGroup>
+</Project>

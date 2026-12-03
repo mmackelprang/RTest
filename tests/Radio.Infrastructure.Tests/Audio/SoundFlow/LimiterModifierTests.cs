@@ -1,4 +1,4 @@
-using Radio.Infrastructure.Audio.SoundFlow;
+using Radio.Audio.SoundFlow;
 using Xunit;
 
 namespace Radio.Infrastructure.Tests.Audio.SoundFlow;

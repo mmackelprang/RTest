@@ -1,9 +1,10 @@
 using Microsoft.Extensions.Logging;
 using Radio.Core.Interfaces.Audio;
 using Radio.Core.Models.Audio;
-using Radio.Infrastructure.Audio.SoundFlow;
+using Radio.Audio.SoundFlow;
 using Radio.Infrastructure.Audio.Sources.Primary;
 using Radio.Fingerprinting.Services;
+using Radio.Audio.SoundFlow.Sources.Primary;
 
 // Ducking support: AudioManager subscribes to IDuckingService events and applies
 // volume reduction to the active primary source via SoundFlowPlaybackService.

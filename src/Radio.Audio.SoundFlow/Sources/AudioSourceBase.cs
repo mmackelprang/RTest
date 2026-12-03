@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Radio.Core.Interfaces.Audio;
 
-namespace Radio.Infrastructure.Audio.Sources;
+namespace Radio.Audio.SoundFlow.Sources;
 
 /// <summary>
 /// Base abstract class for all audio sources (primary and event).

@@ -1,6 +1,5 @@
-using Radio.Infrastructure.Audio.Sources.Primary;
 using Xunit;
-using static Radio.Infrastructure.Audio.Sources.Primary.USBAudioSourceBase;
+using static Radio.Audio.SoundFlow.Sources.Primary.USBAudioSourceBase;
 
 namespace Radio.Infrastructure.Tests.Audio.Sources.Primary;
 

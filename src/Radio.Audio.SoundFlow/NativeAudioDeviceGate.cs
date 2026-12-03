@@ -1,4 +1,4 @@
-namespace Radio.Infrastructure.Audio.SoundFlow;
+namespace Radio.Audio.SoundFlow;
 
 /// <summary>
 /// Process-wide serialization gate for every native MiniAudio call that drives a
