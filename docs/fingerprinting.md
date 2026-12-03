@@ -139,6 +139,16 @@ metadata" is what it existed to approximate, and keeping it would force calls on
 | `SoundFlowAudioTap.cs` | Audio capture from playback pipeline |
 | `FingerprintDbContext.cs` | SQLite database for cache + metadata + history |
 
+**Where it lives (since `ARCH-4`, 2026-12-02).** The recognition package `src/Radio.Fingerprinting` holds the services
+above and its own types: `Radio.Fingerprinting.Models` (`TrackMetadata`, `PlayHistoryEntry`, `PlaySource`,
+`AudioSampleBuffer`, `FingerprintStatusSnapshot`, …), `Radio.Fingerprinting.Abstractions` (the three repositories,
+`IAudioSampleProvider`, `ISongRecRecognitionService`, `IMetadataLookupService`, `IFingerprintDataConnection`,
+`ICoverArtCache`) and `Radio.Fingerprinting.Events` (`TrackIdentifiedEventArgs`, `SongChangedEventArgs`). It does not
+reference `Radio.Core`. The host side stays in `Radio.Infrastructure`: `SoundFlowAudioTap`, `FingerprintDbContext`,
+`SourceMetadataPrecedence` (`Audio/Sources`) and `AlbumArtCacheService`, which is the package's `ICoverArtCache`. The
+phase guide below and the File Structure Summary at the end of this document predate this and still name the types'
+original `Radio.Core` paths.
+
 ### Metrics
 
 | Metric | Type | Tags | Description |

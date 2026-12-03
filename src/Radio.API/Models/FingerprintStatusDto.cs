@@ -45,7 +45,7 @@ public class FingerprintEventDto
 {
   /// <summary>
   /// Stable identifier for this event record, propagated from
-  /// <see cref="Radio.Core.Models.Audio.FingerprintEventRecord.MatchId"/>.
+  /// <see cref="Radio.Fingerprinting.Models.FingerprintEventRecord.MatchId"/>.
   /// Used by the UI to anchor the currently-playing match row when
   /// <c>RadioStateDto.NowPlayingMatchId</c> matches.
   /// </summary>

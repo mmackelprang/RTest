@@ -1,8 +1,7 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
-using Radio.Core.Interfaces.Audio;
-using Radio.Core.Models.Audio;
 using Radio.Fingerprinting.Abstractions;
+using Radio.Fingerprinting.Models;
 
 namespace Radio.Fingerprinting.Data;
 

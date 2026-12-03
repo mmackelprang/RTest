@@ -2,11 +2,11 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Moq;
-using Radio.Core.Events;
-using Radio.Core.Interfaces.Audio;
-using Radio.Core.Models.Audio;
+using Radio.Fingerprinting.Events;
 using Radio.Fingerprinting.Services;
 using Radio.Fingerprinting.Tests.TestSupport;
+using Radio.Fingerprinting.Models;
+using Radio.Fingerprinting.Abstractions;
 
 namespace Radio.Fingerprinting.Tests.Services;
 

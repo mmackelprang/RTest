@@ -2,6 +2,8 @@ using Microsoft.Extensions.Logging;
 using Radio.Core.Interfaces.Audio;
 using Radio.Core.Models.Audio;
 using Radio.Fingerprinting.Services;
+using Radio.Fingerprinting.Abstractions;
+using Radio.Fingerprinting.Models;
 using Radio.Infrastructure.Audio.Sources.Primary;
 
 namespace Radio.Infrastructure.Audio.Fingerprinting;

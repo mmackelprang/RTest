@@ -39,8 +39,8 @@ dotnet test --filter "FullyQualifiedName~TestClassName.TestMethodName"
 # Build/test one area only (ARCH-1). For iteration; the gate is still RadioConsole.sln.
 #   Web.slnf        Core, Configuration, Web, Web.Tests (+ RTLSDRCore, which Web.Tests uses) — no Infrastructure
 #   Tuner.slnf      RTLSDRCore + tests
-#   Libraries.slnf  the five extracted packages + Core, with their tests, minus Radio.Fingerprinting.Tests
-#                   (it references Radio.Infrastructure until ARCH-4)
+#   Libraries.slnf  the five extracted packages + Core, with their tests — no Infrastructure. Since ARCH-4
+#                   Radio.Fingerprinting.Tests is in it (it compiles FingerprintDbContext in by link)
 #   Leaves.slnf     Core + the projects carved out of Infrastructure by ARCH-3a (Radio.Audio.Dsp,
 #                   Radio.Weather, Radio.Display) and Radio.AudioAnalysis, with those four test projects
 #                   (not Radio.Core.Tests) — no Infrastructure. Radio.Input (ARCH-3b) is not in it:
@@ -199,7 +199,7 @@ RadioConsole.sln
 │   ├── Platform/Bluetooth/     # Linux (BlueZ D-Bus); the Windows implementation is Radio.Bluetooth.Windows
 │   └── Configuration/          # DeviceOptionsResolver, PreferencesPersistence (Radio-specific)
 ├── src/Radio.Configuration     # Standalone NuGet: JSON/SQLite stores, secrets, backup, bridge
-├── src/Radio.Fingerprinting    # Standalone NuGet: SongRec, MusicBrainz, background ID, repos
+├── src/Radio.Fingerprinting    # Standalone NuGet: SongRec, MusicBrainz, background ID, repos, and its own models/contracts (no Radio.Core, ARCH-4)
 ├── src/Radio.Metrics           # Standalone NuGet: time-series metrics collection + SQLite storage
 ├── src/Radio.AudioAnalysis     # Standalone NuGet: waveform comparison, THD, silence detection
 ├── src/RTLSDRCore              # Standalone NuGet: RTL-SDR software-defined radio library

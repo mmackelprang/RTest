@@ -10,6 +10,7 @@ using Radio.Core.Interfaces.External;
 using Radio.Core.Interfaces.Input;
 using Radio.Infrastructure.Audio;
 using Radio.Infrastructure.Audio.Factories;
+using Radio.Fingerprinting.Abstractions;
 using Radio.Fingerprinting.Services;
 using Radio.Infrastructure.Audio.Fingerprinting;
 using Radio.Audio.Cast;
@@ -230,6 +231,10 @@ public static class AudioServiceExtensions
     // Register album art cache service (singleton for disk-backed image cache)
     services.AddSingleton<AlbumArtCacheService>();
     services.AddSingleton<IAlbumArtCacheService>(sp => sp.GetRequiredService<AlbumArtCacheService>());
+    // ARCH-4: song recognition caches Shazam cover art through its own one-method contract. It resolves it
+    // optionally, so without this line identified art would silently keep its CDN URL
+    // (CoverArtCacheRegistrationTests).
+    services.AddSingleton<ICoverArtCache>(sp => sp.GetRequiredService<AlbumArtCacheService>());
 
     // Register audio source factory (encapsulates all source-creation dependencies)
     services.AddSingleton<AudioSourceFactory>();

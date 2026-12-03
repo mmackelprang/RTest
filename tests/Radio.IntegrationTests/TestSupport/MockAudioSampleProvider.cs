@@ -1,5 +1,7 @@
 using Radio.Core.Interfaces.Audio;
 using Radio.Core.Models.Audio;
+using Radio.Fingerprinting.Models;
+using Radio.Fingerprinting.Abstractions;
 
 namespace Radio.IntegrationTests.TestSupport;
 

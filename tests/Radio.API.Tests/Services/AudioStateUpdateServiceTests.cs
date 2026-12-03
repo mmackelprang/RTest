@@ -11,6 +11,7 @@ using Radio.API.Models;
 using Radio.API.Services;
 using Radio.Core.Interfaces.Audio;
 using Radio.Core.Models.Audio;
+using Radio.Fingerprinting.Models;
 
 namespace Radio.API.Tests.Services;
 

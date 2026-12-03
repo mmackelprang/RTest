@@ -1,4 +1,4 @@
-namespace Radio.Core.Models.Audio;
+namespace Radio.Fingerprinting.Models;
 
 /// <summary>How one SongRec (Shazam) recognition attempt ended.</summary>
 public enum SongRecOutcome

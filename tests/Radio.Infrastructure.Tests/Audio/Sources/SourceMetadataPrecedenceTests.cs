@@ -1,7 +1,9 @@
 using Radio.Core.Models.Audio;
+using Radio.Fingerprinting.Models;
 using Xunit;
+using Radio.Infrastructure.Audio.Sources;
 
-namespace Radio.Core.Tests.Models.Audio;
+namespace Radio.Infrastructure.Tests.Audio.Sources;
 
 /// <summary>
 /// AUD-1. The owner's rule: source metadata wins where it exists; fingerprinting fills only

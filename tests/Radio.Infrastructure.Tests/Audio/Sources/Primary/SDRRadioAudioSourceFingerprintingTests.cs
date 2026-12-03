@@ -2,7 +2,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Moq;
 using Radio.Core.Configuration;
-using Radio.Core.Events;
+using Radio.Fingerprinting.Events;
 using Radio.Core.Interfaces;
 using Radio.Core.Interfaces.Audio;
 using Radio.Core.Models.Audio;
@@ -14,6 +14,7 @@ using RTLSDRCore;
 using RTLSDRCore.Hardware;
 using Radio.Fingerprinting.Services;
 using Radio.Fingerprinting;
+using Radio.Fingerprinting.Models;
 
 namespace Radio.Infrastructure.Tests.Audio.Sources.Primary;
 

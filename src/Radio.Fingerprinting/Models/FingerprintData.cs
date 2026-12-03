@@ -1,4 +1,4 @@
-namespace Radio.Core.Models.Audio;
+namespace Radio.Fingerprinting.Models;
 
 /// <summary>
 /// Represents fingerprint data generated from an audio sample.

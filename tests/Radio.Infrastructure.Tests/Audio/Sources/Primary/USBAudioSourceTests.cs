@@ -2,12 +2,13 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Moq;
 using Radio.Core.Configuration;
-using Radio.Core.Events;
+using Radio.Fingerprinting.Events;
 using Radio.Core.Exceptions;
 using Radio.Core.Interfaces.Audio;
 using Radio.Core.Models.Audio;
 using Radio.Infrastructure.Audio.Sources.Primary;
 using Radio.Infrastructure.Audio.SoundFlow;
+using Radio.Fingerprinting.Models;
 
 namespace Radio.Infrastructure.Tests.Audio.Sources.Primary;
 

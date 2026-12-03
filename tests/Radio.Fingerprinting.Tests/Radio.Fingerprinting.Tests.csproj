@@ -23,8 +23,20 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Radio.Fingerprinting\Radio.Fingerprinting.csproj" />
-    <ProjectReference Include="..\..\src\Radio.Infrastructure\Radio.Infrastructure.csproj" />
+    <!-- Radio.Core only for DatabaseOptions / DatabasePathResolver, which the linked FingerprintDbContext below
+         takes. The package itself does not reference Radio.Core (ARCH-4). -->
     <ProjectReference Include="..\..\src\Radio.Core\Radio.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- ARCH-4: the repository tests open the console's production database context, which creates the whole
+         fingerprints.db schema (the recognition tables and the host's). It stays in Radio.Infrastructure, so it is
+         compiled in by link rather than referenced: the tests keep running against the real DDL, not a copy that
+         could drift, without the Infrastructure reference. One file; its own dependencies are the package's
+         IFingerprintDataConnection and Radio.Core's path resolver. ⚠ The copy keeps Infrastructure's full type
+         name, so adding an Infrastructure reference here (direct or transitive) would make it a duplicate type
+         (CS0436, an error under TreatWarningsAsErrors): drop this link if that reference ever comes back. -->
+
+    <Compile Include="..\..\src\Radio.Infrastructure\Audio\Fingerprinting\Data\FingerprintDbContext.cs" Link="Shared\FingerprintDbContext.cs" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

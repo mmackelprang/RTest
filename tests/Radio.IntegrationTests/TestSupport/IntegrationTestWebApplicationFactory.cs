@@ -7,6 +7,7 @@ using Microsoft.Extensions.Hosting;
 using Radio.Core.Interfaces.Audio;
 using Serilog;
 using Serilog.Events;
+using Radio.Fingerprinting.Abstractions;
 
 namespace Radio.IntegrationTests.TestSupport;
 

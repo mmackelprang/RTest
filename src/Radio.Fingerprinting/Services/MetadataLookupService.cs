@@ -2,8 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Radio.Core.Interfaces;
-using Radio.Core.Interfaces.Audio;
+using Radio.Fingerprinting.Abstractions;
 using Radio.Metrics;
 
 namespace Radio.Fingerprinting.Services;

@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using Microsoft.Extensions.Logging;
 using Radio.Core.Interfaces;
+using Radio.Fingerprinting.Abstractions;
 
 namespace Radio.Infrastructure.Audio;
 
@@ -9,7 +10,12 @@ namespace Radio.Infrastructure.Audio;
 /// Provides HTTP-serveable paths for use by Cast devices and the Web UI.
 /// Storage: ./data/albumart/
 /// </summary>
-public sealed class AlbumArtCacheService : IAlbumArtCacheService, IDisposable
+/// <remarks>
+/// Also the console's <see cref="ICoverArtCache"/>, the one method song recognition (<c>Radio.Fingerprinting</c>)
+/// needs from it, through <see cref="SaveFromUrlAsync"/>. <c>AddSoundFlowAudio</c> registers that interface as a
+/// forward to this singleton (ARCH-4).
+/// </remarks>
+public sealed class AlbumArtCacheService : IAlbumArtCacheService, ICoverArtCache, IDisposable
 {
   private readonly ILogger<AlbumArtCacheService> _logger;
   private readonly string _cacheDir;

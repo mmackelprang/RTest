@@ -1,5 +1,5 @@
 using Microsoft.Extensions.Logging;
-using Radio.Core.Models.Audio;
+using Radio.Fingerprinting.Models;
 using Radio.Metrics;
 
 namespace Radio.Fingerprinting.Services;

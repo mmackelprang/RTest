@@ -1340,6 +1340,23 @@ implements it), and `IOutputTapDiagnosticsSource` / `IOutputTapReaderDiagnostics
 `ARCH-5` move candidates (`Radio.Audio.Abstractions`). The move would have let the Cast loggers' Information lines
 through (Warning under LOG-2's `Radio.Infrastructure.Audio`, Information under `Radio`), so `Radio.Audio.Cast` has
 its own Warning override (`ARCH-3` dossier).
+**Amended 2026-12-02 (`ARCH-4`):** `Radio.Fingerprinting` no longer references `Radio.Core`, by moving rather than
+mirroring. Compiled without `Radio.Core`, it needed 26 Core types: 25 recognition types (17 models, among them
+`TrackMetadata`, `PlayHistoryEntry` and `PlaySource`; six contracts, among them the repositories and the tap contract
+`IAudioSampleProvider`; and `TrackIdentifiedEventArgs` / `SongChangedEventArgs`, all of `Radio.Core.Events`) and
+`IAlbumArtCacheService`. The 25 are a closed set that nothing left in Core names, and none of the audio contracts
+`ARCH-5` will move uses them, so they moved unchanged into the package (`Radio.Fingerprinting.Models`, `.Abstractions`,
+`.Events`) and the host references it; no copies, no mapping. ⚠ That departs from step 4 as written below ("its own
+small contracts and the host adapts them"); it was the Builder's call under its brief, pending the owner's
+confirmation. `SourceMetadataPrecedence`, which uses `TrackMetadata` and
+Core's `StandardMetadataKeys` and is used only by Infrastructure, moved to `Radio.Infrastructure.Audio.Sources`. The
+album-art cache stays a host service: the package declares the one method it uses as `ICoverArtCache`, which
+`AlbumArtCacheService` implements. `FingerprintDbContext` stays in Infrastructure (it creates the host's whole
+`fingerprints.db`, seven non-recognition tables included), and `Radio.Fingerprinting.Tests` compiles it in by link
+instead of referencing Infrastructure. **Not renamed to `Radio.Recognition`**: the name is also the logger category
+prefix with its own override, and a package's public name is chosen when a second app consumes it. When `ARCH-5`
+carves the sources out, the Bluetooth, SDR, file and USB sources will reference `Radio.Fingerprinting`, as they use
+`TrackMetadata` and the identification events today through Infrastructure (`ARCH-4` dossier).
 
 **Context:** Measured 2026-12-02 on `main` `c94c493`. ⚠ **The figures are line counts and `using` /
 namespace matching, not a compiler dependency graph.** They say where code sits and which folders name

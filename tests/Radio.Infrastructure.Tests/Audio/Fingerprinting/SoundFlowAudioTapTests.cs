@@ -6,6 +6,7 @@ using Radio.Core.Interfaces.Audio;
 using Radio.Infrastructure.Audio.Fingerprinting;
 using Radio.Infrastructure.DependencyInjection;
 using Xunit;
+using Radio.Fingerprinting.Abstractions;
 
 namespace Radio.Infrastructure.Tests.Audio.Fingerprinting;
 
