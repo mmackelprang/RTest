@@ -82,7 +82,9 @@ The engine → Cast contract (5a step 5) waits for 5b.
   `main` vs branch.
 - **Layering:** the 5.0 probe shows L1 compiling alone ([plan § 6](ARCH-5-plan.md#6-step-50-results-2026-12-03-measured-on-the-5a-branch)).
 
-**Box checks (owner, after deploy):**
+**Box checks (owner, after deploy): ✅ all four passed in live UAT, 2026-12-03,** on `39c9b23`. The deploy
+was verified first: API and Web both reported `39c9b23`, the kiosk was live, and the new process logged no
+`[ERR]` after startup.
 - FM plays.
 - At least 5 minutes of Bluetooth A2DP from the phone, with no new `[ERR]`.
 - A local file with embedded tags and art shows its art.
