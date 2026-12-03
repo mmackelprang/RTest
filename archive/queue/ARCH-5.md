@@ -1,8 +1,8 @@
 # `ARCH-5` — split the audio core
 
-[← Builder Queue index](../BUILDER_QUEUE.md)
+[← Builder Queue index](../../docs/BUILDER_QUEUE.md)
 
-🔒 **Filed 2026-12-02** with [ADR-037](../decisions/DECISION-LOG.md). Depends on [`ARCH-4`](../../archive/queue/ARCH-4.md). This
+🔒 **Filed 2026-12-02** with [ADR-037](../../docs/decisions/DECISION-LOG.md). Depends on [`ARCH-4`](ARCH-4.md). This
 dossier is the scope the owner approved. **Highest risk of the five.**
 
 📝 **2026-12-03: the plan is in [ARCH-5-plan.md](ARCH-5-plan.md).** It re-scopes the row: do the
@@ -10,6 +10,10 @@ re-measure (5.0) and in-place seams (5a) now, make the engine carve (5b) optiona
 and Abstractions until a second consumer exists or the open Bluetooth/SDR fix rows close. **The owner said
 "continue" on 2026-12-03, taken as that recommendation**; 5.0 + 5a shipped (§ 5a outcome), and on the owner's
 "Dispatch 5b" the engine carve was built (§ 5b outcome). The scope below is the original approval, kept for the record.
+
+✅ **Closed 2026-12-03; row archived.** 5a ([#840](https://github.com/mmackelprang/RTest/pull/840), `39c9b23`) and 5b
+([#844](https://github.com/mmackelprang/RTest/pull/844), `997aca4`) were both merged, deployed and passed the owner's box
+checks the same day (§ 5b Box checks, Result). What the row does not do is listed in § Not done, at the end.
 
 ## Why
 
@@ -254,3 +258,30 @@ Not exercised here: no box access. Read the deployed SHA first (`curl -s http://
 6. The engine's Information lines carry the new category:
    `grep -h '\[Radio\.Audio\.SoundFlow\.' /opt/radio-console/logs/radio-*.txt | head` shows the startup's engine and
    device-selection lines.
+
+### Result (2026-12-03, box on `997aca4`)
+
+Deployed on the owner's ask with `Deploy-ToLinux.ps1`: exit 0, API and Web both report `997aca4`, kiosk live (14
+established connections to `:5002`).
+
+- **Checks 1–4 PASSED** (owner, on the box: "audio checks pass"): every source audible (FM, Bluetooth, a local file,
+  vinyl, TTS with the music ducking), Cast to the Office speaker and back, volume, balance and mute, and the visualizer.
+- **Check 5 PASSED** (read off the box by the coordinator): no `[ERR]` from the new radio-api process since startup;
+  the journal shows only the usual startup warnings plus the Office speaker's expected DirectChannel → HttpMp3
+  fallback Warning (`AUD-112`). `/api/system/logging/levels` lists `Radio.Audio.SoundFlow` at Information,
+  configured Information, and no `Radio.Infrastructure.Audio.SoundFlow`.
+- **Check 6 PASSED** (coordinator): 28 file-sink lines under `[Radio.Audio.SoundFlow.` after startup, including the
+  engine's initialisation (48 kHz, stereo, 1024-sample buffer) and device selection; none under the old category.
+
+## Not done
+
+Recorded so the parked work does not disappear with the archived row. None of these is a queue row; each needs the
+owner to file one.
+
+| Slice | State | Why |
+|---|---|---|
+| 5c `Radio.Tuner` | Parked | No second consumer, and the open rows `AUD-113`, `AUD-83`, `AUD-114`, `AUD-25`, `AUD-20`, `AUD-4` touch these files; a move would collide with their fixes and confound their UAT ([plan](ARCH-5-plan.md) § 4). If unparked, Tuner before Bluetooth |
+| 5d `Radio.Bluetooth` | Parked | Same reason (plan § 4); its own open rows are `AUD-113`, `AUD-83`, `AUD-114`, `AUD-25` (plan § 3) |
+| 5e engine tests out of Infrastructure.Tests | Not scheduled | The plan neither recommended nor parked it. Low risk and test-only; the engine-only part could be done without 5c/5d, the Bluetooth and SDR parts wait for them. Until then the engine's tests stay in `Radio.Infrastructure.Tests` and the engine is in no `.slnf` |
+| 5f `Radio.Audio.Abstractions` | Parked | Not a prerequisite: every carve compiles against Core (plan § 3) |
+| 5g rename the host | Not done | The plan recommends against it (plan § 3) |

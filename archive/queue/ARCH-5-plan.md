@@ -1,6 +1,6 @@
 # `ARCH-5` plan — draft for owner review (2026-12-03)
 
-[← ARCH-5 dossier](ARCH-5.md) · [← Builder Queue index](../BUILDER_QUEUE.md)
+[← ARCH-5 dossier](ARCH-5.md) · [← Builder Queue index](../../docs/BUILDER_QUEUE.md)
 
 Written overnight 2026-12-02/03 by a read-only planning agent, against `f6f2ec8` (the head of PR #838,
 `ARCH-4`, since merged as `7282211`). It **recommends re-scoping the row** the owner approved on 2026-12-02.
