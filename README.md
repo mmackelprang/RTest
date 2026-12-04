@@ -64,13 +64,27 @@ on Windows or Linux.
 ## Architecture
 
 The solution is layered. `Radio.Core` holds the domain interfaces and models. `Radio.Audio.SoundFlow` wraps the
-SoundFlow audio engine, and `Radio.Infrastructure` supplies the sources, the local output, Bluetooth and platform
-integrations; Cast is `Radio.Audio.Cast`. `Radio.API`
-is the REST and SignalR service that owns all audio hardware. `Radio.Web` is the Blazor Server UI, which talks to
-the API over HTTP and SignalR. Five reusable libraries are packable as NuGet packages: `RTLSDRCore`,
-`Radio.AudioAnalysis`, `Radio.Metrics`, `Radio.Configuration` and `Radio.Fingerprinting`. Every source feeds one
-master mixer, and its output is tapped for local playback, the Cast stream and the visualizers. See
-[docs/architecture.md](docs/architecture.md).
+SoundFlow audio engine, and `Radio.Infrastructure` supplies the concrete sources, the local output, Bluetooth on
+Linux (BlueZ) and the DI wiring. `Radio.API` is the REST and SignalR service that owns all audio hardware.
+`Radio.Web` is the Blazor Server UI, which talks to the API over HTTP and SignalR and does not reference the
+audio stack.
+
+Five reusable libraries are packable as NuGet packages: `RTLSDRCore`, `Radio.AudioAnalysis`, `Radio.Metrics`,
+`Radio.Configuration` and `Radio.Fingerprinting`. Further components were carved out of Infrastructure, each with
+its own test project ([ADR-037](docs/decisions/DECISION-LOG.md)):
+
+| Project | Holds |
+|---|---|
+| `Radio.Audio.SoundFlow` | The audio engine: mixer, device manager, playback service, modifiers, output tap, source base classes |
+| `Radio.Audio.Cast` | Google Cast outputs (HttpMp3 and DirectChannel) and the HTTP MP3 stream |
+| `Radio.Audio.Dsp` | Visualization DSP: FFT spectrum, levels, waveform |
+| `Radio.Input` | Rotary encoders and the SOURCE and PRESETS selectors |
+| `Radio.Weather` | The NWS weather client |
+| `Radio.Display` | Kiosk panel power |
+| `Radio.Bluetooth.Windows` | Windows Bluetooth (WinRT, WASAPI loopback); the only Windows-only project under `src/` |
+
+Every source feeds one master mixer, and its output is tapped for local playback, the Cast stream and the
+visualizers. See [docs/architecture.md](docs/architecture.md).
 
 ## Quick start
 
