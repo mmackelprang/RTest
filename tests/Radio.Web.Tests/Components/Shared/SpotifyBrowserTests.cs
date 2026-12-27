@@ -6,20 +6,21 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Radio.Core.Models.Audio;
 using Radio.Web.Components.Pages;
+using Radio.Web.Components.Shared.Spotify;
 using Radio.Web.Models;
 using Radio.Web.Services.ApiClients;
 using Radio.Web.Services.Hub;
 using Radio.Web.Tests.TestHelpers;
 using Radzen;
 
-namespace Radio.Web.Tests.Components.Pages;
+namespace Radio.Web.Tests.Components.Shared;
 
-/// <summary>The Spotify browse page against a canned API.</summary>
-public class SpotifyPageTests : TestContext
+/// <summary>Spotify's Browse tab and settings page against a canned API.</summary>
+public class SpotifyBrowserTests : TestContext
 {
   private readonly RoutedApiHandler _api = new();
 
-  public SpotifyPageTests()
+  public SpotifyBrowserTests()
   {
     Services.AddHermeticTestRig();
     JSInterop.Mode = JSRuntimeMode.Loose;
@@ -41,23 +42,30 @@ public class SpotifyPageTests : TestContext
 
   private void SignedIn() => _api.Get("/api/spotify/status", new SpotifyStatusDto { Enabled = true, SignedIn = true });
 
-  private RoutedApiHandler.RecordedRequest Played(IRenderedComponent<SpotifyPage> page)
+  private RoutedApiHandler.RecordedRequest Played(IRenderedComponent<SpotifyBrowser> page)
   {
     page.WaitForState(() => _api.Requests.Any(r => r.Path == "/api/spotify/play"));
     return _api.Requests.Last(r => r.Path == "/api/spotify/play");
   }
 
-  [Theory]
-  [InlineData(false, false)]
-  [InlineData(true, false)]
-  public void UntilItIsSetUp_TheSetUpStepsShow_AndNothingIsAskedOfSpotify(bool enabled, bool signedIn)
+  [Fact]
+  public void WithoutASignIn_BrowsePointsToSetUp_AndAsksNothingOfSpotify()
   {
-    _api.Get("/api/spotify/status", new SpotifyStatusDto { Enabled = enabled, SignedIn = signedIn });
+    _api.Get("/api/spotify/status", new SpotifyStatusDto { Enabled = true });
 
-    var page = RenderComponent<SpotifyPage>();
+    var page = RenderComponent<SpotifyBrowser>();
 
-    page.WaitForAssertion(() => page.Find(".sp-setup"));
+    page.WaitForElement(".sp-empty a").GetAttribute("href").Should().Be("/spotify");
     _api.Requests.Should().NotContain(r => r.Path.Contains("library"));
+  }
+
+  [Theory]
+  [InlineData(false)]
+  [InlineData(true)]
+  public void TheSettingsPage_ShowsTheSteps(bool enabled)
+  {
+    _api.Get("/api/spotify/status", new SpotifyStatusDto { Enabled = enabled });
+    RenderComponent<SpotifyPage>().WaitForElement(".sp-setup").TextContent.Should().Contain(enabled ? "Turn off" : "Turn on");
   }
 
   [Fact]
@@ -67,11 +75,11 @@ public class SpotifyPageTests : TestContext
     _api.Get("/api/spotify/library/Recent", new SpotifyItemPage([], null, null));
     _api.Get("/api/spotify/library/Playlists", new SpotifyItemPage([Item("playlist", "p1", "Sunday")], 1, null));
     _api.Get("/api/spotify/contents", new SpotifyItemPage([Item("track", "a", "One"), Item("track", "b", "Two")], 2, null));
-    var page = RenderComponent<SpotifyPage>();
+    var page = RenderComponent<SpotifyBrowser>();
 
-    page.WaitForElement(".sp-card").Click();
-    page.WaitForState(() => page.FindAll(".sp-main .sp-row").Count == 2);
-    page.FindAll(".sp-main .sp-row .sp-row-main")[1].Click();
+    page.WaitForElement(".sp-row-main").Click();
+    page.WaitForState(() => page.FindAll(".sp-open").Count == 1 && page.FindAll(".sp-row").Count == 2);
+    page.FindAll(".sp-row .sp-row-main")[1].Click();
 
     Played(page).Body.Should().Contain("spotify:track:b").And.Contain("spotify:playlist:p1");
   }
@@ -81,23 +89,23 @@ public class SpotifyPageTests : TestContext
   {
     SignedIn();
     _api.Get("/api/spotify/library/LikedSongs", new SpotifyItemPage([Item("track", "a", "One")], 1, null));
-    var page = RenderComponent<SpotifyPage>();
-    page.WaitForElement(".sp-rail-item");
+    var page = RenderComponent<SpotifyBrowser>();
+    page.WaitForElement(".centre-stats-chip");
 
-    page.FindAll(".sp-rail-item").Single(b => b.TextContent.Contains("Liked")).Click();
+    page.FindAll(".centre-stats-chip").Single(b => b.TextContent.Contains("Songs")).Click();
     page.WaitForElement(".sp-row [title='Song radio']").Click();
 
     Played(page).Body.Should().Contain("spotify:track:a").And.NotContain("LikedSongs").And.NotContain("playlist");
   }
 
   [Fact]
-  public void WhenTheSignInHasLapsed_ThePageOffersSetUp()
+  public void WhenTheSignInHasLapsed_BrowseOffersSetUp()
   {
     SignedIn();
     _api.Route(HttpMethod.Get, "/api/spotify/library/Recent", HttpStatusCode.Conflict,
       """{"error":"Sign in to Spotify again.","signInNeeded":true}""");
 
-    var page = RenderComponent<SpotifyPage>();
+    var page = RenderComponent<SpotifyBrowser>();
 
     page.WaitForElement(".sp-empty[role=alert]").TextContent.Should().Contain("Sign in to Spotify again.").And.Contain("Set up");
   }

@@ -159,9 +159,9 @@ public class SourceTypeHelperTests
   }
 
   [Fact]
-  public void GetDetailRoute_Spotify_ReturnsSpotifyPage()
+  public void GetDetailRoute_Spotify_ReturnsItsBrowseTab()
   {
-    SourceTypeHelper.GetDetailRoute("Spotify").Should().Be(SourceTypeHelper.SourceDetailRoute.SpotifyPage);
+    SourceTypeHelper.GetDetailRoute("Spotify").Should().Be(SourceTypeHelper.SourceDetailRoute.SpotifyBrowse);
   }
 
   [Theory]

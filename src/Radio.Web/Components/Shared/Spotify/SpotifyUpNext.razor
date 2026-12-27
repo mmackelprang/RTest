@@ -2,39 +2,12 @@
 @inject SpotifyApiService Spotify
 @inject AudioStateHubService Hub
 @inject NotificationService Notifications
-@inject NavigationManager Navigation
 @implements IAsyncDisposable
 
-@* What is playing, where it comes from and what follows. On Home as the Spotify source's own tab, and
-   beside the lists on the browse page. *@
-<div class="sp-next">
-  <div class="sp-next-head">
-    <div class="sp-next-from">
-      <span class="sp-kicker">@Heading</span>
-      <span class="sp-next-name" title="@Name">@Name</span>
-    </div>
-    @if (ShowBrowse)
-    {
-      <button type="button" class="sp-btn is-primary" @onclick="@(() => Navigation.NavigateTo("/spotify"))">
-        <RadzenIcon Icon="search" /> Browse
-      </button>
-    }
-  </div>
-
-  @if (_state.Track is { Type: "track" } track)
-  {
-    <div class="sp-next-actions">
-      <button type="button" class="sp-btn" disabled="@_busy" @onclick="() => StartRadioAsync(track)" title="Play this song, then similar ones">
-        <RadzenIcon Icon="sensors" /> Song radio
-      </button>
-      <button type="button" class="sp-btn @(_isStation ? "is-on" : null)" disabled="@_busy" aria-pressed="@(_isStation ? "true" : "false")"
-              @onclick="() => ToggleStationAsync(track)">
-        <RadzenIcon Icon="@(_isStation ? "bookmark_added" : "bookmark_add")" /> @(_isStation ? "Station saved" : "Save as station")
-      </button>
-    </div>
-  }
-
-  <div class="sp-next-list">
+@* What follows, and what can be done with the song that is playing. Laid out as the File Player's queue is:
+   the list, and beside it a tile and the actions. *@
+<div class="queue-split">
+  <div class="queue-split-list-col">
     @if (_state.Upcoming.Count == 0)
     {
       <div class="sp-empty">
@@ -42,41 +15,44 @@
         <span>@EmptyText</span>
       </div>
     }
-    @{ string? section = null; }
-    @foreach (var entry in _state.Upcoming.Take(20))
+    else
     {
-      if (entry.Source != section)
-      {
-        section = entry.Source;
-        <div class="sp-kicker sp-next-section">@SectionName(section)</div>
-      }
-      <div class="sp-row">
-        <span class="sp-row-main is-static">
-          <SpotifyArt Url="@entry.Item.ImageUrl" Class="sp-row-art" />
-          <span class="sp-row-text">
-            <span class="sp-row-title" title="@entry.Item.Title">@entry.Item.Title</span>
-            <span class="sp-row-sub">@entry.Item.Subtitle</span>
-          </span>
-        </span>
+      <div class="scrollable sp-scroll">
+        @{ string? section = null; }
+        @foreach (var entry in _state.Upcoming.Take(20))
+        {
+          if (entry.Source != section)
+          {
+            section = entry.Source;
+            <div class="sp-section-head"><span class="bt-connect-section-header">@SectionName(section)</span></div>
+          }
+          <SpotifyRow Item="entry.Item" />
+        }
       </div>
     }
   </div>
-  @if (ShowBrowse)
-  {
-    <div class="sp-next-foot"><SpotifyLogo /></div>
-  }
+
+  <div class="queue-split-context-col is-narrow">
+    <div class="queue-total-tile">
+      <div class="queue-total-tile-sub">@Heading</div>
+      <div class="sp-from" title="@Name">@Name</div>
+    </div>
+    <div class="queue-actions" role="group" aria-label="Song actions">
+      @if (_state.Track is { Type: "track" } track)
+      {
+        <button type="button" class="queue-action" disabled="@_busy" @onclick="() => StartRadioAsync(track)" title="Play this song, then similar ones">
+          <RadzenIcon Icon="sensors" /><span>Song radio</span>
+        </button>
+        <button type="button" class="queue-action is-secondary" disabled="@_busy" aria-pressed="@(_isStation ? "true" : "false")" @onclick="() => ToggleStationAsync(track)">
+          <RadzenIcon Icon="@(_isStation ? "bookmark_added" : "bookmark_add")" /><span>@(_isStation ? "Station saved" : "Save station")</span>
+        </button>
+      }
+    </div>
+    <SpotifyLogo />
+  </div>
 </div>
 
 @code {
-  /// <summary>Whether to offer the browse page; false when already on it.</summary>
-  [Parameter] public bool ShowBrowse { get; set; }
-
-  /// <summary>Raised with each new state, so the page around it need not poll too.</summary>
-  [Parameter] public EventCallback<SpotifyPlayerState> OnState { get; set; }
-
-  /// <summary>Raised after a station is saved or removed.</summary>
-  [Parameter] public EventCallback OnStationsChanged { get; set; }
-
   private readonly CancellationTokenSource _stop = new();
   private SpotifyPlayerState _state = SpotifyPlayerState.Disconnected;
   private bool _loaded;
@@ -98,7 +74,7 @@
   private string EmptyText => !_loaded ? "" :
     !_state.IsConnected ? "The Spotify player isn't running."
     : !_state.IsLoggedIn ? "Choose this console in the Spotify app to begin."
-    : _state.Track is null ? "Pick something to play."
+    : _state.Track is null ? "Pick something to play in Browse."
     : "Nothing queued after this.";
 
   internal static string SectionName(string source) => source switch
@@ -150,7 +126,6 @@
         if (changed)
         {
           await CheckStationAsync();
-          await OnState.InvokeAsync(state);
           StateHasChanged();
         }
       }
@@ -190,7 +165,6 @@
       if (result.Ok)
       {
         await CheckStationAsync(force: true);
-        await OnStationsChanged.InvokeAsync();
       }
 
       return result;

@@ -113,8 +113,8 @@ public static class SourceTypeHelper
     RadioPanel,
     /// <summary>Bluetooth — navigate to the BT pairing page.</summary>
     BluetoothPage,
-    /// <summary>Spotify — navigate to the browse page.</summary>
-    SpotifyPage,
+    /// <summary>Spotify — open its Browse tab in the centre panel.</summary>
+    SpotifyBrowse,
   }
 
   /// <summary>
@@ -138,7 +138,7 @@ public static class SourceTypeHelper
     }
     if (IsSpotify(sourceType))
     {
-      return SourceDetailRoute.SpotifyPage;
+      return SourceDetailRoute.SpotifyBrowse;
     }
     return SourceDetailRoute.None;
   }

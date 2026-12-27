@@ -27,7 +27,7 @@ You need Spotify Premium. Steps 1 and 2 are done once at a terminal on the conso
    systemctl --user enable --now soloist
    ```
 
-3. **Turn it on.** On the console: Settings > Configuration > Spotify > Open Spotify, then *Turn on*. Spotify takes
+3. **Turn it on.** On the console: Settings > Configuration > Spotify > Spotify settings, then *Turn on*. Spotify takes
    the USB input's place in the source list. Untick the box to list both.
 
 4. **Link it.** On a phone on the same Wi-Fi, play something in Spotify, tap the devices icon and choose
@@ -51,10 +51,10 @@ Song radio needs **Autoplay** switched on in your Spotify settings. Without it, 
 
 | To | Do this |
 |---|---|
-| Browse | Choose Spotify, then *Browse*, or the arrow on the Spotify source button |
+| Browse | Choose Spotify, then the *Browse* tab in the centre panel, or the arrow on the Spotify source button |
 | Play a song and carry on in the playlist | Tap the song inside the playlist |
 | Play similar songs | Tap the radio waves beside any song, or *Song radio* while it plays |
-| Keep that as a station | *Save as station* (up to 12) |
+| Keep that as a station | *Save station* in *Up next* (up to 12) |
 | Queue a song next | The list icon beside it |
 | Pause, skip, seek, volume, shuffle, repeat | The console's usual controls and knobs |
 
