@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Installs the current Spotify Soloist build from Spotify into ~/.local/bin, and restarts the player only
+# if the build changed. Spotify does not allow redistributing it, so it is never kept in this repository.
+set -euo pipefail
+
+case "$(uname -m)" in
+  x86_64) arch=x86_64 ;;
+  aarch64) arch=arm64 ;;
+  armv7l) arch=arm32 ;;
+  *) echo "Soloist has no build for $(uname -m)" >&2; exit 1 ;;
+esac
+
+bin="$HOME/.local/bin/soloist"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 300 \
+  -o "$work/soloist.tar.gz" "https://soloist-builds.spotifycdn.com/soloist_release_$arch.tar.gz"
+tar -xzf "$work/soloist.tar.gz" -C "$work" --no-same-owner soloist
+"$work/soloist" --version >/dev/null
+
+if [ -x "$bin" ] && cmp -s "$work/soloist" "$bin"; then
+  echo "Soloist is up to date"
+  exit 0
+fi
+
+mkdir -p "$(dirname "$bin")"
+install -m 755 "$work/soloist" "$bin.new"
+mv "$bin.new" "$bin"
+echo "Installed $("$bin" --version | head -1)"
+
+# Not when it was never enabled: that means set-up is unfinished and there is no API key yet.
+if systemctl --user is-enabled --quiet soloist.service 2>/dev/null; then
+  systemctl --user reset-failed soloist.service 2>/dev/null || true
+  systemctl --user restart soloist.service
+fi

@@ -17,6 +17,7 @@ public static class SourceTypeHelper
     "Radio" or "RTLSDRCore" => "radio",
     "Bluetooth" => "bluetooth",
     "GenericUSB" => "usb",
+    "Spotify" => "queue_music",
     "TestTone" => "graphic_eq",
     _ => "music_note"
   };
@@ -32,6 +33,7 @@ public static class SourceTypeHelper
     "Radio" or "RTLSDRCore" => "radio",
     "Bluetooth" => "bluetooth",
     "GenericUSB" => "usb",
+    "Spotify" => "spotify",
     "TestTone" => "testtone",
     _ => "file"
   };
@@ -49,6 +51,7 @@ public static class SourceTypeHelper
     "Radio" or "RTLSDRCore" => "--source-radio",
     "Bluetooth" => "--source-bluetooth",
     "GenericUSB" or "USB" => "--source-usb",
+    "Spotify" => "--source-spotify",
     _ => "--accent-primary"
   };
 
@@ -68,7 +71,8 @@ public static class SourceTypeHelper
     {
       "Radio",
       "RTLSDRCore",
-      "Bluetooth"
+      "Bluetooth",
+      "Spotify"
     };
 
   /// <summary>
@@ -92,6 +96,9 @@ public static class SourceTypeHelper
       "RTLSDRCore"
     };
 
+  /// <summary>Whether a source type is Spotify, whose content has display rules of its own (docs/SPOTIFY.md).</summary>
+  public static bool IsSpotify(string? sourceType) => string.Equals(sourceType, "Spotify", StringComparison.OrdinalIgnoreCase);
+
   /// <summary>
   /// Destinations the chevron tap on a <c>SourceBubble</c> can route to
   /// (Arc 3 PR C folded-in item #13). Extracted from
@@ -106,6 +113,8 @@ public static class SourceTypeHelper
     RadioPanel,
     /// <summary>Bluetooth — navigate to the BT pairing page.</summary>
     BluetoothPage,
+    /// <summary>Spotify — navigate to the browse page.</summary>
+    SpotifyPage,
   }
 
   /// <summary>
@@ -126,6 +135,10 @@ public static class SourceTypeHelper
     if (sourceType.Equals("Bluetooth", StringComparison.OrdinalIgnoreCase))
     {
       return SourceDetailRoute.BluetoothPage;
+    }
+    if (IsSpotify(sourceType))
+    {
+      return SourceDetailRoute.SpotifyPage;
     }
     return SourceDetailRoute.None;
   }

@@ -1,0 +1,10 @@
+[Unit]
+Description=Weekly check for a new Spotify Soloist (builds expire after 90 days)
+
+[Timer]
+OnCalendar=Mon *-*-* 04:20:00
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

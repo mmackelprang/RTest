@@ -1,0 +1,331 @@
+using Microsoft.Extensions.Logging;
+using Radio.Audio.SoundFlow;
+using Radio.Audio.SoundFlow.Sources.Primary;
+using Radio.Core.Interfaces.Audio;
+using Radio.Core.Models.Audio;
+using Radio.Fingerprinting.Models;
+using Radio.Metrics;
+
+namespace Radio.Infrastructure.Audio.Sources.Primary;
+
+/// <summary>
+/// Spotify, played by Soloist into a virtual PipeWire device and captured from it exactly as a USB input
+/// is, so it reaches the speakers, Cast and the visualizers by the existing path. Transport and track data
+/// come from <see cref="ISpotifyPlayer"/>, never from song recognition: Spotify's terms forbid analysing
+/// its audio, so no identification service is passed to the base.
+/// </summary>
+/// <remarks>
+/// The capture runs for as long as this is the selected source, also while paused, so resuming from a phone
+/// is heard at once. The state therefore follows the player, not the capture.
+/// </remarks>
+public class SpotifyAudioSource : USBAudioSourceBase, IPausesForAnnouncements
+{
+  /// <summary>Metadata key: the page on Spotify for the current track.</summary>
+  public const string SpotifyUrlKey = "SpotifyUrl";
+
+  /// <summary>Metadata key: what is being played from (playlist, album or artist name).</summary>
+  public const string ContextKey = "SpotifyContext";
+
+  // Long enough for the local player to answer, short enough not to be felt when switching source.
+  private static readonly TimeSpan LeaveTimeout = TimeSpan.FromSeconds(1.5);
+
+  private readonly ISpotifyPlayer _player;
+  private readonly string _captureDevice;
+  private readonly TimeProvider _time;
+  private readonly SemaphoreSlim _announcementLock = new(1, 1);
+  private volatile bool _capturing;
+  private volatile bool _pausedForAnnouncement;
+  private volatile bool _skipResumeOnce;
+  private IReadOnlyDictionary<string, object> _metadata = Describe(SpotifyPlayerState.Disconnected);
+
+  /// <summary>Creates the source.</summary>
+  public SpotifyAudioSource(
+    ILogger<SpotifyAudioSource> logger,
+    IAudioDeviceManager deviceManager,
+    ISpotifyPlayer player,
+    string captureDevice,
+    IMetricsCollector? metricsCollector = null,
+    SoundFlowPlaybackService? playbackService = null,
+    Func<IAudioSource?>? getActiveSource = null,
+    TimeProvider? timeProvider = null)
+    : base(logger, deviceManager, identificationService: null, metricsCollector, playbackService, getActiveSource)
+  {
+    _player = player;
+    _captureDevice = captureDevice;
+    _time = timeProvider ?? TimeProvider.System;
+    _metadata = Describe(player.State);
+    _player.StateChanged += OnPlayerStateChanged;
+  }
+
+  /// <inheritdoc/>
+  public override string Name => "Spotify";
+
+  /// <inheritdoc/>
+  public override AudioSourceType Type => AudioSourceType.Spotify;
+
+  /// <inheritdoc/>
+  public override TimeSpan? Duration =>
+    _player.State.Track?.DurationMs is { } ms and > 0 ? TimeSpan.FromMilliseconds(ms) : null;
+
+  /// <inheritdoc/>
+  public override TimeSpan Position => _player.State.PositionNow(_time.GetUtcNow());
+
+  /// <inheritdoc/>
+  public override bool IsSeekable => Duration is not null;
+
+  /// <inheritdoc/>
+  /// <remarks>Replaced whole on each change, so a reader never sees half of one track and half of the next.</remarks>
+  public override IReadOnlyDictionary<string, object> Metadata => Volatile.Read(ref _metadata);
+
+  /// <inheritdoc/>
+  public override bool SupportsNext => true;
+
+  /// <inheritdoc/>
+  public override bool SupportsPrevious => true;
+
+  /// <inheritdoc/>
+  public override bool SupportsShuffle => true;
+
+  /// <inheritdoc/>
+  public override bool SupportsRepeat => true;
+
+  /// <inheritdoc/>
+  public override bool IsShuffleEnabled => _player.State.Shuffle;
+
+  /// <inheritdoc/>
+  public override RepeatMode RepeatMode => _player.State.Repeat switch
+  {
+    "track" => RepeatMode.One,
+    "context" => RepeatMode.All,
+    _ => RepeatMode.Off
+  };
+
+  /// <summary>Whether the capture is running, i.e. this source has been started and not stopped since.</summary>
+  public bool IsCapturing => _capturing;
+
+  /// <summary>
+  /// Makes the next start leave the player alone, because the caller is about to tell it what to play and
+  /// resuming first would sound a moment of the previous track.
+  /// </summary>
+  public void SkipResumeOnNextStart() => _skipResumeOnce = true;
+
+  /// <inheritdoc/>
+  public override Task InitializeAsync(CancellationToken cancellationToken = default) =>
+    InitializeUSBCaptureAsync(_captureDevice, cancellationToken);
+
+  /// <inheritdoc/>
+  public override Task NextAsync(CancellationToken cancellationToken = default) => _player.NextAsync(cancellationToken);
+
+  /// <inheritdoc/>
+  public override Task PreviousAsync(CancellationToken cancellationToken = default) => _player.PreviousAsync(cancellationToken);
+
+  /// <inheritdoc/>
+  public override Task SetShuffleAsync(bool enabled, CancellationToken cancellationToken = default) =>
+    _player.SetShuffleAsync(enabled, cancellationToken);
+
+  /// <inheritdoc/>
+  public override Task SetRepeatModeAsync(RepeatMode mode, CancellationToken cancellationToken = default) =>
+    _player.SetRepeatAsync(mode switch
+    {
+      RepeatMode.One => "track",
+      RepeatMode.All => "context",
+      _ => "off"
+    }, cancellationToken);
+
+  /// <inheritdoc/>
+  protected override Task SeekCoreAsync(TimeSpan position, CancellationToken cancellationToken) =>
+    _player.SeekAsync(position, cancellationToken);
+
+  /// <inheritdoc/>
+  protected override async Task PlayCoreAsync(CancellationToken cancellationToken)
+  {
+    if (!_capturing)
+    {
+      await StartCaptureAsync(cancellationToken);
+      _capturing = true;
+    }
+
+    var skipResume = _skipResumeOnce;
+    _skipResumeOnce = false;
+    var state = _player.State;
+    if (skipResume || state.IsPlaying)
+    {
+      return;
+    }
+
+    if (state.Track is null)
+    {
+      // Nothing to resume. Not an error: the source is selected and waiting for a choice.
+      DeclineToPlay();
+      return;
+    }
+
+    try
+    {
+      await _player.PlayAsync(cancellationToken: cancellationToken);
+    }
+    catch (SpotifyPlayerException ex)
+    {
+      Logger.LogWarning("Spotify did not resume: {Reason}", ex.Message);
+      DeclineToPlay();
+    }
+  }
+
+  /// <summary>Starts the capture. Separate so tests can run the rest without an audio device.</summary>
+  internal virtual Task StartCaptureAsync(CancellationToken cancellationToken) => base.PlayCoreAsync(cancellationToken);
+
+  /// <summary>
+  /// Ends a start as Stopped. PlayAsync promotes to Playing unless the state CHANGED to a terminal one
+  /// meanwhile, and Stopped to Stopped is not a change, so this passes through Ready.
+  /// </summary>
+  private void DeclineToPlay()
+  {
+    State = AudioSourceState.Ready;
+    State = AudioSourceState.Stopped;
+  }
+
+  /// <summary>Sets the state from what the player is doing now, after a command that did not take effect.</summary>
+  public void SyncToPlayer() => OnPlayerStateChanged(this, _player.State);
+
+  /// <inheritdoc/>
+  /// <remarks>Only the capture is rebuilt: the base version would also pause Spotify.</remarks>
+  protected override async Task RestartCaptureAsync()
+  {
+    await base.StopCoreAsync(CancellationToken.None);
+    await StartCaptureAsync(CancellationToken.None);
+  }
+
+  /// <inheritdoc/>
+  protected override Task PauseCoreAsync(CancellationToken cancellationToken)
+  {
+    _pausedForAnnouncement = false;
+    return _player.PauseAsync(cancellationToken);
+  }
+
+  /// <inheritdoc/>
+  protected override Task ResumeCoreAsync(CancellationToken cancellationToken) => _player.PlayAsync(cancellationToken: cancellationToken);
+
+  /// <inheritdoc/>
+  protected override async Task StopCoreAsync(CancellationToken cancellationToken)
+  {
+    _pausedForAnnouncement = false;
+    var wasCapturing = _capturing;
+    _capturing = false;
+
+    if (wasCapturing && _player.State.IsPlaying)
+    {
+      try
+      {
+        await _player.PauseAsync(cancellationToken).WaitAsync(LeaveTimeout, cancellationToken);
+      }
+      catch (Exception ex) when (ex is SpotifyPlayerException or TimeoutException)
+      {
+        // Leaving must happen regardless. The capture stops below, so nothing more is heard.
+        Logger.LogWarning("Spotify did not pause while leaving the source: {Reason}", ex.Message);
+      }
+    }
+
+    await base.StopCoreAsync(cancellationToken);
+  }
+
+  /// <inheritdoc/>
+  public async Task PauseForAnnouncementAsync()
+  {
+    await _announcementLock.WaitAsync();
+    try
+    {
+      if (_capturing && !_pausedForAnnouncement && _player.State.IsPlaying)
+      {
+        _pausedForAnnouncement = true;
+        await _player.PauseAsync();
+      }
+    }
+    catch (Exception ex)
+    {
+      Logger.LogWarning("Spotify did not pause for an announcement: {Reason}", ex.Message);
+    }
+    finally
+    {
+      _announcementLock.Release();
+    }
+  }
+
+  /// <inheritdoc/>
+  public async Task ResumeAfterAnnouncementAsync()
+  {
+    await _announcementLock.WaitAsync();
+    try
+    {
+      if (_pausedForAnnouncement)
+      {
+        _pausedForAnnouncement = false;
+        await _player.PlayAsync();
+      }
+    }
+    catch (Exception ex)
+    {
+      Logger.LogWarning("Spotify did not resume after an announcement: {Reason}", ex.Message);
+    }
+    finally
+    {
+      _announcementLock.Release();
+    }
+  }
+
+  /// <summary>No recognition result may touch this source's metadata, whoever raises it.</summary>
+  protected override void UpdateMetadataFromFingerprint(TrackMetadata track, double confidence, DateTime identifiedAt)
+  {
+  }
+
+  /// <inheritdoc/>
+  protected override ValueTask DisposeAsyncCore()
+  {
+    _player.StateChanged -= OnPlayerStateChanged;
+    _capturing = false;
+    return base.DisposeAsyncCore();
+  }
+
+  private void OnPlayerStateChanged(object? sender, SpotifyPlayerState state)
+  {
+    Volatile.Write(ref _metadata, Describe(state));
+
+    if (!_capturing)
+    {
+      return;
+    }
+
+    State = state.Status switch
+    {
+      SpotifyPlaybackStatus.Playing or SpotifyPlaybackStatus.Buffering => AudioSourceState.Playing,
+      SpotifyPlaybackStatus.Paused => AudioSourceState.Paused,
+      _ => AudioSourceState.Stopped
+    };
+  }
+
+  private static Dictionary<string, object> Describe(SpotifyPlayerState state)
+  {
+    var metadata = new Dictionary<string, object> { ["Source"] = "Spotify" };
+    if (state.Track is { } track)
+    {
+      metadata[StandardMetadataKeys.Title] = track.Title;
+      metadata[StandardMetadataKeys.Artist] = track.Subtitle ?? StandardMetadataKeys.DefaultArtist;
+      metadata[StandardMetadataKeys.Album] = track.Album ?? StandardMetadataKeys.DefaultAlbum;
+      metadata[StandardMetadataKeys.AlbumArtUrl] = track.ImageUrl ?? StandardMetadataKeys.DefaultAlbumArtUrl;
+      metadata[SpotifyUrlKey] = track.SpotifyUrl;
+      if (state.Context is { Title.Length: > 0 } context)
+      {
+        metadata[ContextKey] = context.Title;
+      }
+
+      return metadata;
+    }
+
+    metadata[StandardMetadataKeys.Title] = !state.IsConnected ? "Spotify player isn't running"
+      : !state.IsLoggedIn ? "Choose this console in the Spotify app"
+      : "Choose something to play";
+    metadata[StandardMetadataKeys.Artist] = StandardMetadataKeys.DefaultArtist;
+    metadata[StandardMetadataKeys.Album] = StandardMetadataKeys.DefaultAlbum;
+    metadata[StandardMetadataKeys.AlbumArtUrl] = StandardMetadataKeys.DefaultAlbumArtUrl;
+    return metadata;
+  }
+}

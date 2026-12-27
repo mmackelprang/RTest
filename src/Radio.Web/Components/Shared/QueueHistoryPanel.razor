@@ -29,6 +29,7 @@
     Radio family          Radio · History        opens on Radio
     Bluetooth, none       Connect · History      opens on Connect
     Bluetooth, connected  History · Devices      opens on History
+    Spotify               Up next · History      opens on Up next
 
   Connect and Devices are one tab (TabBluetooth) with two labels, because they are one panel.
 
@@ -91,6 +92,12 @@
     {
       <div class="centre-panel-fill">
         <RadioControlPanel />
+      </div>
+    }
+    else if (_activeTab == TabSpotify)
+    {
+      <div class="centre-panel-fill">
+        <Radio.Web.Components.Shared.Spotify.SpotifyUpNext ShowBrowse="true" />
       </div>
     }
     else if (_activeTab == TabBluetooth)
@@ -374,6 +381,7 @@
   internal const int TabRadio = 2;
   // One tab, two labels: "Connect" with no device connected, "Devices" with one (UI-17 point 6).
   internal const int TabBluetooth = 3;
+  internal const int TabSpotify = 4;
 
   /// <summary>Config-store section holding this panel's console-wide UI preferences.</summary>
   internal const string UiPreferencesSection = "ui.centrePanel";
@@ -451,6 +459,7 @@
     TabQueue => $"Queue · {_queueItems.Count}",
     TabRadio => "Radio",
     TabBluetooth => _btConnected ? "Devices" : "Connect",
+    TabSpotify => "Up next",
     _ => "History",
   };
 
@@ -479,6 +488,10 @@
     {
       return bluetoothConnected ? TabHistory : TabBluetooth;
     }
+    if (SourceTypeHelper.IsSpotify(sourceType))
+    {
+      return TabSpotify;
+    }
     return TabHistory;
   }
 
@@ -502,6 +515,10 @@
     else if (IsBluetooth(sourceType))
     {
       tabs = bluetoothConnected ? [TabHistory, TabBluetooth] : [TabBluetooth, TabHistory];
+    }
+    else if (SourceTypeHelper.IsSpotify(sourceType))
+    {
+      tabs = [TabSpotify, TabHistory];
     }
     else
     {

@@ -24,6 +24,7 @@ public class HttpStreamOutput : AudioOutputBase
   private readonly HttpStreamOutputOptions _options;
   private readonly IAudioEngine _audioEngine;
   private readonly IMetricsCollector? _metricsCollector;
+  private readonly IStreamGuard? _streamGuard;
 
   private HttpListener? _httpListener;
   private CancellationTokenSource? _serverCts;
@@ -81,11 +82,13 @@ public class HttpStreamOutput : AudioOutputBase
   /// <param name="options">The HTTP stream output options.</param>
   /// <param name="audioEngine">The audio engine for getting the mixed output stream.</param>
   /// <param name="metricsCollector">Optional metrics collector for pipeline metrics.</param>
+  /// <param name="streamGuard">Optional. Decides which clients may hear the current source.</param>
   public HttpStreamOutput(
     ILogger<HttpStreamOutput> logger,
     IOptions<AudioOutputOptions> options,
     IAudioEngine audioEngine,
-    IMetricsCollector? metricsCollector = null)
+    IMetricsCollector? metricsCollector = null,
+    IStreamGuard? streamGuard = null)
     : base("http-stream", $"HTTP Stream :{options?.Value?.HttpStream?.Port ?? 8080}",
         1.0f, // HTTP streams typically pass through at full volume
         options?.Value?.HttpStream?.Enabled ?? true)
@@ -94,6 +97,7 @@ public class HttpStreamOutput : AudioOutputBase
     _options = options?.Value?.HttpStream ?? throw new ArgumentNullException(nameof(options));
     _audioEngine = audioEngine ?? throw new ArgumentNullException(nameof(audioEngine));
     _metricsCollector = metricsCollector;
+    _streamGuard = streamGuard;
   }
 
   /// <inheritdoc />
@@ -444,6 +448,11 @@ public class HttpStreamOutput : AudioOutputBase
 
           consecutiveZeroReads = 0;
           zeroBytesSince = DateTime.UtcNow;
+
+          if (_streamGuard?.MayHear(context.Request.RemoteEndPoint?.Address) == false)
+          {
+            Array.Clear(buffer, 0, bytesRead);
+          }
 
           if (!firstDataSent)
           {

@@ -81,7 +81,10 @@ public enum AudioSourceType
   AudioFileEvent,
 
   /// <summary>Diagnostic test tone (200Hz L / 300Hz R sine waves).</summary>
-  TestTone
+  TestTone,
+
+  /// <summary>Spotify, played by Spotify Soloist on this machine. Appended: names are persisted.</summary>
+  Spotify
 }
 
 /// <summary>

@@ -1,0 +1,224 @@
+@using Radio.Core.Models.Audio
+@inject SpotifyApiService Spotify
+@inject AudioStateHubService Hub
+@inject NotificationService Notifications
+@inject NavigationManager Navigation
+@implements IAsyncDisposable
+
+@* What is playing, where it comes from and what follows. On Home as the Spotify source's own tab, and
+   beside the lists on the browse page. *@
+<div class="sp-next">
+  <div class="sp-next-head">
+    <div class="sp-next-from">
+      <span class="sp-kicker">@Heading</span>
+      <span class="sp-next-name" title="@Name">@Name</span>
+    </div>
+    @if (ShowBrowse)
+    {
+      <button type="button" class="sp-btn is-primary" @onclick="@(() => Navigation.NavigateTo("/spotify"))">
+        <RadzenIcon Icon="search" /> Browse
+      </button>
+    }
+  </div>
+
+  @if (_state.Track is { Type: "track" } track)
+  {
+    <div class="sp-next-actions">
+      <button type="button" class="sp-btn" disabled="@_busy" @onclick="() => StartRadioAsync(track)" title="Play this song, then similar ones">
+        <RadzenIcon Icon="sensors" /> Song radio
+      </button>
+      <button type="button" class="sp-btn @(_isStation ? "is-on" : null)" disabled="@_busy" aria-pressed="@(_isStation ? "true" : "false")"
+              @onclick="() => ToggleStationAsync(track)">
+        <RadzenIcon Icon="@(_isStation ? "bookmark_added" : "bookmark_add")" /> @(_isStation ? "Station saved" : "Save as station")
+      </button>
+    </div>
+  }
+
+  <div class="sp-next-list">
+    @if (_state.Upcoming.Count == 0)
+    {
+      <div class="sp-empty">
+        <RadzenIcon Icon="queue_music" />
+        <span>@EmptyText</span>
+      </div>
+    }
+    @{ string? section = null; }
+    @foreach (var entry in _state.Upcoming.Take(20))
+    {
+      if (entry.Source != section)
+      {
+        section = entry.Source;
+        <div class="sp-kicker sp-next-section">@SectionName(section)</div>
+      }
+      <div class="sp-row">
+        <span class="sp-row-main is-static">
+          <SpotifyArt Url="@entry.Item.ImageUrl" Class="sp-row-art" />
+          <span class="sp-row-text">
+            <span class="sp-row-title" title="@entry.Item.Title">@entry.Item.Title</span>
+            <span class="sp-row-sub">@entry.Item.Subtitle</span>
+          </span>
+        </span>
+      </div>
+    }
+  </div>
+  @if (ShowBrowse)
+  {
+    <div class="sp-next-foot"><SpotifyLogo /></div>
+  }
+</div>
+
+@code {
+  /// <summary>Whether to offer the browse page; false when already on it.</summary>
+  [Parameter] public bool ShowBrowse { get; set; }
+
+  /// <summary>Raised with each new state, so the page around it need not poll too.</summary>
+  [Parameter] public EventCallback<SpotifyPlayerState> OnState { get; set; }
+
+  /// <summary>Raised after a station is saved or removed.</summary>
+  [Parameter] public EventCallback OnStationsChanged { get; set; }
+
+  private readonly CancellationTokenSource _stop = new();
+  private SpotifyPlayerState _state = SpotifyPlayerState.Disconnected;
+  private bool _loaded;
+  private bool _busy;
+  private bool _isStation;
+  private string? _stationCheckedFor;
+
+  private bool FromStation => _state.Upcoming.FirstOrDefault()?.Source == "autoplay";
+
+  private string Heading => _state.Track is null ? "Spotify"
+    : FromStation ? "Song radio"
+    : _state.Context is not null ? "Playing from"
+    : "Playing";
+
+  private string Name => _state.Track is null ? "Nothing playing"
+    : FromStation || _state.Context is not { Title.Length: > 0 } context ? _state.Track.Title
+    : context.Title;
+
+  private string EmptyText => !_loaded ? "" :
+    !_state.IsConnected ? "The Spotify player isn't running."
+    : !_state.IsLoggedIn ? "Choose this console in the Spotify app to begin."
+    : _state.Track is null ? "Pick something to play."
+    : "Nothing queued after this.";
+
+  internal static string SectionName(string source) => source switch
+  {
+    "queue" => "Added by you",
+    "autoplay" => "Similar songs",
+    _ => "Next up"
+  };
+
+  protected override async Task OnInitializedAsync()
+  {
+    Hub.NowPlayingChanged += OnNowPlayingChangedAsync;
+    Hub.PlaybackStateChanged += RefreshOnRendererAsync;
+    await RefreshAsync();
+    _ = PollAsync();
+  }
+
+  private async Task PollAsync()
+  {
+    // The hub says when the track changes; the queue can also change by itself, from a phone.
+    using var timer = new PeriodicTimer(TimeSpan.FromSeconds(4));
+    try
+    {
+      while (await timer.WaitForNextTickAsync(_stop.Token))
+      {
+        await RefreshOnRendererAsync();
+      }
+    }
+    catch (OperationCanceledException)
+    {
+      // Disposed.
+    }
+  }
+
+  private Task OnNowPlayingChangedAsync(NowPlayingDto? _) => RefreshOnRendererAsync();
+
+  private Task RefreshOnRendererAsync() => _stop.IsCancellationRequested ? Task.CompletedTask : InvokeAsync(RefreshAsync);
+
+  private async Task RefreshAsync()
+  {
+    try
+    {
+      var result = await Spotify.GetPlayerAsync(_stop.Token);
+      _loaded = true;
+      if (result.Value is { } state)
+      {
+        var changed = !SameToTheEye(_state, state);
+        _state = state;
+        if (changed)
+        {
+          await CheckStationAsync();
+          await OnState.InvokeAsync(state);
+          StateHasChanged();
+        }
+      }
+    }
+    catch (OperationCanceledException)
+    {
+      // Disposed.
+    }
+  }
+
+  /// <summary>Whether two states draw the same, so a poll that found nothing new costs no render on the kiosk.</summary>
+  internal static bool SameToTheEye(SpotifyPlayerState a, SpotifyPlayerState b) =>
+    a.IsConnected == b.IsConnected && a.IsLoggedIn == b.IsLoggedIn && a.Track == b.Track && a.Context == b.Context
+    && a.IsPlaying == b.IsPlaying && a.Upcoming.SequenceEqual(b.Upcoming);
+
+  private async Task CheckStationAsync(bool force = false)
+  {
+    if (_state.Track?.Uri is not { } uri || (uri == _stationCheckedFor && !force))
+    {
+      return;
+    }
+
+    _stationCheckedFor = uri;
+    var stations = await Spotify.GetStationsAsync(_stop.Token);
+    _isStation = stations.Value?.Any(s => s.Uri == uri) ?? false;
+  }
+
+  private Task StartRadioAsync(SpotifyItem track) => ActAsync(
+    () => Spotify.PlayAsync(new SpotifyPlayRequest(track.Uri)), done: null);
+
+  private Task ToggleStationAsync(SpotifyItem track)
+  {
+    var save = !_isStation;
+    return ActAsync(async () =>
+    {
+      var result = await Spotify.SetStationAsync(track.Uri, save);
+      if (result.Ok)
+      {
+        await CheckStationAsync(force: true);
+        await OnStationsChanged.InvokeAsync();
+      }
+
+      return result;
+    }, save ? "Station saved" : "Station removed");
+  }
+
+  private async Task ActAsync(Func<Task<SpotifyResult<bool>>> action, string? done)
+  {
+    _busy = true;
+    try
+    {
+      var result = await action();
+      if ((result.Error ?? done) is { } message)
+      {
+        Notifications.Notify(result.Ok ? NotificationSeverity.Success : NotificationSeverity.Warning, "Spotify", message);
+      }
+    }
+    finally
+    {
+      _busy = false;
+    }
+  }
+
+  public ValueTask DisposeAsync()
+  {
+    Hub.NowPlayingChanged -= OnNowPlayingChangedAsync;
+    Hub.PlaybackStateChanged -= RefreshOnRendererAsync;
+    _stop.Cancel();
+    return ValueTask.CompletedTask;
+  }
+}

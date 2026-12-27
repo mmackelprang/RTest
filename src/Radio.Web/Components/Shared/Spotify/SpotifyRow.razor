@@ -1,0 +1,43 @@
+@using Radio.Core.Models.Audio
+
+@* One song. The row plays it; the two buttons keep to the song they are on. *@
+<div class="sp-row @(IsCurrent ? "is-current" : null)">
+  <button type="button" class="sp-row-main" @onclick="OnPlay" title="@Item.Title">
+    <SpotifyArt Url="@(Item.ImageUrl ?? FallbackImageUrl)" Class="sp-row-art" />
+    <span class="sp-row-text">
+      <span class="sp-row-title">@Item.Title</span>
+      <span class="sp-row-sub">
+        @if (Item.IsExplicit)
+        {
+          <span class="sp-explicit" title="Explicit">E</span>
+        }
+        @Item.Subtitle
+      </span>
+    </span>
+    @if (Item.DurationMs is { } ms)
+    {
+      <span class="sp-row-time">@Durations.FormatTrack(TimeSpan.FromMilliseconds(ms))</span>
+    }
+  </button>
+  @if (OnRadio.HasDelegate)
+  {
+    <button type="button" class="sp-icon-btn" @onclick="OnRadio" title="Song radio" aria-label="@($"Song radio from {Item.Title}")">
+      <RadzenIcon Icon="sensors" />
+    </button>
+  }
+  @if (OnQueue.HasDelegate)
+  {
+    <button type="button" class="sp-icon-btn" @onclick="OnQueue" title="Play next" aria-label="@($"Play {Item.Title} next")">
+      <RadzenIcon Icon="playlist_add" />
+    </button>
+  }
+</div>
+
+@code {
+  [Parameter, EditorRequired] public SpotifyItem Item { get; set; } = null!;
+  [Parameter] public string? FallbackImageUrl { get; set; }
+  [Parameter] public bool IsCurrent { get; set; }
+  [Parameter] public EventCallback OnPlay { get; set; }
+  [Parameter] public EventCallback OnRadio { get; set; }
+  [Parameter] public EventCallback OnQueue { get; set; }
+}

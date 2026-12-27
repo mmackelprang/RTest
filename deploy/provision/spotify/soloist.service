@@ -1,0 +1,21 @@
+[Unit]
+Description=Spotify Soloist (player for the Radio Console)
+After=pipewire.service wireplumber.service
+Wants=pipewire.service
+# A build stops working 90 days after its date and then exits with 10: fetch a newer one.
+OnFailure=soloist-update.service
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+# The control socket has no password, so it must stay on 127.0.0.1.
+ExecStart=%h/.local/bin/soloist --device-name "Radio Console" --audio-device spotify_sink --initial-volume 100 --ws 127.0.0.1:9090
+Restart=always
+RestartSec=10
+RestartPreventExitStatus=10
+MemoryHigh=200M
+# Cores 2 and 3 belong to radio-api.
+CPUAffinity=0 1
+
+[Install]
+WantedBy=default.target

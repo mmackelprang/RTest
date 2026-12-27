@@ -1,0 +1,136 @@
+@inject SpotifyApiService Spotify
+@inject NavigationManager Navigation
+
+@* What is set up and what is still to do, in order. Each step stays visible once done, so this is also
+   where settings are changed later. *@
+<div class="sp-setup">
+  <h5>Set up Spotify</h5>
+
+  <div class="sp-step @(Status.Enabled ? "is-done" : null)">
+    <RadzenIcon Icon="@Mark(Status.Enabled)" />
+    <div>
+      <div class="sp-step-title">Turn Spotify on</div>
+      @if (Status.Enabled)
+      {
+        <label class="sp-check"><input type="checkbox" checked="@Status.ReplacesUsbInput" @onchange="@(e => SaveAsync(replacesUsb: (bool)e.Value!))" /> Show it in place of the USB input</label>
+        <label class="sp-check"><input type="checkbox" checked="@Status.AutoSwitchOnPlay" @onchange="@(e => SaveAsync(autoSwitch: (bool)e.Value!))" /> Switch to it when someone plays here from a phone</label>
+        <button type="button" class="sp-btn" @onclick="() => SaveAsync(enabled: false)">Turn off</button>
+      }
+      else
+      {
+        <p>Adds Spotify to the source list, in the USB input's place. Turning it off puts everything back.</p>
+        <button type="button" class="sp-btn is-primary" @onclick="() => SaveAsync(enabled: true)">Turn on</button>
+      }
+    </div>
+  </div>
+
+  <div class="sp-step @(Status.PlayerConnected ? "is-done" : null)">
+    <RadzenIcon Icon="@Mark(Status.PlayerConnected)" />
+    <div>
+      <div class="sp-step-title">Player running</div>
+      @if (!Status.PlayerConnected)
+      {
+        <p>Spotify's own player for this console isn't answering. docs/SPOTIFY.md covers installing it.</p>
+      }
+    </div>
+  </div>
+
+  <div class="sp-step @(Status.PlayerLoggedIn ? "is-done" : null)">
+    <RadzenIcon Icon="@Mark(Status.PlayerLoggedIn)" />
+    <div>
+      <div class="sp-step-title">Linked to your Spotify app</div>
+      @if (!Status.PlayerLoggedIn)
+      {
+        <p>On a phone on the same Wi-Fi, open Spotify, start a song, tap the devices icon and choose <strong>@(Status.DeviceName ?? "Radio Console")</strong>.</p>
+      }
+    </div>
+  </div>
+
+  <div class="sp-step @(Status.SignedIn ? "is-done" : null)">
+    <RadzenIcon Icon="@Mark(Status.SignedIn)" />
+    <div>
+      <div class="sp-step-title">Search and library</div>
+      @if (Status.SignedIn)
+      {
+        <p>Signed in. Disconnecting deletes the sign-in and your saved stations from this console.</p>
+        <button type="button" class="sp-btn" @onclick="DisconnectAsync">Disconnect account</button>
+      }
+      else
+      {
+        <p>Easiest from a computer: open this page there. In your app at <code>developer.spotify.com/dashboard</code>, add the redirect address <code>@Status.RedirectUri</code>, then paste its Client ID here.</p>
+        <div class="sp-field">
+          <input type="text" class="sp-input" data-keyboard="qwerty" placeholder="Client ID" autocomplete="off" spellcheck="false" @bind="_clientId" @bind:event="oninput" />
+          <button type="button" class="sp-btn is-primary" disabled="@(string.IsNullOrWhiteSpace(_clientId))" @onclick="StartSignInAsync">Sign in</button>
+        </div>
+        @if (_signInUrl is not null)
+        {
+          @if (SpotifyLink.IsConsole(Navigation.BaseUri))
+          {
+            <p>Open this page from a computer to continue: Spotify's sign-in page needs a keyboard.</p>
+          }
+          else
+          {
+            <p><a href="@_signInUrl" target="_blank" rel="noopener noreferrer">Open Spotify's sign-in page</a>. After you agree, the browser goes to an address that won't load. That is expected: copy the whole address and paste it here.</p>
+            <div class="sp-field">
+              <input type="text" class="sp-input" placeholder="http://127.0.0.1:5000/api/spotify/auth/callback?code=…" autocomplete="off" spellcheck="false" @bind="_returned" @bind:event="oninput" />
+              <button type="button" class="sp-btn is-primary" disabled="@(string.IsNullOrWhiteSpace(_returned))" @onclick="FinishSignInAsync">Finish</button>
+            </div>
+          }
+        }
+      }
+    </div>
+  </div>
+
+  @if (_message is not null)
+  {
+    <p class="sp-message" role="alert">@_message</p>
+  }
+</div>
+
+@code {
+  [Parameter, EditorRequired] public SpotifyStatusDto Status { get; set; } = null!;
+
+  /// <summary>Raised after anything was changed, to read the status again.</summary>
+  [Parameter] public EventCallback OnChanged { get; set; }
+
+  private string _clientId = "";
+  private string _returned = "";
+  private string? _signInUrl;
+  private string? _message;
+
+  protected override void OnInitialized() => _clientId = Status.ClientId;
+
+  private static string Mark(bool done) => done ? "check_circle" : "radio_button_unchecked";
+
+  private Task SaveAsync(bool? enabled = null, bool? replacesUsb = null, bool? autoSwitch = null) =>
+    RunAsync(() => Spotify.SaveSettingsAsync(enabled, replacesUsbInput: replacesUsb, autoSwitchOnPlay: autoSwitch));
+
+  private Task DisconnectAsync() => RunAsync(() => Spotify.DisconnectAsync());
+
+  private async Task StartSignInAsync()
+  {
+    var saved = await Spotify.SaveSettingsAsync(clientId: _clientId);
+    var started = saved.Ok ? await Spotify.StartSignInAsync() : null;
+    _signInUrl = started?.Value;
+    _message = saved.Error ?? started?.Error;
+  }
+
+  private Task FinishSignInAsync() => RunAsync(async () =>
+  {
+    var result = await Spotify.CompleteSignInAsync(_returned);
+    // The address holds a one-time code; do not leave it on the screen.
+    _returned = "";
+    if (result.Ok)
+    {
+      _signInUrl = null;
+    }
+
+    return result;
+  });
+
+  private async Task RunAsync(Func<Task<SpotifyResult<bool>>> action)
+  {
+    _message = (await action()).Error;
+    await OnChanged.InvokeAsync();
+  }
+}

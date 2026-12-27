@@ -416,6 +416,12 @@ public class SoundFlowDeviceManager : IAudioDeviceManager, IDisposable
 
   private bool IsDeviceHidden(string deviceName)
   {
+    // Soloist's own device: choosing it as the console's output would feed the console back into itself.
+    if (deviceName == SpotifyOptions.PlayerSinkName)
+    {
+      return true;
+    }
+
     // Per-device name overrides take precedence
     if (_displayOptions.HiddenDeviceNames.Contains(deviceName, StringComparer.OrdinalIgnoreCase))
     {

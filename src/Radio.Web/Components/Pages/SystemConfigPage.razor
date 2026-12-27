@@ -710,6 +710,13 @@
           }
         </RadzenTabsItem>
 
+        @* Its settings are on its own page; this is the way in while Spotify is off and has no source button. *@
+        <RadzenTabsItem Text="Spotify">
+          <RadzenText TextStyle="TextStyle.Body1">Choose and play music from Spotify on this console.</RadzenText>
+          <RadzenButton Variant="Variant.Filled" ButtonStyle="ButtonStyle.Primary" Icon="queue_music" Text="Open Spotify"
+                        Click="@(() => Navigation.NavigateTo("/spotify"))" />
+        </RadzenTabsItem>
+
         <!-- Fingerprinting Configuration -->
         <RadzenTabsItem Text="Fingerprinting">
           @if (_fingerprintingConfig != null)

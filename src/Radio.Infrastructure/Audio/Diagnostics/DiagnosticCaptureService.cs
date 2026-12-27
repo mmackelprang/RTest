@@ -39,6 +39,15 @@ public class DiagnosticCaptureService
     _options = options?.Value ?? new DiagnosticsOptions();
   }
 
+  /// <summary>Spotify's terms do not allow its audio to be recorded, not even for diagnostics.</summary>
+  private void ThrowIfSpotify()
+  {
+    if (_audioManager?.ActiveSource?.Type == AudioSourceType.Spotify)
+    {
+      throw new InvalidOperationException("Audio can't be captured while Spotify is the source. Choose another source first.");
+    }
+  }
+
   /// <summary>Whether a capture is currently in progress.</summary>
   public bool IsCapturing { get { lock (_captureLock) { return _activeCts != null; } } }
 
@@ -62,6 +71,7 @@ public class DiagnosticCaptureService
       }
     }
 
+    ThrowIfSpotify();
     durationSeconds = Math.Clamp(durationSeconds, 1, MaxCaptureDurationSeconds);
 
     // Track whether we generated the output path ourselves. Retention pruning only
@@ -149,6 +159,9 @@ public class DiagnosticCaptureService
       {
         sfEngine2.RemoveDiagnosticModifier(postModifierTap);
       }
+
+      // The source may have changed while recording; nothing is written if it did.
+      ThrowIfSpotify();
 
       // Write WAV files
       var stageFiles = new Dictionary<string, string>();

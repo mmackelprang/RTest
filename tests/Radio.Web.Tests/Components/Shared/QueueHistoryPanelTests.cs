@@ -709,6 +709,7 @@ public class QueueHistoryPanelTests : TestContext
   [InlineData("Radio", 0, false, QueueHistoryPanel.TabRadio)]
   [InlineData("Bluetooth", 3, false, QueueHistoryPanel.TabBluetooth)]
   [InlineData("Bluetooth", 3, true, QueueHistoryPanel.TabHistory)]
+  [InlineData("Spotify", 0, false, QueueHistoryPanel.TabSpotify)]
   [InlineData(null, 3, false, QueueHistoryPanel.TabHistory)]
   public void DefaultTabFor_FollowsTheSourceMatrix(string? source, int queueCount, bool btConnected, int expected)
   {

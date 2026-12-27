@@ -1,0 +1,19 @@
+<div class="sp-now">
+  <SpotifyArt Url="@ImageUrl" Class="sp-now-art" />
+  <div class="sp-now-text">
+    <div class="sp-now-title" title="@Title">@Title</div>
+    <div class="sp-now-artist" title="@Artist">@Artist</div>
+    @if (!string.IsNullOrEmpty(Album) && Album != "--")
+    {
+      <div class="sp-now-album" title="@Album">@Album</div>
+    }
+  </div>
+  <SpotifyLogo />
+</div>
+
+@code {
+  [Parameter] public string Title { get; set; } = "";
+  [Parameter] public string Artist { get; set; } = "";
+  [Parameter] public string? Album { get; set; }
+  [Parameter] public string? ImageUrl { get; set; }
+}

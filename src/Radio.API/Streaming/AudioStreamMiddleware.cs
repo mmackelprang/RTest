@@ -64,6 +64,9 @@ public class AudioStreamMiddleware
       var buffer = new byte[StreamBufferSize];
       var cancellationToken = context.RequestAborted;
 
+      // Optional, so resolved here: a middleware parameter would be required.
+      var streamGuard = context.RequestServices.GetService<IStreamGuard>();
+
       _logger.LogInformation("Starting audio stream to {RemoteIp}", context.Connection.RemoteIpAddress);
 
       // Stream audio data to client
@@ -73,6 +76,11 @@ public class AudioStreamMiddleware
 
         if (bytesRead > 0)
         {
+          if (streamGuard?.MayHear(context.Connection.RemoteIpAddress) == false)
+          {
+            Array.Clear(buffer, 0, bytesRead);
+          }
+
           await context.Response.Body.WriteAsync(buffer.AsMemory(0, bytesRead), cancellationToken);
           await context.Response.Body.FlushAsync(cancellationToken);
         }

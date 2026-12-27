@@ -288,6 +288,8 @@ public static class AudioServiceExtensions
       () => sp.GetRequiredService<IAudioManager>(),
       sp.GetService<IMetricsCollector>()));
 
+    services.AddSpotify(configuration);
+
     // Register event audio source services
     services.AddEventAudioSources(configuration);
 

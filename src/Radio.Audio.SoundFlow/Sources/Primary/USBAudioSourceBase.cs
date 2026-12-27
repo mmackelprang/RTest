@@ -473,6 +473,13 @@ public abstract class USBAudioSourceBase : PrimaryAudioSourceBase
     }
   }
 
+  /// <summary>Rebuilds the capture pipeline after a stall. Overridden by a source whose stop does more than that.</summary>
+  protected virtual async Task RestartCaptureAsync()
+  {
+    await StopCoreAsync(CancellationToken.None);
+    await PlayCoreAsync(CancellationToken.None);
+  }
+
   private void OnGeneratorStalled(string sourceId)
   {
     if (sourceId != _playbackId) return;
@@ -490,8 +497,7 @@ public abstract class USBAudioSourceBase : PrimaryAudioSourceBase
     {
       try
       {
-        await StopCoreAsync(CancellationToken.None);
-        await PlayCoreAsync(CancellationToken.None);
+        await RestartCaptureAsync();
         Logger.LogInformation("🟢 {SourceName}: capture pipeline recreated after stall", Name);
       }
       catch (Exception ex)

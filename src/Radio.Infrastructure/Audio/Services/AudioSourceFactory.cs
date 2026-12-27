@@ -42,6 +42,8 @@ public class AudioSourceFactory : IAudioSourceFactory
   private readonly DeviceOptionsResolver? _deviceOptionsResolver;
   private readonly IOptionsMonitor<FingerprintingOptions>? _fingerprintingOptions;
   private readonly Func<IAudioSource?>? _getActiveSource;
+  private readonly ISpotifyPlayer? _spotifyPlayer;
+  private readonly IOptionsMonitor<SpotifyOptions>? _spotifyOptions;
 
   public AudioSourceFactory(
     ILogger<AudioSourceFactory> logger,
@@ -63,7 +65,9 @@ public class AudioSourceFactory : IAudioSourceFactory
     IAlbumArtCacheService? albumArtCache = null,
     DeviceOptionsResolver? deviceOptionsResolver = null,
     IOptionsMonitor<FingerprintingOptions>? fingerprintingOptions = null,
-    Func<IAudioSource?>? getActiveSource = null)
+    Func<IAudioSource?>? getActiveSource = null,
+    ISpotifyPlayer? spotifyPlayer = null,
+    IOptionsMonitor<SpotifyOptions>? spotifyOptions = null)
   {
     _logger = logger;
     _loggerFactory = loggerFactory;
@@ -85,6 +89,8 @@ public class AudioSourceFactory : IAudioSourceFactory
     _deviceOptionsResolver = deviceOptionsResolver;
     _fingerprintingOptions = fingerprintingOptions;
     _getActiveSource = getActiveSource;
+    _spotifyPlayer = spotifyPlayer;
+    _spotifyOptions = spotifyOptions;
   }
 
   /// <summary>
@@ -113,6 +119,7 @@ public class AudioSourceFactory : IAudioSourceFactory
       AudioSourceType.GenericUSB => CreateGenericUSBSource(),
       AudioSourceType.Bluetooth => CreateBluetoothSource(),
       AudioSourceType.TestTone => CreateTestToneSource(),
+      AudioSourceType.Spotify => CreateSpotifySource(),
       _ => throw new ArgumentOutOfRangeException(nameof(sourceType), sourceType, "Unsupported source type")
     };
   }
@@ -220,6 +227,23 @@ public class AudioSourceFactory : IAudioSourceFactory
       _deviceManager,
       resolvedUSBPort,
       _identificationService,
+      _playbackService,
+      _getActiveSource);
+  }
+
+  private IAudioSource CreateSpotifySource()
+  {
+    if (_spotifyPlayer == null || _spotifyOptions?.CurrentValue is not { Enabled: true } options)
+    {
+      throw new InvalidOperationException("Spotify is turned off. Set Spotify:Enabled; see docs/SPOTIFY.md.");
+    }
+
+    return new SpotifyAudioSource(
+      _loggerFactory.CreateLogger<SpotifyAudioSource>(),
+      _deviceManager,
+      _spotifyPlayer,
+      options.CaptureDevice,
+      _metricsCollector,
       _playbackService,
       _getActiveSource);
   }

@@ -1,0 +1,22 @@
+@inject NavigationManager Navigation
+
+@* A link to Spotify, which its guidelines ask for wherever its content is shown. On the console's own
+   screen it is plain content instead: the kiosk has no tabs and no way back, so a link would strand it. *@
+@if (Href is not null && !IsConsole(Navigation.BaseUri))
+{
+  <a class="@Class" href="@Href" target="_blank" rel="noopener noreferrer" title="@Title">@ChildContent</a>
+}
+else
+{
+  <span class="@Class" title="@Title">@ChildContent</span>
+}
+
+@code {
+  [Parameter] public string? Href { get; set; }
+  [Parameter] public string? Class { get; set; }
+  [Parameter] public string? Title { get; set; }
+  [Parameter] public RenderFragment? ChildContent { get; set; }
+
+  /// <summary>The kiosk opens the page by loopback address; every other browser uses the console's name.</summary>
+  internal static bool IsConsole(string baseUri) => new Uri(baseUri).IsLoopback;
+}
