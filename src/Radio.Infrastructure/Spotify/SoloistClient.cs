@@ -17,6 +17,7 @@ namespace Radio.Infrastructure.Spotify;
 /// </summary>
 public sealed class SoloistClient : BackgroundService, ISpotifyPlayer
 {
+  private static readonly TimeSpan LeaveTimeout = TimeSpan.FromSeconds(1.5);
   private static readonly TimeSpan CommandTimeout = TimeSpan.FromSeconds(5);
   private static readonly TimeSpan MaxRetryDelay = TimeSpan.FromSeconds(30);
   private const int MaxMessageBytes = 4 * 1024 * 1024;
@@ -109,6 +110,31 @@ public sealed class SoloistClient : BackgroundService, ISpotifyPlayer
       : null;
 
   /// <inheritdoc/>
+  /// <remarks>Pauses first: once this service is gone nothing captures the player, and it would play on unheard.</remarks>
+  public override async Task StopAsync(CancellationToken cancellationToken)
+  {
+    await PauseBeforeLeavingAsync();
+    await base.StopAsync(cancellationToken);
+  }
+
+  private async Task PauseBeforeLeavingAsync()
+  {
+    if (!State.IsPlaying)
+    {
+      return;
+    }
+
+    try
+    {
+      await PauseAsync(CancellationToken.None).WaitAsync(LeaveTimeout);
+    }
+    catch (Exception ex) when (ex is SpotifyPlayerException or TimeoutException)
+    {
+      _logger.LogWarning("Spotify did not pause before disconnecting: {Reason}", ex.Message);
+    }
+  }
+
+  /// <inheritdoc/>
   protected override async Task ExecuteAsync(CancellationToken stoppingToken)
   {
     using var optionsChanged = new SemaphoreSlim(0, 1);
@@ -175,16 +201,22 @@ public sealed class SoloistClient : BackgroundService, ISpotifyPlayer
     {
       if (!o.Enabled || ParsePlayerUrl(o.PlayerUrl) != url)
       {
-        try
-        {
-          disabled.Cancel();
-        }
-        catch (ObjectDisposedException)
-        {
-          // The connection ended first.
-        }
+        _ = LeaveAsync();
       }
     });
+
+    async Task LeaveAsync()
+    {
+      await PauseBeforeLeavingAsync();
+      try
+      {
+        disabled.Cancel();
+      }
+      catch (ObjectDisposedException)
+      {
+        // The connection ended first.
+      }
+    }
 
     var established = false;
     try
@@ -201,7 +233,7 @@ public sealed class SoloistClient : BackgroundService, ISpotifyPlayer
       Update(s => s with { IsConnected = true });
       await ReceiveAsync(socket, disabled.Token);
     }
-    catch (Exception ex) when (ex is WebSocketException or IOException or OperationCanceledException or InvalidDataException)
+    catch (Exception ex) when (ex is WebSocketException or IOException or OperationCanceledException or InvalidDataException or SpotifyPlayerException)
     {
       stoppingToken.ThrowIfCancellationRequested();
       _logger.LogDebug(ex, "Spotify player connection ended");

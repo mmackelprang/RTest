@@ -1,6 +1,7 @@
 using System.Net;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Moq;
 using Radio.Audio.SoundFlow;
 using Radio.Configuration.Abstractions;
@@ -20,6 +21,7 @@ public sealed class SpotifyConsoleTests : IAsyncLifetime
   private const string Song = "spotify:track:song";
 
   private readonly FakePlayer _player = new();
+  private readonly FakeTimeProvider _time = new(DateTimeOffset.UtcNow);
   private readonly Mock<ISpotifyLibrary> _library = new();
   private readonly Mock<IDuckingService> _ducking = new();
   private readonly Mock<IConfigurationManager> _configuration = new();
@@ -30,7 +32,7 @@ public sealed class SpotifyConsoleTests : IAsyncLifetime
 
   public SpotifyConsoleTests()
   {
-    _source = new SourceWithoutDevice(_player);
+    _source = new SourceWithoutDevice(_player, _time);
     var factory = new Mock<IAudioSourceFactory>();
     factory.Setup(f => f.CreateSource(AudioSourceType.Spotify)).Returns(_source);
     factory.Setup(f => f.CreateSource(AudioSourceType.Radio)).Returns(Radio().Object);
@@ -39,7 +41,7 @@ public sealed class SpotifyConsoleTests : IAsyncLifetime
     engine.Setup(e => e.IsReady).Returns(true);
     _manager = new AudioManager(NullLogger<AudioManager>.Instance, engine.Object, factory.Object, duckingService: _ducking.Object);
     _console = new SpotifyConsole(
-      NullLogger<SpotifyConsole>.Instance, _options, _player, _library.Object, () => _manager, _configuration.Object);
+      NullLogger<SpotifyConsole>.Instance, _options, _player, _library.Object, () => _manager, _configuration.Object, _time);
 
     // As the real player does: a command is answered, and then the state follows.
     _player.OnCommand = command =>
@@ -57,7 +59,13 @@ public sealed class SpotifyConsoleTests : IAsyncLifetime
     };
   }
 
-  public Task InitializeAsync() => _console.StartAsync(CancellationToken.None);
+  public async Task InitializeAsync()
+  {
+    await _console.StartAsync(CancellationToken.None);
+    // Connected some time ago.
+    _player.Report(_player.State with { Status = SpotifyPlaybackStatus.Idle });
+    _time.Advance(TimeSpan.FromMinutes(1));
+  }
 
   public async Task DisposeAsync()
   {
@@ -127,7 +135,10 @@ public sealed class SpotifyConsoleTests : IAsyncLifetime
     await _manager.GetOrCreateSourceAsync(AudioSourceType.Radio);
     _options.Set(new SpotifyOptions { Enabled = true, AutoSwitchOnPlay = !settingOff });
     _player.Report(settingOff ? _player.State with { Status = SpotifyPlaybackStatus.Idle } : SpotifyPlayerState.Disconnected);
-    _player.Report(_player.State with { IsConnected = true, IsLoggedIn = true, Status = SpotifyPlaybackStatus.Playing, Track = Item(Song) });
+    // As the real client reports a connection: first that it is there, then what it says.
+    _player.Report(_player.State with { IsConnected = true });
+    _player.Report(_player.State with { IsLoggedIn = true });
+    _player.Report(_player.State with { Status = SpotifyPlaybackStatus.Playing, Track = Item(Song) });
     await Task.Delay(150);
     Assert.Equal(AudioSourceType.Radio, _manager.ActiveSource!.Type);
   }
@@ -142,6 +153,77 @@ public sealed class SpotifyConsoleTests : IAsyncLifetime
     Assert.Equal("pause", _player.Commands[^1]);
     Assert.Equal(AudioSourceType.Radio, _manager.ActiveSource!.Type);
     Assert.InRange((DateTime.UtcNow - started).TotalSeconds, 0, 4);
+  }
+
+  [Fact]
+  public async Task LeavingBeforeTheStartIsReported_StillPauses_AndTheConsoleStaysWhereItIs()
+  {
+    _player.OnCommand = _ => Task.CompletedTask;
+    await _console.PlayAsync("spotify:playlist:p");
+    await _manager.GetOrCreateSourceAsync(AudioSourceType.Radio);
+    Assert.Equal("pause", _player.Commands[^1]);
+
+    // A start through Spotify's servers can overtake that pause.
+    _player.Report(_player.State with { Status = SpotifyPlaybackStatus.Playing, Track = Item(Song) });
+    await Eventually.True(() => _player.Commands.Count(c => c == "pause") == 2, "a second pause");
+    Assert.Equal(AudioSourceType.Radio, _manager.ActiveSource!.Type);
+  }
+
+  [Fact]
+  public async Task TurningOff_LeavesTheSource_BeforeTheSettingIsSaved()
+  {
+    await _console.PlayAsync(Song);
+    var pausedFirst = false;
+    _configuration.Setup(c => c.SetValueAsync(It.IsAny<string>(), "Spotify:Enabled", false, It.IsAny<CancellationToken>()))
+      .Callback(() => pausedFirst = _player.Commands[^1] == "pause").Returns(Task.CompletedTask);
+
+    await _console.TurnOffAsync();
+
+    Assert.True(pausedFirst);
+    Assert.Equal(AudioSourceType.Radio, _manager.ActiveSource!.Type);
+  }
+
+  [Fact]
+  public async Task AfterAStop_APhoneIsHeardAgain()
+  {
+    await _console.PlayAsync(Song);
+    await _source.StopAsync();
+    Assert.False(_source.IsCapturing);
+    _time.Advance(TimeSpan.FromMinutes(1));
+
+    _player.Report(_player.State with { Status = SpotifyPlaybackStatus.Playing });
+
+    await Eventually.True(() => _source.IsCapturing, "the capture");
+  }
+
+  [Fact]
+  public async Task PausingDuringAnAnnouncement_IsRemembered()
+  {
+    await _console.PlayAsync(Song);
+    Duck(true);
+    Assert.True(_source.IsPausedForAnnouncement);
+    await _source.PauseAsync();
+    Duck(false);
+    Assert.Equal(AudioSourceState.Paused, _source.State);
+    Assert.Equal([$"play {Song}", "pause"], _player.Commands);
+  }
+
+  [Fact]
+  public async Task AnAnnouncementRightAfterAStart_StillPauses()
+  {
+    _player.OnCommand = _ => Task.CompletedTask;
+    await _console.PlayAsync(Song);
+    Duck(true);
+    Assert.Equal("pause", _player.Commands[^1]);
+  }
+
+  [Fact]
+  public async Task ASourceWithoutItsDevice_LetsGoOfThePlayer()
+  {
+    var devices = new Mock<IAudioDeviceManager>();
+    var source = new SpotifyAudioSource(NullLogger<SpotifyAudioSource>.Instance, devices.Object, _player, "Spotify Capture");
+    await Assert.ThrowsAnyAsync<Exception>(() => source.InitializeAsync());
+    Assert.Equal(AudioSourceState.Disposed, source.State);
   }
 
   [Fact]
@@ -234,8 +316,8 @@ public sealed class SpotifyConsoleTests : IAsyncLifetime
     return radio;
   }
 
-  private sealed class SourceWithoutDevice(ISpotifyPlayer player)
-    : SpotifyAudioSource(NullLogger<SpotifyAudioSource>.Instance, Mock.Of<IAudioDeviceManager>(), player, "Spotify Capture")
+  private sealed class SourceWithoutDevice(ISpotifyPlayer player, TimeProvider time)
+    : SpotifyAudioSource(NullLogger<SpotifyAudioSource>.Instance, Mock.Of<IAudioDeviceManager>(), player, "Spotify Capture", timeProvider: time)
   {
     public override Task InitializeAsync(CancellationToken cancellationToken = default)
     {

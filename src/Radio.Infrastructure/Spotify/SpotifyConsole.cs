@@ -20,15 +20,24 @@ public sealed class SpotifyConsole : IHostedService
   /// <summary>Most stations that fit on the panel without paging.</summary>
   public const int MaxStations = 12;
 
+  /// <summary>How long after connecting a report describes what was already going on, not a new start.</summary>
+  internal static readonly TimeSpan SettleTime = TimeSpan.FromSeconds(2);
+
+  /// <summary>How long a start asked for here may take to be reported. Spotify's servers can be slow.</summary>
+  internal static readonly TimeSpan OwnStartTime = TimeSpan.FromSeconds(10);
+
   private readonly ILogger<SpotifyConsole> _logger;
   private readonly IOptionsMonitor<SpotifyOptions> _options;
   private readonly ISpotifyPlayer _player;
   private readonly ISpotifyLibrary _library;
   private readonly Func<IAudioManager> _audioManager;
   private readonly IConfigurationManager? _configuration;
+  private readonly TimeProvider _time;
   private readonly SemaphoreSlim _startLock = new(1, 1);
   private readonly SemaphoreSlim _stationLock = new(1, 1);
   private SpotifyPlayerState _previous = SpotifyPlayerState.Disconnected;
+  private long _connectedAtTicks;
+  private long _ownStartAtTicks;
 
   /// <summary>Creates the service. <paramref name="audioManager"/> is deferred: it is built lazily.</summary>
   public SpotifyConsole(
@@ -37,7 +46,8 @@ public sealed class SpotifyConsole : IHostedService
     ISpotifyPlayer player,
     ISpotifyLibrary library,
     Func<IAudioManager> audioManager,
-    IConfigurationManager? configuration = null)
+    IConfigurationManager? configuration = null,
+    TimeProvider? timeProvider = null)
   {
     _logger = logger;
     _options = options;
@@ -45,6 +55,7 @@ public sealed class SpotifyConsole : IHostedService
     _library = library;
     _audioManager = audioManager;
     _configuration = configuration;
+    _time = timeProvider ?? TimeProvider.System;
   }
 
   /// <inheritdoc/>
@@ -85,12 +96,12 @@ public sealed class SpotifyConsole : IHostedService
       SpotifyLibraryClient.SplitUri(contextUri);
     }
 
-
     await _startLock.WaitAsync(cancellationToken);
     try
     {
       EnsureReady();
       var source = await SelectSourceAsync(cancellationToken);
+      Interlocked.Exchange(ref _ownStartAtTicks, _time.GetUtcNow().UtcTicks);
       try
       {
         if (shuffle is { } wanted && wanted != _player.State.Shuffle)
@@ -123,9 +134,17 @@ public sealed class SpotifyConsole : IHostedService
 
           await _player.PlayAsync(uri, cancellationToken);
         }
+
+        source.NoteStart();
+        if (!ReferenceEquals(_audioManager().ActiveSource, source))
+        {
+          // Another source was chosen while Spotify was still getting ready.
+          await _player.PauseAsync(cancellationToken);
+        }
       }
       catch
       {
+        Interlocked.Exchange(ref _ownStartAtTicks, 0);
         source.SyncToPlayer();
         throw;
       }
@@ -175,6 +194,38 @@ public sealed class SpotifyConsole : IHostedService
     finally
     {
       _stationLock.Release();
+    }
+  }
+
+  /// <summary>Turns Spotify off, first stopping it and leaving its source while the player can still be told to.</summary>
+  public async Task TurnOffAsync(CancellationToken cancellationToken = default)
+  {
+    await _startLock.WaitAsync(cancellationToken);
+    try
+    {
+      var manager = _audioManager();
+      if (manager.ActiveSource is SpotifyAudioSource source)
+      {
+        try
+        {
+          await manager.GetOrCreateSourceAsync(AudioSourceType.Radio, switchToSource: true, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+          _logger.LogWarning(ex, "Could not go back to the radio while turning Spotify off");
+        }
+
+        if (ReferenceEquals(manager.ActiveSource, source))
+        {
+          await source.StopAsync(cancellationToken);
+        }
+      }
+
+      await SaveSettingAsync(nameof(SpotifyOptions.Enabled), false, cancellationToken);
+    }
+    finally
+    {
+      _startLock.Release();
     }
   }
 
@@ -241,15 +292,47 @@ public sealed class SpotifyConsole : IHostedService
   {
     var previous = Interlocked.Exchange(ref _previous, state);
 
-    // Only a start that is seen to happen. The first report after connecting is whatever was already going
-    // on, and taking the console over for that would undo the owner's last choice on every restart.
-    // Logging in is part of a start: the first time a phone picks the console, both arrive together.
-    if (!state.IsPlaying || previous.IsPlaying || !previous.IsConnected || !_options.CurrentValue.AutoSwitchOnPlay)
+    var now = _time.GetUtcNow().UtcTicks;
+    if (state.IsConnected && !previous.IsConnected)
+    {
+      Interlocked.Exchange(ref _connectedAtTicks, now);
+    }
+
+    if (!state.IsPlaying || previous.IsPlaying)
+    {
+      return;
+    }
+
+    if (now - Interlocked.Exchange(ref _ownStartAtTicks, 0) < OwnStartTime.Ticks)
+    {
+      _ = Task.Run(DropOwnStartIfLeftAsync);
+      return;
+    }
+
+    // Only a start that is seen to happen. Soloist's first report after connecting is whatever was already
+    // going on, and taking the console over for that would undo the owner's last choice on every restart.
+    if (now - Interlocked.Read(ref _connectedAtTicks) < SettleTime.Ticks || !_options.CurrentValue.AutoSwitchOnPlay)
     {
       return;
     }
 
     _ = Task.Run(FollowPhoneAsync);
+  }
+
+  /// <summary>A start asked for here has arrived. If the user has moved on since, it must not play on unheard.</summary>
+  private async Task DropOwnStartIfLeftAsync()
+  {
+    try
+    {
+      if (_audioManager().ActiveSource?.Type != AudioSourceType.Spotify)
+      {
+        await _player.PauseAsync();
+      }
+    }
+    catch (Exception ex)
+    {
+      _logger.LogWarning("Spotify did not pause after its source was left: {Reason}", ex.Message);
+    }
   }
 
   private async Task FollowPhoneAsync()
@@ -264,7 +347,15 @@ public sealed class SpotifyConsole : IHostedService
 
       try
       {
-        if (_audioManager().ActiveSource?.Type != AudioSourceType.Spotify && _player.State.IsPlaying)
+        var manager = _audioManager();
+        if (manager.GetCachedSource(AudioSourceType.Spotify) is SpotifyAudioSource left && _time.GetUtcNow() - left.LeftAt < SettleTime)
+        {
+          // Perhaps the tail of a start from just before leaving, with the pause right behind it.
+          await Task.Delay(TimeSpan.FromSeconds(1), _time);
+        }
+
+        // Spotify selected but stopped counts as not selected: nothing is capturing it.
+        if (manager.ActiveSource is not SpotifyAudioSource { IsCapturing: true } && _player.State.IsPlaying)
         {
           _logger.LogInformation("Playback was started from a Spotify app; selecting the Spotify source");
           await SelectSourceAsync(CancellationToken.None);

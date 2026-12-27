@@ -29,6 +29,10 @@ public class SpotifyAudioSource : USBAudioSourceBase, IPausesForAnnouncements
   // Long enough for the local player to answer, short enough not to be felt when switching source.
   private static readonly TimeSpan LeaveTimeout = TimeSpan.FromSeconds(1.5);
 
+  // The player reports a start a little after accepting it. Until then its state still says "not playing",
+  // and must not be taken to mean there is nothing to pause.
+  private static readonly TimeSpan StartGrace = TimeSpan.FromSeconds(3);
+
   private readonly ISpotifyPlayer _player;
   private readonly string _captureDevice;
   private readonly TimeProvider _time;
@@ -36,6 +40,8 @@ public class SpotifyAudioSource : USBAudioSourceBase, IPausesForAnnouncements
   private volatile bool _capturing;
   private volatile bool _pausedForAnnouncement;
   private volatile bool _skipResumeOnce;
+  private long _startedAtTicks;
+  private long _leftAtTicks;
   private IReadOnlyDictionary<string, object> _metadata = Describe(SpotifyPlayerState.Disconnected);
 
   /// <summary>Creates the source.</summary>
@@ -103,6 +109,24 @@ public class SpotifyAudioSource : USBAudioSourceBase, IPausesForAnnouncements
   /// <summary>Whether the capture is running, i.e. this source has been started and not stopped since.</summary>
   public bool IsCapturing => _capturing;
 
+  /// <summary>When the capture last ended; the default value if it never has.</summary>
+  public DateTimeOffset LeftAt => new(Interlocked.Read(ref _leftAtTicks), TimeSpan.Zero);
+
+  /// <inheritdoc/>
+  public bool IsPausedForAnnouncement => _pausedForAnnouncement;
+
+  private bool IsPlayingOrStarting =>
+    _player.State.IsPlaying || _time.GetUtcNow().UtcTicks - Interlocked.Read(ref _startedAtTicks) < StartGrace.Ticks;
+
+  /// <summary>Notes that the player has just been told to play, before it says that it is.</summary>
+  public void NoteStart() => Interlocked.Exchange(ref _startedAtTicks, _time.GetUtcNow().UtcTicks);
+
+  private async Task StartPlayerAsync(CancellationToken cancellationToken)
+  {
+    await _player.PlayAsync(cancellationToken: cancellationToken);
+    NoteStart();
+  }
+
   /// <summary>
   /// Makes the next start leave the player alone, because the caller is about to tell it what to play and
   /// resuming first would sound a moment of the previous track.
@@ -110,8 +134,32 @@ public class SpotifyAudioSource : USBAudioSourceBase, IPausesForAnnouncements
   public void SkipResumeOnNextStart() => _skipResumeOnce = true;
 
   /// <inheritdoc/>
-  public override Task InitializeAsync(CancellationToken cancellationToken = default) =>
-    InitializeUSBCaptureAsync(_captureDevice, cancellationToken);
+  public override async Task InitializeAsync(CancellationToken cancellationToken = default)
+  {
+    try
+    {
+      await InitializeUSBCaptureAsync(_captureDevice, cancellationToken);
+    }
+    catch
+    {
+      // Nobody keeps a source that failed here, but the player, which outlives it, would.
+      await DisposeAsync();
+      throw;
+    }
+  }
+
+  /// <inheritdoc/>
+  /// <remarks>While an announcement holds the music, the state is already Paused; pausing then means "leave it so".</remarks>
+  public override Task PauseAsync(CancellationToken cancellationToken = default)
+  {
+    if (_pausedForAnnouncement)
+    {
+      _pausedForAnnouncement = false;
+      return Task.CompletedTask;
+    }
+
+    return base.PauseAsync(cancellationToken);
+  }
 
   /// <inheritdoc/>
   public override Task NextAsync(CancellationToken cancellationToken = default) => _player.NextAsync(cancellationToken);
@@ -162,7 +210,7 @@ public class SpotifyAudioSource : USBAudioSourceBase, IPausesForAnnouncements
 
     try
     {
-      await _player.PlayAsync(cancellationToken: cancellationToken);
+      await StartPlayerAsync(cancellationToken);
     }
     catch (SpotifyPlayerException ex)
     {
@@ -199,11 +247,12 @@ public class SpotifyAudioSource : USBAudioSourceBase, IPausesForAnnouncements
   protected override Task PauseCoreAsync(CancellationToken cancellationToken)
   {
     _pausedForAnnouncement = false;
+    Interlocked.Exchange(ref _startedAtTicks, 0);
     return _player.PauseAsync(cancellationToken);
   }
 
   /// <inheritdoc/>
-  protected override Task ResumeCoreAsync(CancellationToken cancellationToken) => _player.PlayAsync(cancellationToken: cancellationToken);
+  protected override Task ResumeCoreAsync(CancellationToken cancellationToken) => StartPlayerAsync(cancellationToken);
 
   /// <inheritdoc/>
   protected override async Task StopCoreAsync(CancellationToken cancellationToken)
@@ -212,8 +261,14 @@ public class SpotifyAudioSource : USBAudioSourceBase, IPausesForAnnouncements
     var wasCapturing = _capturing;
     _capturing = false;
 
-    if (wasCapturing && _player.State.IsPlaying)
+    if (wasCapturing)
     {
+      Interlocked.Exchange(ref _leftAtTicks, _time.GetUtcNow().UtcTicks);
+    }
+
+    if (wasCapturing && _player.State.IsConnected && IsPlayingOrStarting)
+    {
+      Interlocked.Exchange(ref _startedAtTicks, 0);
       try
       {
         await _player.PauseAsync(cancellationToken).WaitAsync(LeaveTimeout, cancellationToken);
@@ -234,7 +289,7 @@ public class SpotifyAudioSource : USBAudioSourceBase, IPausesForAnnouncements
     await _announcementLock.WaitAsync();
     try
     {
-      if (_capturing && !_pausedForAnnouncement && _player.State.IsPlaying)
+      if (_capturing && !_pausedForAnnouncement && IsPlayingOrStarting)
       {
         _pausedForAnnouncement = true;
         await _player.PauseAsync();
@@ -259,7 +314,7 @@ public class SpotifyAudioSource : USBAudioSourceBase, IPausesForAnnouncements
       if (_pausedForAnnouncement)
       {
         _pausedForAnnouncement = false;
-        await _player.PlayAsync();
+        await StartPlayerAsync(CancellationToken.None);
       }
     }
     catch (Exception ex)

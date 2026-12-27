@@ -122,6 +122,28 @@ public sealed class SoloistClientTests : IAsyncLifetime
     await Eventually.True(() => _client.State is { IsConnected: true, Track: null }, "a new connection");
   }
 
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public async Task GoingAway_PausesWhatIsPlaying(bool turnedOff)
+  {
+    await ConnectAsync();
+    await _soloist.SendAsync(PlaybackState);
+    await Eventually.True(() => _client.State.IsPlaying, "playing");
+
+    if (turnedOff)
+    {
+      _options.Set(new SpotifyOptions { Enabled = false, PlayerUrl = _soloist.Url });
+    }
+    else
+    {
+      await _client.StopAsync(CancellationToken.None);
+    }
+
+    await Eventually.True(() => !_client.State.IsConnected, "the disconnect");
+    Assert.Equal("pause", _soloist.Commands.Last());
+  }
+
   [Fact]
   public async Task TurningSpotifyOff_Disconnects()
   {

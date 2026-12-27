@@ -82,7 +82,9 @@ public class SpotifyController : ControllerBase
 
       if (request.Enabled is { } enabled)
       {
-        await _console.SaveSettingAsync(nameof(SpotifyOptions.Enabled), enabled, cancellationToken);
+        await (enabled
+          ? _console.SaveSettingAsync(nameof(SpotifyOptions.Enabled), true, cancellationToken)
+          : _console.TurnOffAsync(cancellationToken));
       }
     });
 

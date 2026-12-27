@@ -135,7 +135,7 @@ public sealed class SpotifyLibraryClient : ISpotifyLibrary, IDisposable
         ["redirect_uri"] = signIn.RedirectUri,
         ["client_id"] = signIn.ClientId,
         ["code_verifier"] = signIn.Verifier
-      }, cancellationToken);
+      });
     }
     finally
     {
@@ -412,7 +412,7 @@ public sealed class SpotifyLibraryClient : ISpotifyLibrary, IDisposable
         ["grant_type"] = "refresh_token",
         ["refresh_token"] = refreshToken,
         ["client_id"] = _options.CurrentValue.ClientId.Trim()
-      }, cancellationToken);
+      });
     }
     finally
     {
@@ -436,9 +436,13 @@ public sealed class SpotifyLibraryClient : ISpotifyLibrary, IDisposable
     }
   }
 
-  /// <summary>Asks for tokens and stores them. The caller holds <see cref="_tokenLock"/>.</summary>
-  private async Task<string> RequestTokenAsync(Dictionary<string, string> form, CancellationToken cancellationToken)
+  /// <summary>
+  /// Asks for tokens and stores them. The caller holds <see cref="_tokenLock"/>. Not cancellable: Spotify may
+  /// replace the refresh token as it answers, and giving up before storing the new one would lose the sign-in.
+  /// </summary>
+  private async Task<string> RequestTokenAsync(Dictionary<string, string> form)
   {
+    var cancellationToken = CancellationToken.None;
     using var request = new HttpRequestMessage(HttpMethod.Post, TokenUrl) { Content = new FormUrlEncodedContent(form) };
     using var response = await ExchangeAsync(request, cancellationToken);
     var body = await ReadBodyAsync(response, cancellationToken);

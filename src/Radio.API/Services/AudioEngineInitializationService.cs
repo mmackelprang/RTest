@@ -1723,7 +1723,16 @@ public class AudioEngineInitializationService : IHostedService, ICastReconnectCo
         return;
       }
 
-      var activated = await _audioManager.GetOrCreateSourceAsync(sourceType, switchToSource: true, cancellationToken);
+      IAudioSource? activated = null;
+      try
+      {
+        activated = await _audioManager.GetOrCreateSourceAsync(sourceType, switchToSource: true, cancellationToken);
+      }
+      catch (Exception ex) when (sourceType == AudioSourceType.Spotify && ex is not OperationCanceledException)
+      {
+        _logger.LogWarning(ex, "Spotify could not be started");
+      }
+
       if (activated is null && sourceType == AudioSourceType.Spotify)
       {
         // Spotify is optional and may have been turned off, or its audio device removed, since it was last used.
