@@ -325,6 +325,39 @@ public class SongRadioTests : TestContext
   }
 
   [Fact]
+  public async Task ASlowAnswerFromSpotify_HoldsUpNeitherTheHub_NorTheSongInThePlayer()
+  {
+    SpotifyItem first = Song("a", "Faith", "George Michael"), second = Song("b", "Shattered", "The Rolling Stones");
+    _api.Get("/api/spotify/library/History", new SpotifyItemPage([], 0, null));
+    Player(first);
+    var hub = Services.GetRequiredService<AudioStateHubService>();
+    var cut = RenderComponent<SpotifyHistory>();
+    cut.WaitForAssertion(() => cut.FindAll(".sp-row").Should().HaveCount(1));
+
+    var release = _api.Hold(HttpMethod.Get, "/api/spotify/library/History");
+    var reads = Count("/api/spotify/library/History");
+    Player(second);
+    _api.Get("/api/spotify/library/History", new SpotifyItemPage([first], 1, null));
+    try
+    {
+      // The hub awaits its subscribers in turn, so a handler that waited here would delay every other page's events.
+      await HubEventFire.FireAsync<NowPlayingDto?>(hub, "NowPlayingChanged", null).WaitAsync(TimeSpan.FromSeconds(5));
+
+      Eventually(() => Count("/api/spotify/library/History") == reads + 1);
+      cut.FindAll(".sp-row-title").Select(t => t.TextContent).Should().Equal("Shattered");
+      cut.Find("[aria-label='Song radio from Shattered']").Click();
+      Eventually(() => LastPlayed is not null);
+      LastPlayed.Should().Contain("spotify:track:b");
+    }
+    finally
+    {
+      release.SetResult();
+    }
+
+    cut.WaitForAssertion(() => cut.FindAll(".sp-row-title").Select(t => t.TextContent).Should().Equal("Shattered", "Faith"));
+  }
+
+  [Fact]
   public void SpotifysOwnList_SaysWhyItIsEmpty()
   {
     _api.Get("/api/spotify/library/History", new SpotifyItemPage([], 0, null));

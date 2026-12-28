@@ -42,9 +42,10 @@
   {
     @if (_offset == 0)
     {
-      @if (_current is not null)
+      @if (_current is { } current)
       {
-        <SpotifyRow Item="_current" IsCurrent="true" Note="@(_isPlaying ? "Playing now" : "Paused")" OnRadio="() => PlayAsync(_current)" />
+        @* The local, not the field: a tap must play the song the row shows. *@
+        <SpotifyRow Item="current" IsCurrent="true" Note="@(_isPlaying ? "Playing now" : "Paused")" OnRadio="() => PlayAsync(current)" />
       }
       <p class="sp-history-note">Spotify adds a song once it has played to the end. Skipped songs aren't listed.</p>
     }
@@ -70,6 +71,7 @@
   private readonly CancellationTokenSource _gone = new();
   private SpotifyItemPage? _page;
   private int _offset;
+  private int _reads;
   private string? _error;
   private bool _signInNeeded;
   private bool _starting;
@@ -103,6 +105,7 @@
         await InvokeAsync(async () =>
         {
           await ReadPlayerAsync();
+          StateHasChanged();
           await ReadAsync();
           StateHasChanged();
         });
@@ -120,18 +123,25 @@
   {
     var (current, isPlaying) = (_current, _isPlaying);
     await ReadPlayerAsync();
-    if (current?.Uri != _current?.Uri)
+    var isNewSong = current?.Uri != _current?.Uri;
+    if (isNewSong || isPlaying != _isPlaying)
     {
-      // The song before this one may have just been added.
-      await ReadAsync();
-    }
-    else if (isPlaying == _isPlaying)
-    {
-      return;
+      StateHasChanged();
     }
 
-    StateHasChanged();
+    if (isNewSong)
+    {
+      // The song before this one may have just been added. Not awaited: the hub waits for this handler before it
+      // passes on the next event to any open page, and this read goes out to Spotify.
+      _ = ReadAndShowAsync();
+    }
   });
+
+  private async Task ReadAndShowAsync()
+  {
+    await ReadAsync();
+    StateHasChanged();
+  }
 
   private async Task ReadPlayerAsync()
   {
@@ -151,11 +161,12 @@
 
   private async Task ReadAsync()
   {
-    var offset = _offset;
+    var read = ++_reads;
     try
     {
-      var result = await Spotify.GetListAsync(SpotifyList.History, offset, _gone.Token);
-      if (offset != _offset)
+      var result = await Spotify.GetListAsync(SpotifyList.History, _offset, _gone.Token);
+      // Only the newest read counts: it may be for another page, or a later answer for this one.
+      if (read != _reads)
       {
         return;
       }
