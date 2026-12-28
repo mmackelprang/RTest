@@ -59,6 +59,24 @@ public class SpotifyBrowserTests : TestContext
     _api.Requests.Should().NotContain(r => r.Path.Contains("library"));
   }
 
+  [Fact]
+  public void SearchWithoutASignIn_KeepsThePrompt_AndShowsTheBoxOnceSignedIn()
+  {
+    _api.Get("/api/spotify/status", new SpotifyStatusDto { Enabled = true });
+    var page = RenderComponent<SpotifyBrowser>();
+    page.WaitForElement(".sp-empty a");
+
+    void ChooseSearch() => page.FindAll(".centre-stats-chip").Single(b => b.TextContent == "Search").Click();
+    ChooseSearch();
+    page.WaitForAssertion(() => page.Find(".sp-empty a").GetAttribute("href").Should().Be("/spotify"));
+    page.FindAll(".sp-search").Should().BeEmpty();
+
+    SignedIn();
+    ChooseSearch();
+    page.WaitForElement(".sp-search input");
+    page.FindAll(".sp-empty a").Should().BeEmpty();
+  }
+
   [Theory]
   [InlineData(false)]
   [InlineData(true)]

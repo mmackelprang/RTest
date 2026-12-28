@@ -44,6 +44,7 @@ public class AudioSourceFactory : IAudioSourceFactory
   private readonly Func<IAudioSource?>? _getActiveSource;
   private readonly ISpotifyPlayer? _spotifyPlayer;
   private readonly IOptionsMonitor<SpotifyOptions>? _spotifyOptions;
+  private readonly IDuckingService? _duckingService;
 
   public AudioSourceFactory(
     ILogger<AudioSourceFactory> logger,
@@ -67,7 +68,8 @@ public class AudioSourceFactory : IAudioSourceFactory
     IOptionsMonitor<FingerprintingOptions>? fingerprintingOptions = null,
     Func<IAudioSource?>? getActiveSource = null,
     ISpotifyPlayer? spotifyPlayer = null,
-    IOptionsMonitor<SpotifyOptions>? spotifyOptions = null)
+    IOptionsMonitor<SpotifyOptions>? spotifyOptions = null,
+    IDuckingService? duckingService = null)
   {
     _logger = logger;
     _loggerFactory = loggerFactory;
@@ -91,6 +93,7 @@ public class AudioSourceFactory : IAudioSourceFactory
     _getActiveSource = getActiveSource;
     _spotifyPlayer = spotifyPlayer;
     _spotifyOptions = spotifyOptions;
+    _duckingService = duckingService;
   }
 
   /// <summary>
@@ -245,7 +248,8 @@ public class AudioSourceFactory : IAudioSourceFactory
       options.CaptureDevice,
       _metricsCollector,
       _playbackService,
-      _getActiveSource);
+      _getActiveSource,
+      isAnnouncing: () => _duckingService is { IsDucking: true });
   }
 
   private IAudioSource CreateTestToneSource()

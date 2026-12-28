@@ -511,7 +511,9 @@
 
     // Suppress the default placeholder so we don't render a faded
     // "default-album-art.png" at the centre of an otherwise minimal screen.
+    // Spotify's artwork may not be dimmed (docs/SPOTIFY.md), so this screen leaves it out.
     if (!string.IsNullOrEmpty(dto.AlbumArtUrl)
+        && !SourceTypeHelper.IsSpotify(dto.SourceType)
         && !dto.AlbumArtUrl.Contains("default-album-art", StringComparison.OrdinalIgnoreCase))
     {
       _albumArtUrl = dto.AlbumArtUrl;

@@ -88,12 +88,12 @@ changing the code**, since the account depends on them.
 
 | Rule | How the console keeps it | Where |
 |---|---|---|
-| Never play it mixed with other audio | Pauses for announcements instead of fading under them | `IPausesForAnnouncements`, `AudioManager` |
+| Never play it mixed with other audio | Pauses for announcements instead of fading under them; what is started during one waits for its end | `IPausesForAnnouncements`, `AudioManager`, `SpotifyAudioSource` |
 | Don't analyze it | No song recognition | `SoundFlowAudioTap` |
-| Don't copy it | Diagnostic recording refuses | `DiagnosticCaptureService` |
+| Don't copy it | Diagnostic recording refuses, and drops everything if Spotify becomes the source part-way | `DiagnosticCaptureService` |
 | Don't pass the stream on | `/stream/audio` is silent, except to the Cast speaker in use | `SpotifyStreamGuard` |
 | Don't keep Spotify's data | No play history; stations store only a track address | `PlayHistoryTracker`, `SpotifyOptions.Stations` |
-| Show artwork whole and unaltered, with Spotify's logo | Own now-playing layout, no blurred background | `Components/Shared/Spotify` |
+| Show artwork whole and unaltered, with Spotify's logo | Own now-playing layout, no blurred background. The sleep screen and the strip at the foot of other pages leave the artwork out | `Components/Shared/Spotify`, `Sleep.razor`, `NowPlayingDock.razor` |
 | Link names back to Spotify | On a computer. **Not on the console's own screen**, where a link would leave the kiosk with no way back | `SpotifyLink` |
 | Don't copy Spotify's look | The console's own design | `spotify.css` |
 | Don't redistribute the player | Downloaded from Spotify at set-up; never commit it | `soloist-update` |

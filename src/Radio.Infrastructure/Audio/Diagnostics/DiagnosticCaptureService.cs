@@ -40,13 +40,19 @@ public class DiagnosticCaptureService
   }
 
   /// <summary>Spotify's terms do not allow its audio to be recorded, not even for diagnostics.</summary>
-  private void ThrowIfSpotify()
+  internal void ThrowIfSpotify(IEnumerable<CaptureSession>? sessions = null)
   {
-    if (_audioManager?.ActiveSource?.Type == AudioSourceType.Spotify)
+    if (IsSpotifyActive() || sessions?.Any(s => s.Refused) == true)
     {
       throw new InvalidOperationException("Audio can't be captured while Spotify is the source. Choose another source first.");
     }
   }
+
+  private bool IsSpotifyActive() => _audioManager?.ActiveSource?.Type == AudioSourceType.Spotify;
+
+  /// <summary>A session that stops, and drops what it has, at the first audio to arrive while Spotify is the source.</summary>
+  internal CaptureSession CreateSession(string stage, int durationSeconds) =>
+    new(stage, durationSeconds, DefaultSampleRate, DefaultChannels, IsSpotifyActive);
 
   /// <summary>Whether a capture is currently in progress.</summary>
   public bool IsCapturing { get { lock (_captureLock) { return _activeCts != null; } } }
@@ -89,9 +95,9 @@ public class DiagnosticCaptureService
     // Create capture sessions for each pipeline stage
     var sessions = new Dictionary<string, CaptureSession>
     {
-      ["generator-input"] = new("generator-input", durationSeconds, DefaultSampleRate, DefaultChannels),
-      ["generator-output"] = new("generator-output", durationSeconds, DefaultSampleRate, DefaultChannels),
-      ["post-modifiers"] = new("post-modifiers", durationSeconds, DefaultSampleRate, DefaultChannels)
+      ["generator-input"] = CreateSession("generator-input", durationSeconds),
+      ["generator-output"] = CreateSession("generator-output", durationSeconds),
+      ["post-modifiers"] = CreateSession("post-modifiers", durationSeconds)
     };
 
     // Create a tap modifier for post-modifier capture
@@ -160,8 +166,8 @@ public class DiagnosticCaptureService
         sfEngine2.RemoveDiagnosticModifier(postModifierTap);
       }
 
-      // The source may have changed while recording; nothing is written if it did.
-      ThrowIfSpotify();
+      // Nothing is written if Spotify is the source now, or was when any of this audio arrived.
+      ThrowIfSpotify(sessions.Values);
 
       // Write WAV files
       var stageFiles = new Dictionary<string, string>();

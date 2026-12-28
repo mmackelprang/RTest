@@ -36,6 +36,7 @@ public class SpotifyAudioSource : USBAudioSourceBase, IPausesForAnnouncements
   private readonly ISpotifyPlayer _player;
   private readonly string _captureDevice;
   private readonly TimeProvider _time;
+  private readonly Func<bool> _isAnnouncing;
   private readonly SemaphoreSlim _announcementLock = new(1, 1);
   private volatile bool _capturing;
   private volatile bool _pausedForAnnouncement;
@@ -53,12 +54,14 @@ public class SpotifyAudioSource : USBAudioSourceBase, IPausesForAnnouncements
     IMetricsCollector? metricsCollector = null,
     SoundFlowPlaybackService? playbackService = null,
     Func<IAudioSource?>? getActiveSource = null,
-    TimeProvider? timeProvider = null)
+    TimeProvider? timeProvider = null,
+    Func<bool>? isAnnouncing = null)
     : base(logger, deviceManager, identificationService: null, metricsCollector, playbackService, getActiveSource)
   {
     _player = player;
     _captureDevice = captureDevice;
     _time = timeProvider ?? TimeProvider.System;
+    _isAnnouncing = isAnnouncing ?? (() => false);
     _metadata = Describe(player.State);
     _player.StateChanged += OnPlayerStateChanged;
   }
@@ -155,6 +158,7 @@ public class SpotifyAudioSource : USBAudioSourceBase, IPausesForAnnouncements
     if (_pausedForAnnouncement)
     {
       _pausedForAnnouncement = false;
+      Interlocked.Exchange(ref _startedAtTicks, 0);
       return Task.CompletedTask;
     }
 
@@ -289,9 +293,11 @@ public class SpotifyAudioSource : USBAudioSourceBase, IPausesForAnnouncements
     await _announcementLock.WaitAsync();
     try
     {
-      if (_capturing && !_pausedForAnnouncement && IsPlayingOrStarting)
+      // Also when it is already held: something may have started the player again since.
+      if (_capturing && IsPlayingOrStarting)
       {
         _pausedForAnnouncement = true;
+        Interlocked.Exchange(ref _startedAtTicks, 0);
         await _player.PauseAsync();
       }
     }
@@ -355,6 +361,25 @@ public class SpotifyAudioSource : USBAudioSourceBase, IPausesForAnnouncements
       SpotifyPlaybackStatus.Paused => AudioSourceState.Paused,
       _ => AudioSourceState.Stopped
     };
+
+    if (state.IsPlaying && _isAnnouncing())
+    {
+      _ = HoldForAnnouncementAsync();
+    }
+  }
+
+  /// <summary>
+  /// Holds playback that began while an announcement was already speaking, whoever started it: the panel,
+  /// the Play button or a phone. AudioManager pauses only when an announcement begins or the source changes.
+  /// </summary>
+  private async Task HoldForAnnouncementAsync()
+  {
+    await PauseForAnnouncementAsync();
+    if (!_isAnnouncing())
+    {
+      // It ended meanwhile, so AudioManager's resume may have come before this pause.
+      await ResumeAfterAnnouncementAsync();
+    }
   }
 
   private static Dictionary<string, object> Describe(SpotifyPlayerState state)

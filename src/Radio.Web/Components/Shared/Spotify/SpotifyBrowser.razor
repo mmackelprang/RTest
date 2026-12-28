@@ -143,15 +143,26 @@
   protected override async Task OnInitializedAsync()
   {
     Hub.NowPlayingChanged += OnNowPlayingChangedAsync;
-    var status = await Spotify.GetStatusAsync();
-    if (status.Value is { SignedIn: false })
+    if (await IsSignInMissingAsync())
     {
-      _error = "Sign in to Spotify to search it and see your playlists.";
-      _signInNeeded = true;
       return;
     }
 
     await Task.WhenAll(LoadAsync(), ReadCurrentAsync());
+  }
+
+  /// <summary>Asks whether anyone is signed in, and shows the prompt if not.</summary>
+  private async Task<bool> IsSignInMissingAsync(CancellationToken ct = default)
+  {
+    var status = await Spotify.GetStatusAsync(ct);
+    ct.ThrowIfCancellationRequested();
+    _signInNeeded = status.Value is { SignedIn: false };
+    if (_signInNeeded)
+    {
+      _error = "Sign in to Spotify to search it and see your playlists.";
+    }
+
+    return _signInNeeded;
   }
 
   private async Task ShowAsync(View view)
@@ -221,7 +232,12 @@
 
             break;
           case View.Search:
-            await SearchAsync(ct);
+            // An empty search asks Spotify nothing, so it would not notice a missing sign-in by itself.
+            if (!_signInNeeded || !await IsSignInMissingAsync(ct))
+            {
+              await SearchAsync(ct);
+            }
+
             break;
           case View.Stations:
             _stations = Take(await Spotify.GetStationsAsync(ct), ct) ?? [];

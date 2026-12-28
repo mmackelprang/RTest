@@ -96,6 +96,7 @@
   private string _rawTitle = string.Empty;
   private string? _albumArtUrl;
   private bool _albumArtFailed;
+  private bool _isSpotify;
   private string _sourceAccent = "--text-low";
   private bool _isPlaying;
 
@@ -107,8 +108,10 @@
   private string _totalDisplay = "—";
   private double _progressPercent;
 
+  // Spotify's artwork needs its logo beside it (docs/SPOTIFY.md), which this strip has no room for.
   private bool _hasValidAlbumArt =>
     !_albumArtFailed
+    && !_isSpotify
     && !string.IsNullOrEmpty(_albumArtUrl)
     && _albumArtUrl != "/images/default-album-art.png";
 
@@ -173,6 +176,7 @@
     _rawTitle = string.Empty;
     _albumArtUrl = null;
     _albumArtFailed = false;
+    _isSpotify = false;
     _sourceAccent = "--text-low";
     _isPlaying = false;
     ResetProgress();
@@ -215,6 +219,7 @@
       _albumArtFailed = false;
     }
     _albumArtUrl = dto.AlbumArtUrl;
+    _isSpotify = SourceTypeHelper.IsSpotify(dto.SourceType);
 
     _isPlaying = dto.IsPlaying;
     _sourceAccent = SourceTypeHelper.GetAccentVar(dto.SourceType ?? string.Empty);
