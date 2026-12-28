@@ -349,9 +349,9 @@
   protected override async Task OnInitializedAsync()
   {
     await LoadPreferencesAsync();
-    var spotifyOn = SongRadio.IsOfferedAsync();
+    // First: the grid takes its column widths when it first appears and keeps them.
+    _spotifyOn = await SongRadio.IsOfferedAsync();
     await LoadDataAsync();
-    _spotifyOn = await spotifyOn;
   }
 
   private Task LoadPreferencesAsync()

@@ -80,6 +80,16 @@ Console page ── search, playlists ──> Spotify Web API ── "play this 
 Settings are in the `Spotify` configuration section (`SpotifyOptions`). The sign-in token is in the encrypted
 secret store. The Client ID isn't a secret.
 
+## History and song radio
+
+- **Spotify's own list.** With Spotify playing, *Home > History* shows the account's last 50 plays from Spotify,
+  repeats included. It covers every device on the account, not only the console. *Other sources* switches to the
+  console's own history.
+- **Song radio from the console's history.** The button beside each song there, and on `/history`, searches Spotify for
+  that title and artist and plays the song, with similar ones after it (Spotify's *Autoplay*, which is a setting of the
+  account). It starts at once only if the title and an artist match; otherwise it asks which song was meant. Another
+  version, such as a live one or a remix, isn't a match. The rule is `SpotifySongMatch`.
+
 ## What it must not do
 
 Spotify's [developer policy](https://developer.spotify.com/policy) and
@@ -92,7 +102,7 @@ changing the code**, since the account depends on them.
 | Don't analyze it | No song recognition | `SoundFlowAudioTap` |
 | Don't copy it | Diagnostic recording refuses, and drops everything if Spotify becomes the source part-way | `DiagnosticCaptureService` |
 | Don't pass the stream on | `/stream/audio` is silent, except to the Cast speaker in use | `SpotifyStreamGuard` |
-| Don't keep Spotify's data | No play history; stations store only a track address | `PlayHistoryTracker`, `SpotifyOptions.Stations` |
+| Don't keep Spotify's data | No play history: with Spotify playing, the History tab asks Spotify for its own list while it is on screen. Search results for *song radio* are shown and forgotten. Stations store only a track address | `PlayHistoryTracker`, `SpotifyHistory`, `SpotifySongRadio`, `SpotifyOptions.Stations` |
 | Show artwork whole and unaltered, with Spotify's logo | Own now-playing layout, no blurred background. The sleep screen and the strip at the foot of other pages leave the artwork out | `Components/Shared/Spotify`, `Sleep.razor`, `NowPlayingDock.razor` |
 | Link names back to Spotify | On a computer. **Not on the console's own screen**, where a link would leave the kiosk with no way back | `SpotifyLink` |
 | Don't copy Spotify's look | The console's own design | `spotify.css` |

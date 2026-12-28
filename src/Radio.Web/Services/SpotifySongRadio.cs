@@ -32,13 +32,15 @@ public sealed class SpotifySongRadio(
   /// Looks the song up and plays it, asking which one if no result is surely it. The current source plays on
   /// until then. <paramref name="cancellationToken"/> stops the search; a start already sent is not undone.
   /// </summary>
-  public async Task StartAsync(object starter, string title, string artist, CancellationToken cancellationToken)
+  /// <returns>Whether it asked, which takes the focus away from what was tapped.</returns>
+  public async Task<bool> StartAsync(object starter, string title, string artist, CancellationToken cancellationToken)
   {
     if (Starting is not null)
     {
-      return;
+      return false;
     }
 
+    var asked = false;
     Starting = starter;
     Changed?.Invoke();
     try
@@ -46,7 +48,7 @@ public sealed class SpotifySongRadio(
       // Before searching: the search quota is small, and a problem known now need not cost any of it.
       if (!await IsReadyAsync(cancellationToken))
       {
-        return;
+        return asked;
       }
 
       var found = await spotify.SearchAsync($"{title} {artist}", cancellationToken);
@@ -54,18 +56,24 @@ public sealed class SpotifySongRadio(
       if (!found.Ok)
       {
         Warn(found.Error!, found.SignInNeeded);
-        return;
+        return asked;
       }
 
-      var songs = found.Value?.Tracks.DistinctBy(t => t.Uri).ToList() ?? [];
+      // The same song often comes back once per compilation it is on, which is no choice to offer.
+      var songs = found.Value?.Tracks.DistinctBy(t => (t.Title, t.Subtitle)).ToList() ?? [];
       if (songs.Count == 0)
       {
         Warn($"Couldn't find “{title}” by {artist} on Spotify.");
-        return;
+        return asked;
       }
 
-      var song = songs.FirstOrDefault(s => SpotifySongMatch.IsSame(title, artist, s))
-        ?? await ChooseAsync($"No exact match for “{title}” by {artist}.", songs);
+      var song = songs.FirstOrDefault(s => SpotifySongMatch.IsSame(title, artist, s));
+      if (song is null)
+      {
+        asked = true;
+        song = await ChooseAsync($"No exact match for “{title}” by {artist}.", songs);
+      }
+
       if (song is not null)
       {
         await PlayAsync(song, songs);
@@ -80,6 +88,8 @@ public sealed class SpotifySongRadio(
       Starting = null;
       Changed?.Invoke();
     }
+
+    return asked;
   }
 
   private async Task<bool> IsReadyAsync(CancellationToken cancellationToken)
@@ -151,7 +161,7 @@ public sealed class SpotifySongRadio(
         [nameof(SongRadioChooser.Why)] = why,
         [nameof(SongRadioChooser.Songs)] = songs.Take(MaxChoices).ToList()
       },
-      new DialogOptions { ShowClose = true, Width = "600px", CloseDialogOnOverlayClick = true }) as SpotifyItem;
+      new DialogOptions { ShowClose = true, Width = "600px", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false }) as SpotifyItem;
 
   private void Warn(string message, bool signInNeeded = false) => notifications.Notify(new NotificationMessage
   {

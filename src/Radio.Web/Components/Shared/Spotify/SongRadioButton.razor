@@ -5,7 +5,7 @@
    what is beside it lines up. *@
 @if (SpotifySongMatch.IsSong(Title, Artist, SourceDetails))
 {
-  <button type="button" class="sp-icon-btn sp-song-radio" title="Play this song, then similar ones"
+  <button type="button" class="sp-icon-btn sp-song-radio" @ref="_button" title="Play this song, then similar ones"
           aria-label="@($"Spotify song radio from {Title} by {Artist}")"
           aria-disabled="@(SongRadio.Starting is null ? null : "true")" aria-busy="@(IsStarting ? "true" : null)"
           @onclick="StartAsync" @onclick:stopPropagation="true">
@@ -29,13 +29,27 @@ else
   [Parameter] public string? Artist { get; set; }
   [Parameter] public string? SourceDetails { get; set; }
 
+  private ElementReference _button;
   private readonly CancellationTokenSource _gone = new();
 
   private bool IsStarting => ReferenceEquals(SongRadio.Starting, this);
 
   protected override void OnInitialized() => SongRadio.Changed += OnChanged;
 
-  private Task StartAsync() => SongRadio.StartAsync(this, Title!.Trim(), Artist!.Trim(), _gone.Token);
+  private async Task StartAsync()
+  {
+    if (await SongRadio.StartAsync(this, Title!.Trim(), Artist!.Trim(), _gone.Token) && !_gone.IsCancellationRequested)
+    {
+      try
+      {
+        await _button.FocusAsync();
+      }
+      catch (Exception ex) when (ex is JSException or InvalidOperationException or OperationCanceledException)
+      {
+        // Focus is a courtesy; the row may have just gone.
+      }
+    }
+  }
 
   private void OnChanged() => _ = InvokeAsync(StateHasChanged);
 

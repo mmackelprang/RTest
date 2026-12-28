@@ -75,6 +75,7 @@ public class SongRadioTests : TestContext
   [Fact]
   public void TappingTheMessage_OffersTheOtherResults_AndPlaysTheOneChosen()
   {
+    Finds(Song("a", "Faith", "George Michael"), Song("a2", "Faith", "George Michael"), Song("b", "Faith - Live", "George Michael"));
     WhenAsked(songs => songs.Single());
     Button().Find("button").Click();
 
@@ -192,6 +193,29 @@ public class SongRadioTests : TestContext
     var cut = Button("101.5 MHz", "Radio");
     cut.FindAll("button").Should().BeEmpty();
     cut.FindAll(".sp-icon-slot").Should().HaveCount(1);
+  }
+
+  [Theory]
+  [InlineData(true, "164px")]
+  [InlineData(false, "108px")]
+  public void TheHistoryPage_OffersIt_AndMakesRoomForIt(bool spotifyOn, string width)
+  {
+    HttpClient Client() => new(_api, disposeHandler: false) { BaseAddress = new Uri(HermeticTestRig.ApiBaseUrl) };
+    Services.AddSingleton(typeof(Microsoft.Extensions.Logging.ILogger<>), typeof(NullLogger<>));
+    Services.AddSingleton(_ => new PlayHistoryApiService(Client(), NullLogger<PlayHistoryApiService>.Instance));
+    Services.AddSingleton(_ => new ConfigurationApiService(Client(), NullLogger<ConfigurationApiService>.Instance));
+    Status(Ready with { Enabled = spotifyOn });
+    _api.Get("/api/playhistory", new
+    {
+      items = new[] { new { id = "1", playedAt = DateTime.UtcNow, source = "Radio", wasIdentified = true, track = new { title = "Faith", artist = "George Michael" } } },
+      totalCount = 1
+    });
+
+    var cut = RenderComponent<Radio.Web.Components.Pages.PlayHistoryPage>();
+
+    cut.WaitForElement("[aria-label='Delete Faith from history']");
+    cut.FindAll(".sp-song-radio").Should().HaveCount(spotifyOn ? 1 : 0);
+    cut.Markup.Should().Contain($"width:{width}");
   }
 
   [Fact]
