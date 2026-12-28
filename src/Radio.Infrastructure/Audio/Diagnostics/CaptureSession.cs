@@ -14,6 +14,8 @@ public class CaptureSession
   private readonly string _stageName;
   private readonly int _sampleRate;
   private readonly int _channels;
+  private readonly Func<bool>? _mustNotRecord;
+  private volatile bool _refused;
 
   /// <summary>
   /// Creates a new capture session with pre-allocated buffer.
@@ -22,12 +24,14 @@ public class CaptureSession
   /// <param name="maxDurationSeconds">Maximum capture duration in seconds.</param>
   /// <param name="sampleRate">Audio sample rate.</param>
   /// <param name="channels">Number of audio channels.</param>
+  /// <param name="mustNotRecord">Asked before each block is kept, on whichever thread delivers it. Once true, nothing more is kept.</param>
   public CaptureSession(string stageName, float maxDurationSeconds,
-    int sampleRate = 48000, int channels = 2)
+    int sampleRate = 48000, int channels = 2, Func<bool>? mustNotRecord = null)
   {
     _stageName = stageName;
     _sampleRate = sampleRate;
     _channels = channels;
+    _mustNotRecord = mustNotRecord;
     var maxSamples = (int)(maxDurationSeconds * sampleRate * channels);
     _buffer = new float[maxSamples];
   }
@@ -44,6 +48,9 @@ public class CaptureSession
   /// <summary>Whether the session is currently accepting samples.</summary>
   public bool IsCapturing => _isCapturing;
 
+  /// <summary>Whether a block arrived that must not be recorded. What was captured before it is dropped too.</summary>
+  public bool Refused => _refused;
+
   /// <summary>
   /// Starts accepting samples.
   /// </summary>
@@ -52,6 +59,7 @@ public class CaptureSession
     lock (_lock)
     {
       _writePos = 0;
+      _refused = false;
       _isCapturing = true;
     }
   }
@@ -80,6 +88,14 @@ public class CaptureSession
     {
       if (!_isCapturing)
       {
+        return;
+      }
+
+      if (_mustNotRecord?.Invoke() == true)
+      {
+        _refused = true;
+        _isCapturing = false;
+        _writePos = 0;
         return;
       }
 

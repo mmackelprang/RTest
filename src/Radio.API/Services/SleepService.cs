@@ -306,7 +306,7 @@ public class SleepService : ISleepService
         // Save and pause active playback
         _wasPlayingBeforeSleep = false;
         if (_audioManager.ActiveSource is IPrimaryAudioSource primary
-            && primary.State == AudioSourceState.Playing)
+            && (primary.State == AudioSourceState.Playing || primary is IPausesForAnnouncements { IsPausedForAnnouncement: true }))
         {
           _wasPlayingBeforeSleep = true;
           try

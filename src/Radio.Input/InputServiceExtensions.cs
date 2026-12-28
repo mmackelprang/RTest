@@ -93,7 +93,8 @@ public static class InputServiceExtensions
       sp.GetRequiredService<IEncoderFeedbackSink>(),
       // GetService, not GetRequiredService: nothing registers TimeProvider in production and the
       // constructor default is TimeProvider.System, as with the router below.
-      sp.GetService<TimeProvider>()));
+      sp.GetService<TimeProvider>(),
+      () => sp.GetService<IOptionsMonitor<SpotifyOptions>>()?.CurrentValue));
 
     // ENC-7. Singleton for the same reason SourceSelectorService is, and built by a factory for the
     // same reason.

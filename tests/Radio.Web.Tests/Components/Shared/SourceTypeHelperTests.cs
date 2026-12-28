@@ -20,7 +20,8 @@ public class SourceTypeHelperTests
   [InlineData("Radio")]
   [InlineData("RTLSDRCore")]
   [InlineData("Bluetooth")]
-  public void HasDetail_ReturnsTrue_ForRadioFamilyAndBluetooth(string sourceType)
+  [InlineData("Spotify")]
+  public void HasDetail_ReturnsTrue_ForSourcesWithTheirOwnSurface(string sourceType)
   {
     SourceTypeHelper.HasDetail(sourceType).Should().BeTrue();
   }
@@ -33,7 +34,6 @@ public class SourceTypeHelperTests
   [InlineData("USB")]
   [InlineData("TTS")]
   [InlineData("TestTone")]
-  [InlineData("Spotify")]
   [InlineData("")]
   public void HasDetail_ReturnsFalse_ForSourcesWithoutDedicatedSurface(string sourceType)
   {
@@ -60,6 +60,7 @@ public class SourceTypeHelperTests
   [InlineData("Vinyl", "--source-vinyl")]
   [InlineData("GenericUSB", "--source-usb")]
   [InlineData("USB", "--source-usb")]
+  [InlineData("Spotify", "--source-spotify")]
   [InlineData("", "--accent-primary")]
   [InlineData("UnknownFutureSource", "--accent-primary")]
   public void GetAccentVar_MapsKnownSourceTypes_AndFallsBackToAccentPrimary(string sourceType, string expected)
@@ -155,6 +156,12 @@ public class SourceTypeHelperTests
   public void GetDetailRoute_Bluetooth_ReturnsBluetoothPage()
   {
     SourceTypeHelper.GetDetailRoute("Bluetooth").Should().Be(SourceTypeHelper.SourceDetailRoute.BluetoothPage);
+  }
+
+  [Fact]
+  public void GetDetailRoute_Spotify_ReturnsItsBrowseTab()
+  {
+    SourceTypeHelper.GetDetailRoute("Spotify").Should().Be(SourceTypeHelper.SourceDetailRoute.SpotifyBrowse);
   }
 
   [Theory]

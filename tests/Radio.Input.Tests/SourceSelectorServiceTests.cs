@@ -43,7 +43,7 @@ public class SourceSelectorServiceTests
     public readonly FakeTimeProvider Time = new();
     public readonly SourceSelectorService Selector;
 
-    public Harness()
+    public Harness(SpotifyOptions? spotify = null)
     {
       Audio = new SelectorFakeAudioManager(Log);
       Selector = new SourceSelectorService(
@@ -52,7 +52,8 @@ public class SourceSelectorServiceTests
         () => BandMemory,
         SelectorBandSwitch.Real,
         Hud,
-        Time);
+        Time,
+        () => spotify);
     }
 
     /// <summary>The rows and highlight as the overlay last saw them.</summary>
@@ -113,6 +114,23 @@ public class SourceSelectorServiceTests
     h.Audio.Cached[AudioSourceType.Radio] = radio;
     h.Audio.ActiveSource = radio;
     return radio;
+  }
+
+  // --- Spotify's row ---------------------------------------------------------------------------
+
+  [Theory]
+  [InlineData(false, true, "Bluetooth,Vinyl,GenericUSB,FilePlayer")]
+  [InlineData(true, true, "Bluetooth,Vinyl,Spotify,FilePlayer")]
+  [InlineData(true, false, "Bluetooth,Vinyl,Spotify,GenericUSB,FilePlayer")]
+  public void Spotify_TakesTheUsbRow_OnlyWhenEnabled(bool enabled, bool replacesUsb, string expected)
+  {
+    using var h = new Harness(new SpotifyOptions { Enabled = enabled, ReplacesUsbInput = replacesUsb });
+    ActiveRadio(h);
+
+    h.Selector.Press();
+
+    Assert.Equal(expected, string.Join(",",
+      h.Rows.Where(r => r.Id.StartsWith("source:", StringComparison.Ordinal)).Select(r => r.Id["source:".Length..])));
   }
 
   // --- 1-2: turning previews -------------------------------------------------------------------

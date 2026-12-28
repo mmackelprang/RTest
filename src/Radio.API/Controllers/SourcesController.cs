@@ -29,6 +29,7 @@ public class SourcesController : ControllerBase
   private readonly AudioFileEventSourceFactory? _fileEventFactory;
   private readonly IDuckingService? _duckingService;
   private readonly SoundFlowPlaybackService? _playbackService;
+  private readonly IOptionsMonitor<SpotifyOptions>? _spotifyOptions;
 
   /// <summary>
   /// Initializes a new instance of the SourcesController.
@@ -43,7 +44,8 @@ public class SourcesController : ControllerBase
     ITTSFactory? ttsFactory = null,
     AudioFileEventSourceFactory? fileEventFactory = null,
     IDuckingService? duckingService = null,
-    SoundFlowPlaybackService? playbackService = null)
+    SoundFlowPlaybackService? playbackService = null,
+    IOptionsMonitor<SpotifyOptions>? spotifyOptions = null)
   {
     _logger = logger;
     _audioEngine = audioEngine;
@@ -55,6 +57,7 @@ public class SourcesController : ControllerBase
     _fileEventFactory = fileEventFactory;
     _duckingService = duckingService;
     _playbackService = playbackService;
+    _spotifyOptions = spotifyOptions;
   }
 
   /// <summary>
@@ -93,6 +96,16 @@ public class SourcesController : ControllerBase
         AudioSourceType.Bluetooth.ToString(),
         AudioSourceType.TestTone.ToString()
       };
+
+      if (_spotifyOptions?.CurrentValue is { Enabled: true } spotify)
+      {
+        var usb = allSources.IndexOf(AudioSourceType.GenericUSB.ToString());
+        allSources.Insert(usb, AudioSourceType.Spotify.ToString());
+        if (spotify.ReplacesUsbInput)
+        {
+          allSources.RemoveAt(usb + 1);
+        }
+      }
 
       // Filter out hidden sources from the UI source bar
       var hiddenSources = _audioPreferencesOptions?.CurrentValue.HiddenSources ?? new List<string>();
@@ -207,6 +220,11 @@ public class SourcesController : ControllerBase
       if (!Enum.TryParse<AudioSourceType>(request.SourceType, true, out var sourceType))
       {
         return BadRequest(new { error = $"Invalid source type: {request.SourceType}" });
+      }
+
+      if (sourceType == AudioSourceType.Spotify && _spotifyOptions?.CurrentValue.Enabled != true)
+      {
+        return BadRequest(new { error = "Spotify is turned off on this console" });
       }
 
       _logger.LogInformation("Source selection requested: {SourceType}", sourceType);

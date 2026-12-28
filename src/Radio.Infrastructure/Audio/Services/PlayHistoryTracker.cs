@@ -107,7 +107,7 @@ public class PlayHistoryTracker : IDisposable
       }
 
       // Only track primary sources that are the active source
-      if (source != _getActiveSource())
+      if (source != _getActiveSource() || !IsRecorded(source))
       {
         return;
       }
@@ -774,6 +774,12 @@ public class PlayHistoryTracker : IDisposable
   }
 
   /// <summary>
+  /// Whether plays of this source are written to play history. Spotify's are not: its terms do not allow
+  /// keeping its metadata, and Spotify keeps its own "recently played", which the console shows instead.
+  /// </summary>
+  private static bool IsRecorded(IAudioSource source) => source.Type != AudioSourceType.Spotify;
+
+  /// <summary>
   /// Maps AudioSourceType to PlaySource enum.
   /// </summary>
   private static PlaySource MapSourceTypeToPlaySource(AudioSourceType sourceType)
@@ -795,7 +801,7 @@ public class PlayHistoryTracker : IDisposable
   private async void OnTrackIdentified(object? sender, TrackIdentifiedEventArgs e)
   {
     var activeSource = _getActiveSource();
-    if (activeSource == null)
+    if (activeSource == null || !IsRecorded(activeSource))
     {
       return;
     }
@@ -877,7 +883,7 @@ public class PlayHistoryTracker : IDisposable
   private async void OnSongChanged(object? sender, SongChangedEventArgs e)
   {
     var activeSource = _getActiveSource();
-    if (activeSource == null)
+    if (activeSource == null || !IsRecorded(activeSource))
     {
       return;
     }

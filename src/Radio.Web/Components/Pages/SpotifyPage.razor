@@ -1,0 +1,65 @@
+@page "/spotify"
+@rendermode InteractiveServer
+@using Radio.Web.Components.Shared.Spotify
+@inject SpotifyApiService Spotify
+@implements IDisposable
+
+<PageTitle>Spotify - Radio Console</PageTitle>
+
+@* Set-up and settings only. Choosing music is the Browse tab on Home. *@
+<div class="panel surface-raised">
+  @if (_status is not null)
+  {
+    <SpotifySetup Status="_status" OnChanged="ReloadAsync" />
+  }
+  else if (_error is not null)
+  {
+    <div class="sp-empty" role="alert">@_error</div>
+  }
+</div>
+
+@code {
+  private readonly CancellationTokenSource _stop = new();
+  private SpotifyStatusDto? _status;
+  private string? _error;
+
+  protected override async Task OnInitializedAsync()
+  {
+    await ReloadAsync();
+    _ = WatchAsync();
+  }
+
+  private async Task ReloadAsync()
+  {
+    var result = await Spotify.GetStatusAsync();
+    _status = result.Value ?? _status;
+    _error = result.Error;
+  }
+
+  /// <summary>Two of the steps are done elsewhere, on the phone and at the terminal; show it when they are.</summary>
+  private async Task WatchAsync()
+  {
+    using var timer = new PeriodicTimer(TimeSpan.FromSeconds(4));
+    try
+    {
+      while (await timer.WaitForNextTickAsync(_stop.Token))
+      {
+        await InvokeAsync(async () =>
+        {
+          var before = (_status?.PlayerConnected, _status?.PlayerLoggedIn, _status?.SignedIn);
+          await ReloadAsync();
+          if (before != (_status?.PlayerConnected, _status?.PlayerLoggedIn, _status?.SignedIn))
+          {
+            StateHasChanged();
+          }
+        });
+      }
+    }
+    catch (OperationCanceledException)
+    {
+      // Disposed.
+    }
+  }
+
+  public void Dispose() => _stop.Cancel();
+}

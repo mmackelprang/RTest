@@ -54,6 +54,24 @@ public class SleepServiceTests
     Assert.True(service.IsSleeping);
   }
 
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public async Task EnterSleepAsync_DuringAnAnnouncement_AlsoPausesASourceHeldForIt(bool held)
+  {
+    var source = new Mock<IPrimaryAudioSource>();
+    source.SetupGet(s => s.State).Returns(AudioSourceState.Paused);
+    source.As<IPausesForAnnouncements>().SetupGet(s => s.IsPausedForAnnouncement).Returns(held);
+    var audio = new Mock<IAudioManager>();
+    audio.SetupGet(a => a.ActiveSource).Returns(source.Object);
+    var (service, _) = CreateService(audio.Object);
+
+    await service.EnterSleepAsync();
+
+    // Without this it would resume, muted, when the announcement ends.
+    source.Verify(s => s.PauseAsync(It.IsAny<CancellationToken>()), held ? Times.Once : Times.Never);
+  }
+
   [Fact]
   public async Task WakeAsync_BroadcastsSleepStateChangedFalse()
   {

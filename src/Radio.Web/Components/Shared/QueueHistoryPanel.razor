@@ -29,6 +29,7 @@
     Radio family          Radio · History        opens on Radio
     Bluetooth, none       Connect · History      opens on Connect
     Bluetooth, connected  History · Devices      opens on History
+    Spotify               Up next · Browse · History   opens on Up next
 
   Connect and Devices are one tab (TabBluetooth) with two labels, because they are one panel.
 
@@ -87,11 +88,31 @@
        id="centre-tabpanel"
        role="@(visibleTabs.Count > 0 ? "tabpanel" : null)"
        aria-labelledby="@(visibleTabs.Contains(_activeTab) ? TabElementId(_activeTab) : null)">
+    @{
+      _spotifyBrowseOpened = SourceTypeHelper.IsSpotify(_sourceType) && (_spotifyBrowseOpened || _activeTab == TabSpotifyBrowse);
+    }
+    @if (_spotifyBrowseOpened)
+    {
+      @* Kept while another tab is showing, so coming back finds the same playlist or search. *@
+      <div class="centre-panel-fill" style="@(_activeTab == TabSpotifyBrowse ? null : "display: none")">
+        <Radio.Web.Components.Shared.Spotify.SpotifyBrowser />
+      </div>
+    }
     @if (_activeTab == TabRadio)
     {
       <div class="centre-panel-fill">
         <RadioControlPanel />
       </div>
+    }
+    else if (_activeTab == TabSpotify)
+    {
+      <div class="centre-panel-fill">
+        <Radio.Web.Components.Shared.Spotify.SpotifyUpNext />
+      </div>
+    }
+    else if (_activeTab == TabSpotifyBrowse)
+    {
+      @* Rendered above. *@
     }
     else if (_activeTab == TabBluetooth)
     {
@@ -374,6 +395,8 @@
   internal const int TabRadio = 2;
   // One tab, two labels: "Connect" with no device connected, "Devices" with one (UI-17 point 6).
   internal const int TabBluetooth = 3;
+  internal const int TabSpotify = 4;
+  internal const int TabSpotifyBrowse = 5;
 
   /// <summary>Config-store section holding this panel's console-wide UI preferences.</summary>
   internal const string UiPreferencesSection = "ui.centrePanel";
@@ -396,6 +419,9 @@
   // only when the primary source TYPE changes. While set, nothing moves the tab automatically: not
   // a Bluetooth connect/disconnect, and not a repeated SourceChanged for the same source.
   private bool _userOverrodeTab;
+
+  // The Spotify Browse tab has been opened since Spotify became the source.
+  private bool _spotifyBrowseOpened;
 
   // Active primary source type from the last SUCCESSFUL read of /api/sources/primary; null when the
   // API reported none, or before any read has succeeded. A failed read leaves it unchanged.
@@ -451,6 +477,8 @@
     TabQueue => $"Queue · {_queueItems.Count}",
     TabRadio => "Radio",
     TabBluetooth => _btConnected ? "Devices" : "Connect",
+    TabSpotify => "Up next",
+    TabSpotifyBrowse => "Browse",
     _ => "History",
   };
 
@@ -479,6 +507,10 @@
     {
       return bluetoothConnected ? TabHistory : TabBluetooth;
     }
+    if (SourceTypeHelper.IsSpotify(sourceType))
+    {
+      return TabSpotify;
+    }
     return TabHistory;
   }
 
@@ -502,6 +534,10 @@
     else if (IsBluetooth(sourceType))
     {
       tabs = bluetoothConnected ? [TabHistory, TabBluetooth] : [TabBluetooth, TabHistory];
+    }
+    else if (SourceTypeHelper.IsSpotify(sourceType))
+    {
+      tabs = [TabSpotify, TabSpotifyBrowse, TabHistory];
     }
     else
     {
@@ -831,9 +867,9 @@
   }
 
   /// <summary>
-  /// Applies a view the layout asked for. Both count as the owner picking a view, so they hold until
+  /// Applies a view the layout asked for. Each counts as the owner picking a view, so they hold until
   /// the source changes. The Radio request is ignored unless a radio-family source is active, since
-  /// there is no Radio tab otherwise.
+  /// there is no Radio tab otherwise; the Spotify request likewise.
   /// </summary>
   private void ApplyViewRequest(CentrePanelView view)
   {
@@ -845,6 +881,11 @@
     else if (view == CentrePanelView.Radio && SourceTypeHelper.IsRadioFamily(_sourceType))
     {
       _activeTab = TabRadio;
+      _userOverrodeTab = true;
+    }
+    else if (view == CentrePanelView.SpotifyBrowse && SourceTypeHelper.IsSpotify(_sourceType))
+    {
+      _activeTab = TabSpotifyBrowse;
       _userOverrodeTab = true;
     }
   }

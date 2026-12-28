@@ -1,0 +1,449 @@
+@using Radio.Core.Interfaces
+@using Radio.Core.Models.Audio
+@inject SpotifyApiService Spotify
+@inject AudioStateHubService Hub
+@inject NotificationService Notifications
+@implements IDisposable
+
+@* The Browse tab of the Home centre panel: choosing what Spotify plays. Now Playing stays on its left and
+   the visualizer on its right, as for every source. Set-up is on /spotify, as Bluetooth's is on /bluetooth. *@
+<div class="sp-browse">
+  <div class="sp-views" role="group" aria-label="Spotify">
+    @foreach (var (view, name) in Views)
+    {
+      var isOn = _view == view && _open is null;
+      <button type="button" class="centre-stats-chip @(isOn ? "is-on" : null)" aria-pressed="@(isOn ? "true" : "false")" @onclick="() => ShowAsync(view)">@name</button>
+    }
+  </div>
+
+  @if (_view == View.Search && _open is null && !_signInNeeded)
+  {
+    <div class="sp-search">
+      <input type="search" class="sp-input" data-keyboard="qwerty" placeholder="Songs, albums, artists, playlists" aria-label="Search Spotify"
+             autocomplete="off" spellcheck="false" value="@_query" @oninput="OnQuery" />
+    </div>
+  }
+
+  @if (_open is { } open)
+  {
+    <div class="sp-open">
+      <button type="button" class="sp-icon-btn" title="Back" aria-label="Back" @onclick="BackAsync"><RadzenIcon Icon="arrow_back" /></button>
+      <SpotifyArt Url="@open.ImageUrl" Class="sp-open-art" />
+      <div class="sp-row-text">
+        <SpotifyLink Href="@open.SpotifyUrl" Class="sp-open-title" Title="@open.Title">@open.Title</SpotifyLink>
+        <span class="sp-row-sub">@SpotifyRow.Describe(open)</span>
+      </div>
+      <button type="button" class="sp-btn is-primary" disabled="@_starting" @onclick="@(() => PlayAsync(new(open.Uri, Shuffle: open.Type == "artist" ? null : false)))">Play</button>
+      @if (open.Type != "artist")
+      {
+        <button type="button" class="sp-btn" disabled="@_starting" @onclick="() => PlayAsync(new(open.Uri, Shuffle: true))">Shuffle</button>
+      }
+    </div>
+  }
+
+  <div class="scrollable sp-scroll" @key="(_view, _open?.Uri, _offset)">
+    @if (_error is not null)
+    {
+      <div class="sp-empty" role="alert">
+        <span>@_error</span>
+        @if (_signInNeeded)
+        {
+          <a class="sp-btn is-primary" href="/spotify">Set up</a>
+        }
+        else
+        {
+          <button type="button" class="sp-btn" @onclick="LoadAsync">Try again</button>
+        }
+      </div>
+    }
+    else if (_loading)
+    {
+      @for (var i = 0; i < 5; i++)
+      {
+        <Skeleton Shape="Skeleton.SkeletonShape.ListRow" />
+      }
+    }
+    else if (_open is not null)
+    {
+      @PageOf(_page, "There's nothing in this one.")
+    }
+    else if (_view == View.Search)
+    {
+      @SearchResults
+    }
+    else if (_view == View.Home)
+    {
+      @Section("Your stations", _stations, View.Stations, stations: true)
+      @Section("Recently played", _recent)
+      @Section("Your playlists", _playlists, View.Playlists)
+      @Section("On repeat lately", _top, list: SpotifyList.TopTracks, limit: int.MaxValue)
+    }
+    else if (_view == View.Stations)
+    {
+      @Rows(_stations, stations: true)
+      <div class="sp-hint">A station plays one song, then others like it. Start one with <RadzenIcon Icon="sensors" /> beside any song, and keep it with “Save station” in Up next.</div>
+    }
+    else
+    {
+      @if (_view == View.Liked && _page.Items.Count > 0 && _offset == 0)
+      {
+        <div class="sp-list-actions">
+          <button type="button" class="sp-btn is-primary" disabled="@_starting" @onclick="() => PlayRowAsync(_page.Items[0], 0, shuffle: false)">Play</button>
+          <button type="button" class="sp-btn" disabled="@_starting" @onclick="() => PlayRowAsync(_page.Items[0], 0, shuffle: true)">Shuffle latest</button>
+        </div>
+      }
+      @PageOf(_page, "Nothing here yet. Things you save in the Spotify app show up here.")
+    }
+  </div>
+
+  <div class="sp-foot">
+    <SpotifyLogo />
+    <a href="/spotify" class="bt-connect-settings-link"><RadzenIcon Icon="settings" /> Spotify settings</a>
+  </div>
+</div>
+
+@code {
+  private enum View { Home, Search, Playlists, Liked, Albums, Artists, Stations }
+
+  private static readonly (View, string)[] Views =
+  [
+    (View.Home, "For you"),
+    (View.Search, "Search"),
+    (View.Playlists, "Playlists"),
+    (View.Liked, "Songs"),
+    (View.Albums, "Albums"),
+    (View.Artists, "Artists"),
+    (View.Stations, "Stations")
+  ];
+
+  /// <summary>Rows each part of "For you" shows, so that all of them are near the top.</summary>
+  private const int SectionRows = 5;
+
+  private static readonly SpotifyItemPage EmptyPage = new([], null, null);
+
+  /// <summary>Quiet time after a keystroke before searching: the search quota is small and unpublished.</summary>
+  internal static readonly TimeSpan SearchDelay = TimeSpan.FromMilliseconds(600);
+
+  private readonly Stack<SpotifyItem> _trail = new();
+  private CancellationTokenSource _load = new();
+  private View _view = View.Home;
+  private SpotifyItem? _open;
+  private int _offset;
+  private SpotifyItemPage _page = EmptyPage;
+  private IReadOnlyList<SpotifyItem> _recent = [], _playlists = [], _top = [];
+  private IReadOnlyList<SpotifyItem> _stations = [];
+  private string _query = "";
+  private SpotifySearchResults? _found;
+  private string? _currentUri;
+  private string? _error;
+  private bool _signInNeeded;
+  private bool _loading;
+  private bool _starting;
+
+  protected override async Task OnInitializedAsync()
+  {
+    Hub.NowPlayingChanged += OnNowPlayingChangedAsync;
+    if (await IsSignInMissingAsync())
+    {
+      return;
+    }
+
+    await Task.WhenAll(LoadAsync(), ReadCurrentAsync());
+  }
+
+  /// <summary>Asks whether anyone is signed in, and shows the prompt if not.</summary>
+  private async Task<bool> IsSignInMissingAsync(CancellationToken ct = default)
+  {
+    var status = await Spotify.GetStatusAsync(ct);
+    ct.ThrowIfCancellationRequested();
+    _signInNeeded = status.Value is { SignedIn: false };
+    if (_signInNeeded)
+    {
+      _error = "Sign in to Spotify to search it and see your playlists.";
+    }
+
+    return _signInNeeded;
+  }
+
+  private async Task ShowAsync(View view)
+  {
+    _view = view;
+    _open = null;
+    _trail.Clear();
+    _offset = 0;
+    await LoadAsync();
+  }
+
+  private async Task OpenAsync(SpotifyItem item)
+  {
+    if (_open is not null)
+    {
+      _trail.Push(_open);
+    }
+
+    _open = item;
+    _offset = 0;
+    await LoadAsync();
+  }
+
+  private async Task BackAsync()
+  {
+    _open = _trail.TryPop(out var previous) ? previous : null;
+    _offset = 0;
+    await LoadAsync();
+  }
+
+  private async Task TurnPageAsync(int offset)
+  {
+    _offset = offset;
+    await LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    _load.Cancel();
+    _load = new CancellationTokenSource();
+    var ct = _load.Token;
+    _error = null;
+    _loading = true;
+    StateHasChanged();
+    try
+    {
+      if (_open is { } open)
+      {
+        _page = Take(await Spotify.GetContentsAsync(open.Uri, _offset, ct), ct) ?? EmptyPage;
+      }
+      else
+      {
+        switch (_view)
+        {
+          case View.Home:
+            // The first call settles a missing sign-in; the rest can then go together.
+            _recent = Take(await Spotify.GetListAsync(SpotifyList.Recent, 0, ct), ct)?.Items ?? [];
+            if (_error is null)
+            {
+              var playlists = Spotify.GetListAsync(SpotifyList.Playlists, 0, ct);
+              var top = Spotify.GetListAsync(SpotifyList.TopTracks, 0, ct);
+              var stations = Spotify.GetStationsAsync(ct);
+              _playlists = (await playlists).Value?.Items ?? [];
+              _top = (await top).Value?.Items ?? [];
+              _stations = (await stations).Value ?? [];
+            }
+
+            break;
+          case View.Search:
+            // An empty search asks Spotify nothing, so it would not notice a missing sign-in by itself.
+            if (!_signInNeeded || !await IsSignInMissingAsync(ct))
+            {
+              await SearchAsync(ct);
+            }
+
+            break;
+          case View.Stations:
+            _stations = Take(await Spotify.GetStationsAsync(ct), ct) ?? [];
+            break;
+          default:
+            _page = Take(await Spotify.GetListAsync(ListOf(_view), _offset, ct), ct) ?? EmptyPage;
+            break;
+        }
+      }
+    }
+    catch (OperationCanceledException)
+    {
+      return;
+    }
+
+    if (!ct.IsCancellationRequested)
+    {
+      _loading = false;
+      StateHasChanged();
+    }
+  }
+
+  private T? Take<T>(SpotifyResult<T> result, CancellationToken ct) where T : class
+  {
+    ct.ThrowIfCancellationRequested();
+    _error = result.Error;
+    _signInNeeded = result.SignInNeeded;
+    return result.Value;
+  }
+
+  private static SpotifyList ListOf(View view) => view switch
+  {
+    View.Liked => SpotifyList.LikedSongs,
+    View.Albums => SpotifyList.Albums,
+    View.Artists => SpotifyList.Artists,
+    _ => SpotifyList.Playlists
+  };
+
+  private async Task OnQuery(ChangeEventArgs e)
+  {
+    _query = e.Value?.ToString() ?? "";
+    _load.Cancel();
+    _load = new CancellationTokenSource();
+    var ct = _load.Token;
+    try
+    {
+      await Task.Delay(SearchDelay, ct);
+      await SearchAsync(ct);
+      _loading = false;
+    }
+    catch (OperationCanceledException)
+    {
+      // Superseded by the next keystroke.
+    }
+  }
+
+  private async Task SearchAsync(CancellationToken ct)
+  {
+    _found = string.IsNullOrWhiteSpace(_query) ? null : Take(await Spotify.SearchAsync(_query, ct), ct);
+    if (_found is null && string.IsNullOrWhiteSpace(_query))
+    {
+      _error = null;
+    }
+  }
+
+  /// <summary>A song plays; anything else opens.</summary>
+  private Task ChooseAsync(SpotifyItem item, SpotifyList? list, int index) => item.Type == "track"
+    ? PlayAsync(new(item.Uri, List: list?.ToString(), Offset: index))
+    : OpenAsync(item);
+
+  /// <summary>Plays a song from the page on show, carrying on with what follows it there.</summary>
+  private Task PlayRowAsync(SpotifyItem item, int index, bool? shuffle = null) => PlayAsync(
+    _open is { } open
+      ? new(item.Uri, ContextUri: open.Uri, Shuffle: shuffle)
+      : new(item.Uri, List: ListOf(_view).ToString(), Offset: _offset + index, Shuffle: shuffle));
+
+  private Task StartRadioAsync(SpotifyItem item) => PlayAsync(new(item.Uri));
+
+  private async Task PlayAsync(SpotifyPlayRequest request)
+  {
+    _starting = true;
+    try
+    {
+      // Success needs no message: the panel on the left shows what started.
+      var result = await Spotify.PlayAsync(request);
+      if (!result.Ok)
+      {
+        Say(result, "");
+      }
+    }
+    finally
+    {
+      _starting = false;
+    }
+  }
+
+  private async Task QueueAsync(SpotifyItem item) => Say(await Spotify.AddToQueueAsync(item.Uri), $"{item.Title} plays next");
+
+  private async Task RemoveStationAsync(SpotifyItem item)
+  {
+    Say(await Spotify.SetStationAsync(item.Uri, saved: false), "Station removed");
+    await ReloadStationsAsync();
+  }
+
+  private async Task ReloadStationsAsync() => _stations = (await Spotify.GetStationsAsync()).Value ?? _stations;
+
+  private void Say(SpotifyResult<bool> result, string done) =>
+    Notifications.Notify(result.Ok ? NotificationSeverity.Success : NotificationSeverity.Warning, "Spotify", result.Error ?? done);
+
+  private Task OnNowPlayingChangedAsync(NowPlayingDto? _) => InvokeAsync(ReadCurrentAsync);
+
+  /// <summary>Which song to mark as playing in the lists.</summary>
+  private async Task ReadCurrentAsync()
+  {
+    var uri = (await Spotify.GetPlayerAsync()).Value?.Track?.Uri;
+    if (uri != _currentUri)
+    {
+      _currentUri = uri;
+      StateHasChanged();
+    }
+  }
+
+  public void Dispose()
+  {
+    Hub.NowPlayingChanged -= OnNowPlayingChangedAsync;
+    _load.Cancel();
+  }
+
+  /// <summary>
+  /// One row each: a song plays, anything else opens. <paramref name="inPage"/> songs carry on with what
+  /// follows them on the page; songs from <paramref name="list"/> carry on in that list.
+  /// </summary>
+  private RenderFragment Rows(IReadOnlyList<SpotifyItem> items, bool inPage = false, SpotifyList? list = null, bool stations = false) => __builder =>
+  {
+    @for (var i = 0; i < items.Count; i++)
+    {
+      var index = i;
+      var item = items[i];
+      if (stations)
+      {
+        <SpotifyRow Item="item" IsCurrent="@(item.Uri == _currentUri)" OnChoose="() => StartRadioAsync(item)" OnRemove="() => RemoveStationAsync(item)" />
+      }
+      else if (item.Type == "track")
+      {
+        <SpotifyRow Item="item" IsCurrent="@(item.Uri == _currentUri)" FallbackImageUrl="@_open?.ImageUrl"
+                    OnChoose="@(() => inPage ? PlayRowAsync(item, index) : ChooseAsync(item, list, index))"
+                    OnRadio="() => StartRadioAsync(item)" OnQueue="() => QueueAsync(item)" />
+      }
+      else
+      {
+        <SpotifyRow Item="item" OnChoose="() => OpenAsync(item)" />
+      }
+    }
+  };
+
+  private RenderFragment PageOf(SpotifyItemPage page, string empty) => __builder =>
+  {
+    @if (page.Items.Count == 0)
+    {
+      <div class="sp-empty">@empty</div>
+    }
+    else
+    {
+      @Rows(page.Items, inPage: true)
+      @if (_offset > 0 || page.NextOffset is not null)
+      {
+        <div class="sp-pager">
+          <button type="button" class="sp-btn" disabled="@(_offset == 0)" @onclick="() => TurnPageAsync(Math.Max(0, _offset - ISpotifyLibrary.PageSize))">Previous</button>
+          <span>@(_offset + 1)–@(_offset + page.Items.Count)@(page.Total is { } total ? $" of {total}" : "")</span>
+          <button type="button" class="sp-btn" disabled="@(page.NextOffset is null)" @onclick="() => TurnPageAsync(page.NextOffset ?? 0)">Next</button>
+        </div>
+      }
+    }
+  };
+
+  private RenderFragment Section(string title, IReadOnlyList<SpotifyItem> items, View? all = null, SpotifyList? list = null, bool stations = false, int limit = SectionRows) => __builder =>
+  {
+    @if (items.Count > 0)
+    {
+      <div class="sp-section-head">
+        <span class="bt-connect-section-header">@title</span>
+        @if (all is { } view && items.Count > SectionRows)
+        {
+          <button type="button" class="sp-more" @onclick="() => ShowAsync(view)">See all</button>
+        }
+      </div>
+      @Rows(items.Take(limit).ToList(), list: list, stations: stations)
+    }
+  };
+
+  private RenderFragment SearchResults => __builder =>
+  {
+    @if (_found is not { } found)
+    {
+      <div class="sp-empty"><RadzenIcon Icon="search" /> Search all of Spotify.</div>
+    }
+    else if (found.Tracks.Count + found.Albums.Count + found.Artists.Count + found.Playlists.Count == 0)
+    {
+      <div class="sp-empty">No results for “@_query”.</div>
+    }
+    else
+    {
+      @Section("Songs", found.Tracks, limit: int.MaxValue)
+      @Section("Artists", found.Artists, limit: int.MaxValue)
+      @Section("Albums", found.Albums, limit: int.MaxValue)
+      @Section("Playlists", found.Playlists, limit: int.MaxValue)
+    }
+  };
+}

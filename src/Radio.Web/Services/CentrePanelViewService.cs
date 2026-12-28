@@ -12,6 +12,9 @@ public enum CentrePanelView
 
   /// <summary>The radio controls tab — the radio-family source chevron (UI-17 point 5).</summary>
   Radio,
+
+  /// <summary>Spotify's Browse tab — the Spotify source chevron.</summary>
+  SpotifyBrowse,
 }
 
 /// <summary>

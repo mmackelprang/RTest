@@ -329,7 +329,7 @@ public class AudioManager : IAudioManager, IAsyncDisposable
       {
         if (_duckingService is { IsDucking: true })
         {
-          var multiplier = _duckingService.CurrentDuckLevel / 100f;
+          var multiplier = DuckingMultiplierFor(source, _duckingService.CurrentDuckLevel);
           _playbackService.SetDuckingMultiplier(source.Id, multiplier);
 
           // Re-check after the write. Nothing orders this block against OnDuckingStateChanged, so a
@@ -362,6 +362,7 @@ public class AudioManager : IAudioManager, IAsyncDisposable
         AudioSourceType.GenericUSB => true, // Generic USB captures from input
         AudioSourceType.Bluetooth => true,  // Bluetooth is a live source (A2DP sink)
         AudioSourceType.TestTone => true,   // TestTone generates audio immediately
+        AudioSourceType.Spotify => true,    // Resumes what was playing, if anything
         AudioSourceType.FilePlayer => false, // Requires file to be loaded first
         _ => false
       };
@@ -386,6 +387,17 @@ public class AudioManager : IAudioManager, IAsyncDisposable
           _logger.LogInformation(
             "Source {SourceName} requires content selection before playback",
             source.Name);
+        }
+      }
+
+      // A source that must not overlap an announcement was silenced above; also hold it in place, or it
+      // would play on unheard. Released with the others when ducking ends.
+      if (_duckingService is { IsDucking: true } && source is IPausesForAnnouncements pausing)
+      {
+        await pausing.PauseForAnnouncementAsync();
+        if (!_duckingService.IsDucking)
+        {
+          await pausing.ResumeAfterAnnouncementAsync();
         }
       }
 
@@ -587,6 +599,14 @@ public class AudioManager : IAudioManager, IAsyncDisposable
   }
 
   /// <summary>
+  /// The volume multiplier for a duck level: that level, or silence for a source that must not be heard
+  /// under an announcement at all. Such a source is also paused, by <see cref="OnDuckingStateChanged"/>;
+  /// silencing it covers the moment before the pause takes effect.
+  /// </summary>
+  private static float DuckingMultiplierFor(IAudioSource source, float duckLevel) =>
+    source is IPausesForAnnouncements && duckLevel < 100f ? 0f : duckLevel / 100f;
+
+  /// <summary>
   /// Handles ducking level changes by applying a volume multiplier to the active primary source.
   /// Called during fade transitions (attack/release) with interpolated duck levels.
   /// </summary>
@@ -598,7 +618,7 @@ public class AudioManager : IAudioManager, IAsyncDisposable
     }
 
     // Convert duck level percentage (0-100) to multiplier (0.0-1.0)
-    var multiplier = e.NewLevel / 100f;
+    var multiplier = DuckingMultiplierFor(_activeSource, e.NewLevel);
     var applied = _playbackService.SetDuckingMultiplier(_activeSource.Id, multiplier);
 
     _logger.LogDebug(
@@ -649,6 +669,12 @@ public class AudioManager : IAudioManager, IAsyncDisposable
   /// </remarks>
   private void OnDuckingStateChanged(object? sender, DuckingStateChangedEventArgs e)
   {
+    if (_activeSource is IPausesForAnnouncements pausing)
+    {
+      // Neither call throws, and the source runs them in order.
+      _ = e.IsDucking ? pausing.PauseForAnnouncementAsync() : pausing.ResumeAfterAnnouncementAsync();
+    }
+
     if (_playbackService == null)
     {
       return;

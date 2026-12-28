@@ -94,8 +94,16 @@ public class AudioDiagnosticsController : ControllerBase
 
     _logger.LogInformation("Starting diagnostic capture: {Duration}s", duration);
 
-    var result = await _captureService.CaptureAsync(
-      duration, request?.OutputDirectory, ct);
+    CaptureResult result;
+    try
+    {
+      result = await _captureService.CaptureAsync(duration, request?.OutputDirectory, ct);
+    }
+    catch (InvalidOperationException ex)
+    {
+      // A capture already running, or a source that may not be recorded (Spotify).
+      return Conflict(new { error = ex.Message });
+    }
 
     return Ok(new CaptureResultDto
     {

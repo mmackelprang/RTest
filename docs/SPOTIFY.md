@@ -1,0 +1,117 @@
+# The Spotify source
+
+Choose and play Spotify music on the console itself, or send it there from a phone. It uses only software and
+interfaces that Spotify publishes, as Spotify documents them. It is **off by default**; until it is turned on, the
+console behaves exactly as it did without it.
+
+## Set-up
+
+You need Spotify Premium. Steps 1 and 2 are done once at a terminal on the console, as the desktop user.
+
+1. **Install the player.** From a copy of this repository on the console:
+
+   ```bash
+   deploy/provision/spotify/setup-spotify.sh --restart-audio
+   sudo systemctl restart radio-api
+   ```
+
+   `--restart-audio` restarts PipeWire, which stops **all** sound for a few seconds, RotaryPhone calls included.
+   Leave it out to have the new sound device appear at the next reboot instead.
+
+2. **Give the player its key.** Create an API key as Spotify's
+   [getting-started page](https://developer.spotify.com/documentation/soloist/tutorials/getting-started) describes,
+   then:
+
+   ```bash
+   ~/.local/bin/soloist setup-api-key        # paste the key; it isn't shown
+   systemctl --user enable --now soloist
+   ```
+
+3. **Turn it on.** On the console: Settings > Configuration > Spotify > Spotify settings, then *Turn on*. Spotify takes
+   the USB input's place in the source list. Untick the box to list both.
+
+4. **Link it.** On a phone on the same Wi-Fi, play something in Spotify, tap the devices icon and choose
+   *Radio Console*. The console should start playing it.
+
+5. **Sign in for search and your library.** Do this from a computer, at `http://<console>:5002/spotify`:
+
+   - In the [Spotify dashboard](https://developer.spotify.com/dashboard), create an app with the Web API ticked and
+     the redirect address `http://127.0.0.1:5000/api/spotify/auth/callback`. Copy its Client ID.
+   - Paste the Client ID on the set-up page, sign in, and follow what the page says.
+
+   Spotify ends this sign-in after about six months; the page then asks for it again.
+
+Song radio needs **Autoplay** switched on in your Spotify settings. Without it, a station stops after its first song.
+
+### Undoing it
+
+*Turn off* on the set-up page puts the source list back. `setup-spotify.sh --remove` uninstalls the player.
+
+## Using it
+
+| To | Do this |
+|---|---|
+| Browse | Choose Spotify, then the *Browse* tab in the centre panel, or the arrow on the Spotify source button |
+| Play a song and carry on in the playlist | Tap the song inside the playlist |
+| Play similar songs | Tap the radio waves beside any song, or *Song radio* while it plays |
+| Keep that as a station | *Save station* in *Up next* (up to 12) |
+| Queue a song next | The list icon beside it |
+| Pause, skip, seek, volume, shuffle, repeat | The console's usual controls and knobs |
+
+## How it works
+
+```
+Console page ── search, playlists ──> Spotify Web API ── "play this on Radio Console" ─┐
+     │                                                                                 v
+     └── pause, skip, seek ──> radio-api ── ws://127.0.0.1:9090 ──────────────────> Soloist
+                                  ^                                                    │ sound
+                                  └── track, position, queue ──────────────────────────┤
+                                                                                       v
+          speakers, Cast, visualizers <── master mixer <── Spotify Capture <── spotify_sink
+```
+
+- **[Soloist](https://developer.spotify.com/documentation/soloist)** is Spotify's own headless player. It runs as
+  the desktop user's `soloist` service.
+- **`60-spotify-sink.conf`** makes a virtual PipeWire device. Soloist plays into one end; the console captures the
+  other, as it captures any USB input.
+- `SoloistClient` speaks to Soloist, `SpotifyLibraryClient` to the Web API, `SpotifyConsole` joins them to the
+  source list, and `SpotifyAudioSource` is the source.
+
+Settings are in the `Spotify` configuration section (`SpotifyOptions`). The sign-in token is in the encrypted
+secret store. The Client ID isn't a secret.
+
+## What it must not do
+
+Spotify's [developer policy](https://developer.spotify.com/policy) and
+[terms](https://developer.spotify.com/terms) are why this source differs from the others. **Keep these when
+changing the code**, since the account depends on them.
+
+| Rule | How the console keeps it | Where |
+|---|---|---|
+| Never play it mixed with other audio | Pauses for announcements instead of fading under them; what is started during one waits for its end | `IPausesForAnnouncements`, `AudioManager`, `SpotifyAudioSource` |
+| Don't analyze it | No song recognition | `SoundFlowAudioTap` |
+| Don't copy it | Diagnostic recording refuses, and drops everything if Spotify becomes the source part-way | `DiagnosticCaptureService` |
+| Don't pass the stream on | `/stream/audio` is silent, except to the Cast speaker in use | `SpotifyStreamGuard` |
+| Don't keep Spotify's data | No play history; stations store only a track address | `PlayHistoryTracker`, `SpotifyOptions.Stations` |
+| Show artwork whole and unaltered, with Spotify's logo | Own now-playing layout, no blurred background. The sleep screen and the strip at the foot of other pages leave the artwork out | `Components/Shared/Spotify`, `Sleep.razor`, `NowPlayingDock.razor` |
+| Link names back to Spotify | On a computer. **Not on the console's own screen**, where a link would leave the kiosk with no way back | `SpotifyLink` |
+| Don't copy Spotify's look | The console's own design | `spotify.css` |
+| Don't redistribute the player | Downloaded from Spotify at set-up; never commit it | `soloist-update` |
+
+Soloist's control socket has no password. It must stay on `127.0.0.1`; `radio-api` refuses any other address.
+
+Two uses aren't clearly settled by the rules: drawing a visualizer from the sound, and casting to a *group* of
+speakers. Spotify's own
+[announcement](https://developer.spotify.com/blog/2026-08-13-introducing-spotify-soloist) suggests a visualizer and
+a multi-room setup as projects, but it is a blog post, not a licence.
+
+## When something is wrong
+
+| What you see | Check |
+|---|---|
+| "The Spotify player isn't running" | `systemctl --user status soloist` and `journalctl --user -u soloist` |
+| It stopped after about three months | Each build works for 90 days. `systemctl --user status soloist-update.timer`; run `~/.local/bin/soloist-update` |
+| It plays but there is no sound | `pactl list short sinks` should list `spotify_sink`. If it doesn't, PipeWire hasn't restarted since set-up |
+| Quieter than other sources | Raise its gain in the now-playing panel (dB value at the lower right) |
+| "Radio Console" isn't in the phone's device list | Same Wi-Fi? Is `soloist` running? |
+| Song radio stops after one song | Autoplay is off in your Spotify settings |

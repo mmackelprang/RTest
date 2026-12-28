@@ -119,9 +119,9 @@ public class SourcesControllerTests : IClassFixture<CustomWebApplicationFactory<
   }
 
   [Fact]
-  public async Task SelectSource_WithRemovedSource_ReturnsBadRequest()
+  public async Task SelectSource_WithSpotifyTurnedOff_ReturnsBadRequest()
   {
-    // Arrange - Spotify was removed, so it should be treated as an invalid source
+    // Arrange - Spotify is off by default
     var request = new SelectSourceRequest
     {
       SourceType = "Spotify"
@@ -130,7 +130,7 @@ public class SourcesControllerTests : IClassFixture<CustomWebApplicationFactory<
     // Act
     var response = await _client.PostAsJsonAsync("/api/sources", request);
 
-    // Assert - Should return BadRequest since Spotify is no longer a valid source type
+    // Assert
     Assert.Equal(System.Net.HttpStatusCode.BadRequest, response.StatusCode);
   }
 

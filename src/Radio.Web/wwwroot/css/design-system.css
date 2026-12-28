@@ -158,6 +158,7 @@
   --source-radio:           #F0A830;
   --source-bluetooth:       #60A5FA;
   --source-usb:             #4ADE80;
+  --source-spotify:         #F472B6;   /* not Spotify's green: its guidelines ask apps not to look like Spotify */
 
   /* ── Signal Colors ── */
   /* ⛔ Amber is the ONLY glow token, deliberately. --signal-green-glow / --signal-red-glow do not
@@ -499,6 +500,9 @@ html, body {
   background: var(--source-bluetooth);
   box-shadow: 0 0 6px rgba(96, 165, 250, 0.3);
 }
+
+.route-toggle.route-active[data-source="spotify"] { color: var(--source-spotify); }
+.route-toggle.route-active[data-source="spotify"]::after { background: var(--source-spotify); }
 
 .route-toggle.route-active[data-source="usb"] {
   color: var(--source-usb);

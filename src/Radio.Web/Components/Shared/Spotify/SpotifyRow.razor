@@ -1,0 +1,67 @@
+@using Radio.Core.Models.Audio
+
+@* One line of a list, shaped like the queue's and the history's. Tapping it plays a song or opens anything
+   else; the buttons at its end act on that line only. Without OnChoose it is only shown. *@
+<div class="list-item-touch sp-row @(IsCurrent ? "list-item-active queue-row-current" : null)">
+  @if (OnChoose.HasDelegate)
+  {
+    <button type="button" class="sp-row-main" @onclick="OnChoose" title="@Item.Title">@Body</button>
+  }
+  else
+  {
+    <span class="sp-row-main" title="@Item.Title">@Body</span>
+  }
+  @if (OnRadio.HasDelegate)
+  {
+    <button type="button" class="sp-icon-btn" @onclick="OnRadio" title="Song radio" aria-label="@($"Song radio from {Item.Title}")"><RadzenIcon Icon="sensors" /></button>
+  }
+  @if (OnQueue.HasDelegate)
+  {
+    <button type="button" class="sp-icon-btn" @onclick="OnQueue" title="Play next" aria-label="@($"Play {Item.Title} next")"><RadzenIcon Icon="playlist_add" /></button>
+  }
+  @if (OnRemove.HasDelegate)
+  {
+    <button type="button" class="sp-icon-btn" @onclick="OnRemove" title="Remove" aria-label="@($"Remove {Item.Title}")"><RadzenIcon Icon="close" /></button>
+  }
+</div>
+
+@code {
+  [Parameter, EditorRequired] public SpotifyItem Item { get; set; } = null!;
+  [Parameter] public string? FallbackImageUrl { get; set; }
+  [Parameter] public bool IsCurrent { get; set; }
+  [Parameter] public EventCallback OnChoose { get; set; }
+  [Parameter] public EventCallback OnRadio { get; set; }
+  [Parameter] public EventCallback OnQueue { get; set; }
+  [Parameter] public EventCallback OnRemove { get; set; }
+
+  /// <summary>The second line: a song's artists; for anything else, what it is and whose.</summary>
+  internal static string? Describe(SpotifyItem item) => item.Type switch
+  {
+    "track" => item.Subtitle,
+    { Length: > 0 } type => char.ToUpperInvariant(type[0]) + type[1..] + (string.IsNullOrEmpty(item.Subtitle) ? "" : $" · {item.Subtitle}"),
+    _ => item.Subtitle
+  };
+
+  private RenderFragment Body => __builder =>
+  {
+    <SpotifyArt Url="@(Item.ImageUrl ?? FallbackImageUrl)" Class="sp-row-art" Icon="@(Item.Type == "artist" ? "person" : "music_note")" />
+    <span class="sp-row-text">
+      <span class="sp-row-title">@Item.Title</span>
+      <span class="sp-row-sub">
+        @if (Item.IsExplicit)
+        {
+          <span class="sp-explicit" title="Explicit">E</span>
+        }
+        @Describe(Item)
+      </span>
+    </span>
+    @if (Item.DurationMs is { } ms)
+    {
+      <span class="sp-row-time">@Durations.FormatTrack(TimeSpan.FromMilliseconds(ms))</span>
+    }
+    else if (Item.Type != "track")
+    {
+      <RadzenIcon Icon="chevron_right" />
+    }
+  };
+}

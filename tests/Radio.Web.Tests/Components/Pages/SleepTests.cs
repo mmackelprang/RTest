@@ -289,6 +289,19 @@ public class SleepTests : TestContext
   }
 
   [Fact]
+  public async Task Sleep_ForSpotify_LeavesTheArtOut_BecauseItMayNotBeDimmed()
+  {
+    var hub = Services.GetRequiredService<AudioStateHubService>();
+    var cut = RenderComponent<Sleep>();
+
+    var dto = new NowPlayingDto { Title = "Song", SourceType = "Spotify", AlbumArtUrl = "https://i.scdn.co/image/a", IsPlaying = true };
+    await cut.InvokeAsync(() => FireNowPlayingChangedAsync(hub, dto));
+
+    cut.Find(".sleep-screen-title").TextContent.Should().Contain("Song");
+    cut.FindAll(".sleep-screen-art").Count.Should().Be(0);
+  }
+
+  [Fact]
   public async Task Sleep_NullNowPlayingDto_ClearsTrackBlock()
   {
     // After a track populates, a follow-up null payload must wipe the title

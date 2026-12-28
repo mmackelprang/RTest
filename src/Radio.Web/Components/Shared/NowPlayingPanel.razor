@@ -15,7 +15,7 @@
      spinner in any panel-body loading branch") is met without a Skeleton. *@
 
   <!-- Full-bleed album art background -->
-  @if (_hasValidAlbumArt)
+  @if (_hasValidAlbumArt && !_isSpotify)
   {
     <div style="position: absolute; inset: 0; background-image: url('@_albumArtUrl'); background-size: cover; background-position: center; filter: blur(20px) brightness(0.3); transform: scale(1.1);"></div>
     @* Static on purpose. This layer used to run an infinite "Ken Burns" zoom while playing, and
@@ -120,6 +120,13 @@
           }
         </div>
       </div>
+    }
+    else if (_isSpotify)
+    {
+      @* Spotify's design guidelines: its artwork is shown whole, with nothing over it and no blurred or
+         darkened copy behind, and its logo beside it. So this source gets its own layout. *@
+      <Radio.Web.Components.Shared.Spotify.SpotifyNowPlaying Title="@_displayTitle" Artist="@_displaySubtitle" Album="@_album"
+                                                             ImageUrl="@(_hasValidAlbumArt ? _albumArtUrl : null)" />
     }
     else if (_hasValidAlbumArt)
     {
@@ -412,6 +419,8 @@
 
   private ITimer? _gainDebounceTimer;
 
+  private bool _isSpotify => SourceTypeHelper.IsSpotify(_nowPlayingSourceType);
+
   private bool _isTunerSource => SourceTypeHelper.IsRadioFamily(_nowPlayingSourceType);
 
   /// <summary>
@@ -468,10 +477,10 @@
   }
 
   /// <summary>What the status bar's fingerprint slot is showing. Recognition states only — never RDS.</summary>
-  internal enum FingerprintSlotState { Waiting, Off, Listening, Identifying, Match, NoMatch, Unavailable }
+  internal enum FingerprintSlotState { NotNeeded, Waiting, Off, Listening, Identifying, Match, NoMatch, Unavailable }
 
   /// <summary>
-  /// Resolves the fingerprint slot, first rule that applies:
+  /// Resolves the fingerprint slot (Spotify: always <c>NotNeeded</c>), first rule that applies:
   /// <list type="number">
   ///   <item>no status: <c>Unavailable</c> once a status read has been attempted (the API client
   ///         returns null on failure), <c>Waiting</c> before the first read;</item>
@@ -493,6 +502,8 @@
   {
     get
     {
+      // Spotify names its own tracks, and its terms rule out listening to them.
+      if (_isSpotify) return FingerprintSlotState.NotNeeded;
       if (_fpStatus == null)
       {
         return _fpStatusReadAttempted ? FingerprintSlotState.Unavailable : FingerprintSlotState.Waiting;
@@ -514,7 +525,7 @@
 
   private static string FingerprintSlotClass(FingerprintSlotState state) => state switch
   {
-    FingerprintSlotState.Off => "is-off",
+    FingerprintSlotState.Off or FingerprintSlotState.NotNeeded => "is-off",
     FingerprintSlotState.Listening => "is-listening",
     FingerprintSlotState.Identifying => "is-identifying",
     FingerprintSlotState.Match => "is-match",
@@ -533,6 +544,7 @@
     switch (state)
     {
       case FingerprintSlotState.Off: return "ID off";
+      case FingerprintSlotState.NotNeeded: return "Named by Spotify";
       case FingerprintSlotState.Listening: return "Listening…";
       case FingerprintSlotState.Identifying: return "Identifying…";
       case FingerprintSlotState.NoMatch: return "No match";

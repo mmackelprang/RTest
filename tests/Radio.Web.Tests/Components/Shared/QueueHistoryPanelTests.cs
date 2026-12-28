@@ -81,6 +81,8 @@ public class QueueHistoryPanelTests : TestContext
     Services.AddSingleton(_ => new BluetoothApiService(NewClient(), NullLogger<BluetoothApiService>.Instance));
     Services.AddSingleton(_ => new RadioApiService(NewClient(), NullLogger<RadioApiService>.Instance));
 
+    Services.AddSingleton(_ => new SpotifyApiService(NewClient(), NullLogger<SpotifyApiService>.Instance));
+
     // The Radio tab hosts RadioControlPanel, which reads these options.
     Services.AddOptions<RdsScrollOptions>();
     // ...and, once it has radio state, the preset bar, which reads the PRESETS knob off the HUD
@@ -709,6 +711,7 @@ public class QueueHistoryPanelTests : TestContext
   [InlineData("Radio", 0, false, QueueHistoryPanel.TabRadio)]
   [InlineData("Bluetooth", 3, false, QueueHistoryPanel.TabBluetooth)]
   [InlineData("Bluetooth", 3, true, QueueHistoryPanel.TabHistory)]
+  [InlineData("Spotify", 0, false, QueueHistoryPanel.TabSpotify)]
   [InlineData(null, 3, false, QueueHistoryPanel.TabHistory)]
   public void DefaultTabFor_FollowsTheSourceMatrix(string? source, int queueCount, bool btConnected, int expected)
   {
@@ -897,6 +900,23 @@ public class QueueHistoryPanelTests : TestContext
     await cut.InvokeAsync(() => views.RequestViewAsync(CentrePanelView.Radio));
 
     AssertView(cut, "Radio");
+  }
+
+  [Fact]
+  public async Task SpotifyChevron_OpensBrowse_WhichKeepsItsPlaceAcrossTabs()
+  {
+    var cut = RenderOn("Spotify");
+    TabLabels(cut).Should().Equal("Up next", "Browse", "History");
+    cut.FindAll(".sp-browse").Should().BeEmpty("nothing is asked of Spotify until Browse is opened");
+
+    CentrePanelViewService views = Services.GetRequiredService<CentrePanelViewService>();
+    await cut.InvokeAsync(() => views.RequestViewAsync(CentrePanelView.SpotifyBrowse));
+    ActiveTabLabel(cut).Should().Be("Browse");
+    var browser = cut.FindComponent<Radio.Web.Components.Shared.Spotify.SpotifyBrowser>().Instance;
+
+    ClickTab(cut, "History");
+    ClickTab(cut, "Browse");
+    cut.FindComponent<Radio.Web.Components.Shared.Spotify.SpotifyBrowser>().Instance.Should().BeSameAs(browser);
   }
 
   // --- Bluetooth auto-switch ---

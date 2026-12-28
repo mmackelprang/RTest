@@ -111,7 +111,7 @@ public sealed class SoundFlowAudioTap : IAudioSampleProvider
     get
     {
       var source = _audioManager.ActiveSource;
-      if (source == null)
+      if (source == null || source.Type == AudioSourceType.Spotify)
       {
         return false;
       }
@@ -159,8 +159,9 @@ public sealed class SoundFlowAudioTap : IAudioSampleProvider
         return false;
       }
 
+      // Spotify is never tapped: its terms forbid analysing its audio, and it names every track itself.
       var activeSource = _audioManager.ActiveSource;
-      return activeSource?.State == AudioSourceState.Playing;
+      return activeSource?.State == AudioSourceState.Playing && activeSource.Type != AudioSourceType.Spotify;
     }
   }
 

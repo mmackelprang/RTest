@@ -11,6 +11,7 @@ These are the current, maintained docs. Historical plans, handoffs and UAT recor
 - [appsettings.example.json](appsettings.example.json): an annotated example configuration.
 - [api.md](api.md): a REST and SignalR guide. The live reference is Scalar at `/scalar/v1`.
 - [deployment.md](deployment.md): the appliance, services, kiosk, deploy script and verification.
+- [SPOTIFY.md](SPOTIFY.md): the Spotify source: set-up, how it works, and what it must not do.
 - [integrations.md](integrations.md): rotary encoders, phone notifications and the announcement API.
 - [testing.md](testing.md): test projects, conventions and seams.
 - [fingerprinting.md](fingerprinting.md): song recognition (SongRec), metadata and album art.

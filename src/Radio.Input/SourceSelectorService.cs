@@ -48,6 +48,15 @@ public sealed class SourceSelectorService : IDisposable
   private static readonly AudioSourceType[] SourceOrder =
     [AudioSourceType.Bluetooth, AudioSourceType.Vinyl, AudioSourceType.GenericUSB, AudioSourceType.FilePlayer];
 
+  /// <summary>
+  /// The entries for the current settings: <see cref="SourceOrder"/>, with Spotify in or before USB's row
+  /// while it is enabled. In USB's row by default, so no other detent moves.
+  /// </summary>
+  private AudioSourceType[] CurrentSourceOrder() => _spotifyOptions?.Invoke() is { Enabled: true } spotify
+    ? SourceOrder.SelectMany(t => t != AudioSourceType.GenericUSB ? [t]
+        : spotify.ReplacesUsbInput ? new[] { AudioSourceType.Spotify } : [AudioSourceType.Spotify, t]).ToArray()
+    : SourceOrder;
+
   private const string BandIdPrefix = "band:";
   private const string SourceIdPrefix = "source:";
 
@@ -62,6 +71,7 @@ public sealed class SourceSelectorService : IDisposable
   private readonly Func<IRadioBandSwitch> _bandSwitchFactory;
   private readonly IEncoderFeedbackSink _hud;
   private readonly TimeProvider _timeProvider;
+  private readonly Func<SpotifyOptions?>? _spotifyOptions;
   private readonly EncoderSelectorState _state = new();
   private readonly object _gate = new();
 
@@ -75,7 +85,8 @@ public sealed class SourceSelectorService : IDisposable
     Func<IRadioBandMemory> bandMemoryFactory,
     Func<IRadioBandSwitch> bandSwitchFactory,
     IEncoderFeedbackSink hud,
-    TimeProvider? timeProvider = null)
+    TimeProvider? timeProvider = null,
+    Func<SpotifyOptions?>? spotifyOptions = null)
   {
     _logger = logger;
     _audioManagerFactory = audioManagerFactory;
@@ -83,6 +94,7 @@ public sealed class SourceSelectorService : IDisposable
     _bandSwitchFactory = bandSwitchFactory;
     _hud = hud;
     _timeProvider = timeProvider ?? TimeProvider.System;
+    _spotifyOptions = spotifyOptions;
   }
 
   /// <summary>
@@ -304,7 +316,8 @@ public sealed class SourceSelectorService : IDisposable
       }
     }
 
-    var rows = new List<EncoderSelectorRow>(bands.Length + SourceOrder.Length);
+    var sourceOrder = CurrentSourceOrder();
+    var rows = new List<EncoderSelectorRow>(bands.Length + sourceOrder.Length);
     var activeBand = radio is not null && mgr.ActiveSource is IRadioControl ? radio.CurrentBand : (RadioBand?)null;
 
     foreach (var band in bands)
@@ -325,7 +338,7 @@ public sealed class SourceSelectorService : IDisposable
       });
     }
 
-    foreach (var type in SourceOrder)
+    foreach (var type in sourceOrder)
     {
       var cached = mgr.GetCachedSource(type);
       // Availability here is shallow, and deliberately so: IAudioManager has no reachability query,
@@ -372,6 +385,7 @@ public sealed class SourceSelectorService : IDisposable
     AudioSourceType.Bluetooth => "bluetooth",
     AudioSourceType.Vinyl => "album",
     AudioSourceType.GenericUSB => "usb",
+    AudioSourceType.Spotify => "queue_music",
     AudioSourceType.FilePlayer => "audio_file",
     _ => "music_note",
   };
@@ -385,6 +399,7 @@ public sealed class SourceSelectorService : IDisposable
     AudioSourceType.Bluetooth => "--source-bluetooth",
     AudioSourceType.Vinyl => "--source-vinyl",
     AudioSourceType.GenericUSB => "--source-usb",
+    AudioSourceType.Spotify => "--source-spotify",
     AudioSourceType.FilePlayer => "--source-file",
     _ => "--accent-primary",
   };

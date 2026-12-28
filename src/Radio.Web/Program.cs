@@ -264,6 +264,19 @@ builder.Services.AddHttpClient<BluetoothApiService>(client =>
   return handler;
 });
 
+builder.Services.AddHttpClient<SpotifyApiService>(client =>
+{
+  client.BaseAddress = new Uri(apiBaseUrl);
+  client.Timeout = TimeSpan.FromSeconds(30);
+})
+.AddHttpMessageHandler<ApiConnectionLoggingHandler>()
+.ConfigurePrimaryHttpMessageHandler(() =>
+{
+  var handler = new HttpClientHandler();
+  ConfigureHttpClientHandler(handler);
+  return handler;
+});
+
 builder.Services.AddHttpClient<SecretsApiService>(client =>
 {
   client.BaseAddress = new Uri(apiBaseUrl);

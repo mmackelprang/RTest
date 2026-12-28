@@ -1165,6 +1165,7 @@
   ///   <item>Radio family (Radio / RTLSDRCore) → navigate Home and ask
   ///         the centre panel for its Radio tab (UI-17).</item>
   ///   <item>Bluetooth → navigate to the BT pairing page.</item>
+  ///   <item>Spotify → navigate Home and ask the centre panel for its Browse tab.</item>
   /// </list>
   ///
   /// Unknown / unmapped types fall through silently; the chevron wouldn't have
@@ -1183,6 +1184,10 @@
         break;
       case SourceTypeHelper.SourceDetailRoute.BluetoothPage:
         NavigationManager.NavigateTo("/bluetooth");
+        break;
+      case SourceTypeHelper.SourceDetailRoute.SpotifyBrowse:
+        NavigationManager.NavigateTo("/");
+        await CentrePanelView.RequestViewAsync(global::Radio.Web.Services.CentrePanelView.SpotifyBrowse);
         break;
       case SourceTypeHelper.SourceDetailRoute.None:
         // Chevron wouldn't have rendered for sources without a detail surface;

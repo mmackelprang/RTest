@@ -292,4 +292,18 @@ public class NowPlayingDockTests : TestContext
     cut.Find(".now-playing-dock-elapsed").TextContent.Trim().Should().Be("0:00");
     cut.Find(".now-playing-dock-total").TextContent.Trim().Should().Be("—");
   }
+
+  [Theory]
+  [InlineData("Spotify", 0)]
+  [InlineData("FilePlayer", 1)]
+  public async Task NowPlayingDock_ShowsArt_ExceptSpotifys_WhichNeedsItsLogo(string sourceType, int images)
+  {
+    var hub = Services.GetRequiredService<AudioStateHubService>();
+    var cut = RenderComponent<NowPlayingDock>();
+
+    var dto = new NowPlayingDto { Title = "Song", SourceType = sourceType, AlbumArtUrl = "/art/a.jpg", IsPlaying = true };
+    await cut.InvokeAsync(() => FireNowPlayingChangedAsync(hub, dto));
+
+    cut.FindAll(".now-playing-dock-art img").Count.Should().Be(images);
+  }
 }
