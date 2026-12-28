@@ -42,7 +42,12 @@ public class DiagnosticCaptureService
   /// <summary>Spotify's terms do not allow its audio to be recorded, not even for diagnostics.</summary>
   internal void ThrowIfSpotify(IEnumerable<CaptureSession>? sessions = null)
   {
-    if (IsSpotifyActive() || sessions?.Any(s => s.Refused) == true)
+    if (sessions?.Any(s => s.Refused) == true)
+    {
+      throw new InvalidOperationException("Spotify became the source during the capture, so nothing was saved.");
+    }
+
+    if (IsSpotifyActive())
     {
       throw new InvalidOperationException("Audio can't be captured while Spotify is the source. Choose another source first.");
     }

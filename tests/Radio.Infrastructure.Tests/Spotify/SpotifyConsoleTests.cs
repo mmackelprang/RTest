@@ -284,6 +284,45 @@ public sealed class SpotifyConsoleTests : IAsyncLifetime
     Assert.Equal(2, _player.Commands.Count(c => c == "pause"));
   }
 
+  [Fact]
+  public async Task APhoneStartingAStoppedSource_DuringAnAnnouncement_IsHeldToo()
+  {
+    await _console.PlayAsync(Song);
+    await _source.StopAsync();
+    _time.Advance(TimeSpan.FromMinutes(1));
+    Duck(true);
+
+    _player.Report(_player.State with { Status = SpotifyPlaybackStatus.Playing });
+
+    await Eventually.True(() => _source.IsPausedForAnnouncement && !_player.State.IsPlaying, "the hold");
+    Duck(false);
+    Assert.True(_player.State.IsPlaying);
+  }
+
+  [Fact]
+  public async Task AnAnnouncementEndingWhileTheHoldIsUnderWay_DoesNotLeaveTheMusicPaused()
+  {
+    await _console.PlayAsync(Song);
+    await _source.PauseAsync();
+    Duck(true);
+    var normal = _player.OnCommand!;
+    _player.OnCommand = command =>
+    {
+      if (command == "pause")
+      {
+        // Over, and AudioManager told, before the pause is answered: its resume found nothing to resume.
+        _ducking.Setup(d => d.IsDucking).Returns(false);
+      }
+
+      return normal(command);
+    };
+
+    await _source.ResumeAsync();
+
+    Assert.True(_player.State.IsPlaying);
+    Assert.False(_source.IsPausedForAnnouncement);
+  }
+
   private async Task StartAsync(string from)
   {
     switch (from)

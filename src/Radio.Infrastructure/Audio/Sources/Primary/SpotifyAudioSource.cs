@@ -202,6 +202,8 @@ public class SpotifyAudioSource : USBAudioSourceBase, IPausesForAnnouncements
     var state = _player.State;
     if (skipResume || state.IsPlaying)
     {
+      // Reports that came while nothing was capturing were ignored, so this start has not been held yet.
+      HoldIfAnnouncing(state);
       return;
     }
 
@@ -362,7 +364,15 @@ public class SpotifyAudioSource : USBAudioSourceBase, IPausesForAnnouncements
       _ => AudioSourceState.Stopped
     };
 
-    if (state.IsPlaying && _isAnnouncing())
+    HoldIfAnnouncing(state);
+  }
+
+  /// <summary>Whether an announcement is speaking now.</summary>
+  internal bool IsAnnouncing => _isAnnouncing();
+
+  private void HoldIfAnnouncing(SpotifyPlayerState state)
+  {
+    if (state.IsPlaying && IsAnnouncing)
     {
       _ = HoldForAnnouncementAsync();
     }
@@ -370,12 +380,12 @@ public class SpotifyAudioSource : USBAudioSourceBase, IPausesForAnnouncements
 
   /// <summary>
   /// Holds playback that began while an announcement was already speaking, whoever started it: the panel,
-  /// the Play button or a phone. AudioManager pauses only when an announcement begins or the source changes.
+  /// the Play button or a phone. AudioManager acts only on changes to the announcements or the source, not on a start.
   /// </summary>
   private async Task HoldForAnnouncementAsync()
   {
     await PauseForAnnouncementAsync();
-    if (!_isAnnouncing())
+    if (!IsAnnouncing)
     {
       // It ended meanwhile, so AudioManager's resume may have come before this pause.
       await ResumeAfterAnnouncementAsync();

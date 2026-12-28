@@ -32,7 +32,8 @@ public class DiagnosticCaptureServiceSpotifyTests
     session.AddSamples([0.3f, 0.3f]);
 
     Assert.Equal(0, session.CapturedSamples);
-    Assert.Throws<InvalidOperationException>(() => _service.ThrowIfSpotify([session]));
+    var ex = Assert.Throws<InvalidOperationException>(() => _service.ThrowIfSpotify([session]));
+    Assert.Contains("during the capture", ex.Message);
   }
 
   [Fact]

@@ -24,7 +24,7 @@ public class CaptureSession
   /// <param name="maxDurationSeconds">Maximum capture duration in seconds.</param>
   /// <param name="sampleRate">Audio sample rate.</param>
   /// <param name="channels">Number of audio channels.</param>
-  /// <param name="mustNotRecord">Asked before each block is kept, on the audio thread. Once true, nothing more is kept.</param>
+  /// <param name="mustNotRecord">Asked before each block is kept, on whichever thread delivers it. Once true, nothing more is kept.</param>
   public CaptureSession(string stageName, float maxDurationSeconds,
     int sampleRate = 48000, int channels = 2, Func<bool>? mustNotRecord = null)
   {
