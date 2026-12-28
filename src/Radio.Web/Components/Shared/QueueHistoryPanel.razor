@@ -625,7 +625,7 @@
         {
           var result = await HistoryApi.GetHistoryAsync(limit: 50);
           _historyItems = result?.Items ?? new();
-          _spotifyOn = await SongRadio.IsOfferedAsync();
+          _spotifyOn = await SongRadio.IsOfferedAsync() ?? _spotifyOn;
           if (_showStats)
           {
             await RefreshHistoryStatsAsync();
@@ -984,9 +984,7 @@
 
       var listTask = HistoryApi.GetHistoryAsync(limit: 50);
       var statsTask = HistoryApi.GetStatsAsync();
-      var spotifyTask = SongRadio.IsOfferedAsync();
-      await Task.WhenAll(listTask, statsTask, spotifyTask);
-      _spotifyOn = await spotifyTask;
+      await Task.WhenAll(listTask, statsTask);
 
       _historyItems = (await listTask)?.Items ?? new();
       _historyStats = await statsTask;
@@ -1001,6 +999,10 @@
       _isLoadingHistory = false;
       StateHasChanged();
     }
+
+    // After the list, which must not wait for it.
+    _spotifyOn = await SongRadio.IsOfferedAsync() ?? _spotifyOn;
+    StateHasChanged();
   }
 
   /// <summary>

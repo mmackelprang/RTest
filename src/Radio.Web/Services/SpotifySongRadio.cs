@@ -8,7 +8,7 @@ namespace Radio.Web.Services;
 
 /// <summary>
 /// Starts a Spotify station from a song in the console's own history, which knows only its title and artist.
-/// One at a time per browser. What Spotify answers is shown and forgotten: its terms do not allow keeping it.
+/// One at a time per open page. What Spotify answers is shown and forgotten: its terms do not allow keeping it.
 /// </summary>
 public sealed class SpotifySongRadio(
   SpotifyApiService spotify, DialogService dialogs, NotificationService notifications, NavigationManager navigation)
@@ -25,8 +25,19 @@ public sealed class SpotifySongRadio(
   /// <summary>Raised when <see cref="Starting"/> changes.</summary>
   public event Action? Changed;
 
-  /// <summary>Whether Spotify is turned on.</summary>
-  public async Task<bool> IsOfferedAsync() => (await spotify.GetStatusAsync()).Value?.Enabled ?? false;
+  /// <summary>Whether Spotify is turned on, or null if the API doesn't say within a few seconds.</summary>
+  public async Task<bool?> IsOfferedAsync()
+  {
+    using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+    try
+    {
+      return (await spotify.GetStatusAsync(limit.Token)).Value?.Enabled;
+    }
+    catch (OperationCanceledException)
+    {
+      return null;
+    }
+  }
 
   /// <summary>
   /// Looks the song up and plays it, asking which one if no result is surely it. The current source plays on
@@ -148,9 +159,24 @@ public sealed class SpotifySongRadio(
 
   private async Task ChooseAnotherAsync(SpotifyItem playing, IReadOnlyList<SpotifyItem> others, IReadOnlyList<SpotifyItem> songs)
   {
-    if (await ChooseAsync($"Instead of “{playing.Title}” by {playing.Subtitle}.", others) is { } song)
+    if (Starting is not null)
     {
-      await PlayAsync(song, songs);
+      return;
+    }
+
+    Starting = playing;
+    Changed?.Invoke();
+    try
+    {
+      if (await ChooseAsync($"Instead of “{playing.Title}” by {playing.Subtitle}.", others) is { } song)
+      {
+        await PlayAsync(song, songs);
+      }
+    }
+    finally
+    {
+      Starting = null;
+      Changed?.Invoke();
     }
   }
 

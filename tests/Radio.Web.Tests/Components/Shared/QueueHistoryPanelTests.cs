@@ -933,7 +933,7 @@ public class QueueHistoryPanelTests : TestContext
   });
 
   [Fact]
-  public void WithSpotifyPlaying_HistoryShowsSpotifysOwnList_AndTheConsolesOnRequest()
+  public async Task WithSpotifyPlaying_HistoryShowsSpotifysOwnList_AndTheConsolesOnRequest()
   {
     StubOwnHistory();
     var cut = RenderOn("Spotify");
@@ -948,6 +948,16 @@ public class QueueHistoryPanelTests : TestContext
     cut.FindAll(".sp-history-head").Should().BeEmpty();
     cut.FindAll(".history-row").Should().HaveCount(2);
     cut.FindAll(".centre-stats-chip").Select(c => c.TextContent.Trim()).Should().Equal("Spotify", "Other sources", "Stats");
+
+    StubSource("Vinyl");
+    await FireSourceChangedAsync(cut);
+    cut.FindAll(".centre-stats-chip").Select(c => c.TextContent.Trim()).Should().Equal("Stats");
+    cut.FindAll(".history-row").Should().HaveCount(2);
+
+    StubSource("Spotify");
+    await FireSourceChangedAsync(cut);
+    ClickTab(cut, "History");
+    cut.FindAll(".sp-history-head").Should().HaveCount(1, "the choice lasts until the source changes");
   }
 
   [Theory]

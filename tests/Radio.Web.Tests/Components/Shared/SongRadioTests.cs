@@ -87,6 +87,32 @@ public class SongRadioTests : TestContext
   }
 
   [Fact]
+  public void TappingAnOldMessage_WhileAnotherStationStarts_DoesNothing()
+  {
+    WhenAsked(songs => songs[0]);
+    Button().Find("button").Click();
+    var old = WaitForMessage();
+    var release = _api.Hold(HttpMethod.Get, "/api/spotify/search");
+    Button().Find("button").Click();
+    Eventually(() => Count("/api/spotify/search") == 2);
+
+    old.Click!(old);
+
+    _choosers.Should().BeEmpty();
+    release.SetResult();
+    Eventually(() => Count("/api/spotify/play") == 2);
+  }
+
+  [Fact]
+  public async Task WhetherItIsOffered_IsUnknown_WhenTheApiFails()
+  {
+    var radio = Services.GetRequiredService<SpotifySongRadio>();
+    (await radio.IsOfferedAsync()).Should().BeTrue();
+    _api.Route(HttpMethod.Get, "/api/spotify/status", HttpStatusCode.InternalServerError, null);
+    (await radio.IsOfferedAsync()).Should().BeNull("the buttons on screen stay, and a search under way goes on");
+  }
+
+  [Fact]
   public void WithoutAClearMatch_ItAsks_AndPlaysNothingUntilAnswered()
   {
     Finds(Enumerable.Range(0, 8).Select(i => Song($"x{i}", "Faith", $"Someone {i}")).ToArray());
@@ -247,8 +273,7 @@ public class SongRadioTests : TestContext
     cut.Find(".sp-row-main").Click();
     Eventually(() => LastPlayed is not null);
     LastPlayed.Should().Contain("spotify:track:a");
-    _api.Requests.Should().OnlyContain(r => r.Path == "/api/spotify/library/History" || r.Path == "/api/spotify/play",
-      "Spotify's terms do not allow storing what the list names");
+    _api.Requests.Should().OnlyContain(r => r.Path == "/api/spotify/library/History" || r.Path == "/api/spotify/play");
   }
 
   [Fact]

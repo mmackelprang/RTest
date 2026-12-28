@@ -350,7 +350,7 @@
   {
     await LoadPreferencesAsync();
     // First: the grid takes its column widths when it first appears and keeps them.
-    _spotifyOn = await SongRadio.IsOfferedAsync();
+    _spotifyOn = await SongRadio.IsOfferedAsync() ?? false;
     await LoadDataAsync();
   }
 

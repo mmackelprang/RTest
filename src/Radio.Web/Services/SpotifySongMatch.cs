@@ -71,16 +71,18 @@ internal static partial class SpotifySongMatch
     return result.ToString().TrimEnd();
   }
 
-  private const string SameSong =
-    @"(?:feat\b|ft\b|featuring\b|with\b|(?:\d{4}\s+)?(?:digital(?:ly)?\s+)?remaster|radio edit|single version|album version|original version)";
+  // The whole of a bracket or of what follows a dash must be one of these, so "Remastered Live" is not.
+  private const string SameRecording =
+    @"(?:(?:\d{4}\s+)?(?:digital(?:ly)?\s+)?remaster(?:ed)?(?:\s+version)?(?:\s+\d{4})?|radio edit|single version|album version|original version)";
 
-  [GeneratedRegex(@"[(\[]\s*" + SameSong + @"[^)\]]*[)\]]", RegexOptions.IgnoreCase)]
+  [GeneratedRegex(@"[(\[]\s*(?:(?:feat|ft|featuring)\b[^)\]]*|" + SameRecording + @"\s*)[)\]]", RegexOptions.IgnoreCase)]
   private static partial Regex SameSongInBrackets();
 
-  [GeneratedRegex(@"\s+-\s+" + SameSong + ".*$", RegexOptions.IgnoreCase)]
+  [GeneratedRegex(@"\s+-\s+" + SameRecording + @"\s*(?=$|\s-\s)", RegexOptions.IgnoreCase)]
   private static partial Regex SameSongAfterDash();
 
-  [GeneratedRegex(@"\s(?:feat\.?|ft\.?|featuring)\s.*$", RegexOptions.IgnoreCase)]
+  // Not a bare "ft", which is also feet. Stops before what may name another version.
+  [GeneratedRegex(@"\s(?:feat\.?|featuring)\s.*?(?=$|\s-\s|[(\[])", RegexOptions.IgnoreCase)]
   private static partial Regex Featuring();
 
   [GeneratedRegex(@"\s*[,;/&]\s*|\s+(?:feat\.?|ft\.?|featuring|and|with|x)\s+", RegexOptions.IgnoreCase)]
