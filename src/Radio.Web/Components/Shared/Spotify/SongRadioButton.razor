@@ -1,0 +1,61 @@
+@inject SpotifySongRadio SongRadio
+@implements IDisposable
+
+@* Song radio for one row of the console's own history. A row that names no song keeps the space, so that
+   what is beside it lines up. *@
+@if (SpotifySongMatch.IsSong(Title, Artist, SourceDetails))
+{
+  <button type="button" class="sp-icon-btn sp-song-radio" @ref="_button" title="Play this song, then similar ones"
+          aria-label="@($"Spotify song radio from {Title} by {Artist}")"
+          aria-disabled="@(SongRadio.Starting is null ? null : "true")" aria-busy="@(IsStarting ? "true" : null)"
+          @onclick="StartAsync" @onclick:stopPropagation="true">
+    @if (IsStarting)
+    {
+      <span class="spinner"></span>
+    }
+    else
+    {
+      <RadzenIcon Icon="sensors" />
+    }
+  </button>
+}
+else
+{
+  <span class="sp-icon-slot"></span>
+}
+
+@code {
+  [Parameter] public string? Title { get; set; }
+  [Parameter] public string? Artist { get; set; }
+  [Parameter] public string? SourceDetails { get; set; }
+
+  private ElementReference _button;
+  private readonly CancellationTokenSource _gone = new();
+
+  private bool IsStarting => ReferenceEquals(SongRadio.Starting, this);
+
+  protected override void OnInitialized() => SongRadio.Changed += OnChanged;
+
+  private async Task StartAsync()
+  {
+    if (await SongRadio.StartAsync(this, Title!.Trim(), Artist!.Trim(), _gone.Token) && !_gone.IsCancellationRequested)
+    {
+      try
+      {
+        await _button.FocusAsync();
+      }
+      catch (Exception ex) when (ex is JSException or InvalidOperationException or OperationCanceledException)
+      {
+        // Focus is a courtesy; the row may have just gone.
+      }
+    }
+  }
+
+  private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+  public void Dispose()
+  {
+    SongRadio.Changed -= OnChanged;
+    _gone.Cancel();
+  }
+}

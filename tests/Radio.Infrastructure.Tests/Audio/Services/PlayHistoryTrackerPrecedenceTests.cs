@@ -163,6 +163,24 @@ public class PlayHistoryTrackerPrecedenceTests
   private void RaiseIdentified(TrackMetadata track) =>
     _identification.RaiseTrackIdentifiedForTesting(new TrackIdentifiedEventArgs(track, 0.8));
 
+  // --- Spotify, whose terms forbid keeping what it plays ---------------------------------------
+
+  [Theory]
+  [InlineData(AudioSourceType.FilePlayer, true)]
+  [InlineData(AudioSourceType.Spotify, false)]
+  public void SpotifysPlays_AreNeverWritten_ByAnyRoute(AudioSourceType type, bool written)
+  {
+    using PlayHistoryTracker tracker = BuildTracker(type);
+    SetFileTags("Basket Case", "Green Day", "Dookie");
+
+    RaisePlaying();
+    RaiseIdentified(Identified("Basket Case", "Green Day", "Dookie"));
+    RaiseSongChanged(Identified("Longview", "Green Day", "Dookie"));
+
+    Assert.Equal(written, _entries.Count > 0);
+    Assert.Equal(written, _storedRows.Count > 0);
+  }
+
   // --- Bluetooth -----------------------------------------------------------------------------
 
   [Fact]

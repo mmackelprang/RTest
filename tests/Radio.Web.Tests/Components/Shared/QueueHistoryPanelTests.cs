@@ -91,6 +91,7 @@ public class QueueHistoryPanelTests : TestContext
     Services.AddSingleton<Radio.Web.Services.EncoderHudService>();
 
     Services.AddScoped<CentrePanelViewService>();
+    Services.AddScoped<Radio.Web.Services.SpotifySongRadio>();
 
     Services.AddSingleton(sp =>
       new AudioStateHubService(
@@ -917,6 +918,63 @@ public class QueueHistoryPanelTests : TestContext
     ClickTab(cut, "History");
     ClickTab(cut, "Browse");
     cut.FindComponent<Radio.Web.Components.Shared.Spotify.SpotifyBrowser>().Instance.Should().BeSameAs(browser);
+  }
+
+  // --- Spotify in History (UI-38, UI-39) ---
+
+  private void StubOwnHistory() => _api.Get("/api/playhistory", new
+  {
+    items = new[]
+    {
+      new { id = "1", playedAt = DateTime.UtcNow, source = "Radio", wasIdentified = true, track = new { title = "Faith", artist = "George Michael" } },
+      new { id = "2", playedAt = DateTime.UtcNow, source = "Radio", wasIdentified = false, track = new { title = "101.5 MHz", artist = "Radio" } }
+    },
+    totalCount = 2
+  });
+
+  [Fact]
+  public async Task WithSpotifyPlaying_HistoryShowsSpotifysOwnList_AndTheConsolesOnRequest()
+  {
+    StubOwnHistory();
+    var cut = RenderOn("Spotify");
+    _api.Requests.Should().NotContain(r => r.Path.Contains("/spotify/library"), "nothing is asked of Spotify until the list is shown");
+
+    ClickTab(cut, "History");
+    cut.FindAll(".sp-history-head").Should().HaveCount(1);
+    cut.FindAll(".history-row").Should().BeEmpty();
+    cut.FindAll(".centre-stats-chip").Select(c => c.TextContent.Trim()).Should().Equal("Spotify", "Other sources");
+
+    cut.FindAll(".centre-stats-chip")[1].Click();
+    cut.FindAll(".sp-history-head").Should().BeEmpty();
+    cut.FindAll(".history-row").Should().HaveCount(2);
+    cut.FindAll(".centre-stats-chip").Select(c => c.TextContent.Trim()).Should().Equal("Spotify", "Other sources", "Stats");
+
+    StubSource("Vinyl");
+    await FireSourceChangedAsync(cut);
+    cut.FindAll(".centre-stats-chip").Select(c => c.TextContent.Trim()).Should().Equal("Stats");
+    cut.FindAll(".history-row").Should().HaveCount(2);
+
+    StubSource("Spotify");
+    await FireSourceChangedAsync(cut);
+    ClickTab(cut, "History");
+    cut.FindAll(".sp-history-head").Should().HaveCount(1, "the choice lasts until the source changes");
+  }
+
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public void OtherSources_KeepTheConsolesHistory_WithSongRadioOnlyWhereItCanWork(bool spotifyOn)
+  {
+    StubOwnHistory();
+    _api.Get("/api/spotify/status", new SpotifyStatusDto { Enabled = spotifyOn });
+    var cut = RenderOn("RTLSDRCore");
+
+    ClickTab(cut, "History");
+
+    cut.FindAll(".sp-history-head").Should().BeEmpty();
+    cut.FindAll(".history-row").Should().HaveCount(2);
+    cut.FindAll(".sp-song-radio").Should().HaveCount(spotifyOn ? 1 : 0);
+    cut.FindAll(".sp-icon-slot").Should().HaveCount(spotifyOn ? 1 : 0);
   }
 
   // --- Bluetooth auto-switch ---

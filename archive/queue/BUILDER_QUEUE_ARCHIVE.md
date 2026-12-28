@@ -18,7 +18,7 @@
 
 ---
 
-## Shipped rows (142)
+## Shipped rows (144)
 
 ### GV-1 — GV Messages PR1 — Foundation + IA shell.
 
@@ -3795,3 +3795,31 @@ The plan claimed the **Stop button, doorbell preemption, `MaxPlaybackSeconds` (A
 **Detail: [`queue/ARCH-5.md`](ARCH-5.md)**
 
 ✅ **RE-SCOPED 2026-12-03 by its plan (owner: "continue"): 5.0 re-measure + 5a in-place seams now (break the engine ↔ Bluetooth and Sources ↔ Services cycles inside Infrastructure); 5b engine carve optional; Tuner, Bluetooth, Abstractions parked until a second consumer exists or the open Bluetooth/SDR rows close. 5.0 + 5a SHIPPED 2026-12-03 (merged in [#840](https://github.com/mmackelprang/RTest/pull/840), `39c9b23`; deployed; owner live UAT passed all four box checks the same day); the engine layer compiles alone. 5b (the engine carve, `Radio.Audio.SoundFlow`) SHIPPED 2026-12-03 on the owner's "Dispatch 5b" (merged in [#844](https://github.com/mmackelprang/RTest/pull/844), `997aca4`; deployed; owner box checks passed the same day). CLOSED 2026-12-03: 5c Tuner, 5d Bluetooth and 5f Abstractions parked, 5g not done, 5e not scheduled (dossier § Not done).** — **Split the audio core: contracts out of `Radio.Core`, the Sources ↔ Services cycle broken, SoundFlow / Tuner / Bluetooth moved out. Highest risk; measure `ARCH-1`/`ARCH-2` savings first** (ADR-037 step 5). — [detail](ARCH-5.md)
+
+### UI-38 — Spotify's own recently played list, on Home and `/history`
+
+| Field | Value |
+|---|---|
+| Status | ✅ [#855](https://github.com/mmackelprang/RTest/pull/855). Owner's check passed 2026-12-28 on `c9891766`. |
+| Plan | _no plan_ |
+| Spec / handoff | — |
+| Depends on | [#853](https://github.com/mmackelprang/RTest/pull/853) |
+| Branch | `feat/spotify-history-stations` |
+
+**Detail: [`queue/UI-38.md`](UI-38.md)**
+
+✅ **SHIPPED 2026-12-28 in [#855](https://github.com/mmackelprang/RTest/pull/855) (owner: *"showing spotify history on the recently played panel directly from spotify"*) — while Spotify is the source, the History tab shows Spotify's own recently played list, fetched when looked at and never stored.** The console keeps no Spotify history because Spotify's terms forbid it, so the tab now lists only other sources and doesn't say why. The feed already works (`/api/spotify/library/Recent`). — [detail](UI-38.md)
+
+### UI-39 — start a Spotify station from a song in the history
+
+| Field | Value |
+|---|---|
+| Status | ✅ [#855](https://github.com/mmackelprang/RTest/pull/855). Owner's check passed 2026-12-28 on `c9891766`. |
+| Plan | _no plan_ |
+| Spec / handoff | — |
+| Depends on | `UI-38` |
+| Branch | `feat/spotify-history-stations` |
+
+**Detail: [`queue/UI-39.md`](UI-39.md)**
+
+✅ **SHIPPED 2026-12-28 in [#855](https://github.com/mmackelprang/RTest/pull/855) (owner: *"a button to play a Spotify radio station based on a particular song"*) — one button per song in the console's own history, on Home and `/history`.** Starts at once on a clear match, asks if there is none. — [detail](UI-39.md)

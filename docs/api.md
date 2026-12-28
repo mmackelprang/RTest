@@ -477,7 +477,7 @@ is reported the same way. Everything below that fails for a reason the user can 
 | `GET player` | Current track, what it is playing from, and up to 20 upcoming tracks. |
 | `POST play` | `{ "uri", "contextUri"?, "list"?, "offset"?, "shuffle"? }`. Selects the Spotify source and plays. |
 | `POST queue` | `{ "uri" }`. Plays a song after the current one. |
-| `GET library/{list}?offset=` | One page of 20. `list`: `Recent`, `Playlists`, `LikedSongs`, `Albums`, `Artists`, `TopTracks`. |
+| `GET library/{list}?offset=` | One page of 20. `list`: `Recent`, `Playlists`, `LikedSongs`, `Albums`, `Artists`, `TopTracks`, or `History`: every recent play, repeats included, each with `playedAt`. Spotify gives the last 50. |
 | `GET contents?uri=&offset=` | Songs of a playlist or album, or albums of an artist. |
 | `GET search?q=` | Songs, albums, artists and playlists. |
 | `GET stations`, `POST stations` (`{ "uri" }`), `DELETE stations?uri=` | Saved stations: up to 12 songs to start from. |

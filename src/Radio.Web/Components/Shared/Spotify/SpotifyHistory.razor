@@ -1,0 +1,221 @@
+@using Radio.Core.Interfaces
+@using Radio.Core.Models.Audio
+@inject SpotifyApiService Spotify
+@inject AudioStateHubService Hub
+@inject NotificationService Notifications
+@implements IDisposable
+
+@* Spotify's own list of what the account played lately, on any device. Fetched while it is on screen and
+   never stored: Spotify's terms do not allow the console a history of its own (docs/SPOTIFY.md).
+   Spotify lists a song only once it has played to its end, so the one in the player is shown above the list. *@
+<div class="sp-section-head sp-history-head">
+  <span class="bt-connect-section-header">Recently played on Spotify</span>
+  <SpotifyLogo />
+</div>
+<div class="scrollable sp-scroll">
+  @if (_error is not null)
+  {
+    <div class="sp-empty" role="alert">
+      <span>@_error</span>
+      @if (_signInNeeded)
+      {
+        <a class="sp-btn is-primary" href="/spotify">Set up</a>
+      }
+      else
+      {
+        <button type="button" class="sp-btn" @onclick="() => ShowAsync(_offset)">Try again</button>
+      }
+    </div>
+  }
+  else if (_page is null)
+  {
+    @for (var i = 0; i < 5; i++)
+    {
+      <Skeleton Shape="Skeleton.SkeletonShape.ListRow" />
+    }
+  }
+  else if (_page.Items.Count == 0 && _current is null)
+  {
+    <div class="sp-empty">Spotify lists nothing played lately on this account.</div>
+  }
+  else
+  {
+    @if (_offset == 0)
+    {
+      @if (_current is { } current)
+      {
+        @* The local, not the field: a tap must play the song the row shows. *@
+        <SpotifyRow Item="current" IsCurrent="true" Note="@(_isPlaying ? "Playing now" : "Paused")" OnRadio="() => PlayAsync(current)" />
+      }
+      <p class="sp-history-note">Spotify adds a song once it has played to the end. Skipped songs aren't listed.</p>
+    }
+    @foreach (var item in _page.Items)
+    {
+      <SpotifyRow Item="item" OnChoose="() => PlayAsync(item)" OnRadio="() => PlayAsync(item)" OnQueue="() => QueueAsync(item)" />
+    }
+    @if (_offset > 0 || _page.NextOffset is not null)
+    {
+      <div class="sp-pager">
+        <button type="button" class="sp-btn" disabled="@(_offset == 0)" @onclick="() => ShowAsync(Math.Max(0, _offset - ISpotifyLibrary.PageSize))">Newer</button>
+        <span>@(_offset + 1)–@(_offset + _page.Items.Count)@(_page.Total is { } total ? $" of {total}" : "")</span>
+        <button type="button" class="sp-btn" disabled="@(_page.NextOffset is null)" @onclick="() => ShowAsync(_page.NextOffset ?? 0)">Older</button>
+      </div>
+    }
+  }
+</div>
+
+@code {
+  /// <summary>How often the list is read again while it is showing.</summary>
+  private static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(30);
+
+  private readonly CancellationTokenSource _gone = new();
+  private SpotifyItemPage? _page;
+  private int _offset;
+  private int _reads;
+  private string? _error;
+  private bool _signInNeeded;
+  private bool _starting;
+  private SpotifyItem? _current;
+  private bool _isPlaying;
+
+  protected override async Task OnInitializedAsync()
+  {
+    Hub.NowPlayingChanged += OnNowPlayingChangedAsync;
+    Hub.PlaybackStateChanged += OnPlayerChangedAsync;
+    _ = RefreshPeriodicallyAsync();
+    await ReadPlayerAsync();
+    await ShowAsync(0);
+  }
+
+  private async Task ShowAsync(int offset)
+  {
+    _offset = offset;
+    _page = null;
+    _error = null;
+    await ReadAsync();
+  }
+
+  private async Task RefreshPeriodicallyAsync()
+  {
+    using var timer = new PeriodicTimer(RefreshInterval);
+    try
+    {
+      while (await timer.WaitForNextTickAsync(_gone.Token))
+      {
+        await InvokeAsync(async () =>
+        {
+          await ReadPlayerAsync();
+          StateHasChanged();
+          await ReadAsync();
+          StateHasChanged();
+        });
+      }
+    }
+    catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
+    {
+      // No longer showing.
+    }
+  }
+
+  private Task OnNowPlayingChangedAsync(NowPlayingDto? _) => OnPlayerChangedAsync();
+
+  private Task OnPlayerChangedAsync() => _gone.IsCancellationRequested ? Task.CompletedTask : InvokeAsync(async () =>
+  {
+    var (current, isPlaying) = (_current, _isPlaying);
+    await ReadPlayerAsync();
+    var isNewSong = current?.Uri != _current?.Uri;
+    if (isNewSong || isPlaying != _isPlaying)
+    {
+      StateHasChanged();
+    }
+
+    if (isNewSong)
+    {
+      // The song before this one may have just been added. Not awaited: the hub waits for this handler before it
+      // passes on the next event to any open page, and this read goes out to Spotify.
+      _ = ReadAndShowAsync();
+    }
+  });
+
+  private async Task ReadAndShowAsync()
+  {
+    await ReadAsync();
+    StateHasChanged();
+  }
+
+  private async Task ReadPlayerAsync()
+  {
+    try
+    {
+      if ((await Spotify.GetPlayerAsync(_gone.Token)).Value is { } player)
+      {
+        _current = player.IsConnected && player.Track is { Type: "track" } track ? track : null;
+        _isPlaying = player.IsPlaying;
+      }
+    }
+    catch (OperationCanceledException)
+    {
+      // No longer showing.
+    }
+  }
+
+  private async Task ReadAsync()
+  {
+    var read = ++_reads;
+    try
+    {
+      var result = await Spotify.GetListAsync(SpotifyList.History, _offset, _gone.Token);
+      // Only the newest read counts: it may be for another page, or a later answer for this one.
+      if (read != _reads)
+      {
+        return;
+      }
+
+      // A list already on screen outlives a passing failure, but not the end of the sign-in.
+      if (result.Ok || _page is null || result.SignInNeeded)
+      {
+        (_error, _signInNeeded) = (result.Error, result.SignInNeeded);
+        _page = result.Value ?? _page;
+      }
+    }
+    catch (OperationCanceledException)
+    {
+      // No longer showing.
+    }
+  }
+
+  /// <summary>Plays one song, and similar ones after it, as "Recently played" in Browse does.</summary>
+  private async Task PlayAsync(SpotifyItem item)
+  {
+    if (_starting)
+    {
+      return;
+    }
+
+    _starting = true;
+    try
+    {
+      var result = await Spotify.PlayAsync(new(item.Uri));
+      if (!result.Ok)
+      {
+        Say(result, "");
+      }
+    }
+    finally
+    {
+      _starting = false;
+    }
+  }
+
+  private async Task QueueAsync(SpotifyItem item) => Say(await Spotify.AddToQueueAsync(item.Uri), $"{item.Title} plays next");
+
+  private void Say(SpotifyResult<bool> result, string done) =>
+    Notifications.Notify(result.Ok ? NotificationSeverity.Success : NotificationSeverity.Warning, "Spotify", result.Error ?? done);
+
+  public void Dispose()
+  {
+    Hub.NowPlayingChanged -= OnNowPlayingChangedAsync;
+    Hub.PlaybackStateChanged -= OnPlayerChangedAsync;
+    _gone.Cancel();
+  }
+}

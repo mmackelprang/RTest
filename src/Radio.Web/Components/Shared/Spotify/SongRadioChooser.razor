@@ -1,0 +1,37 @@
+@using Radio.Core.Models.Audio
+@inject DialogService Dialogs
+
+@* Which song did you mean? Closes with the chosen SpotifyItem, or with nothing. *@
+<div class="sp-choose">
+  <p class="sp-choose-why">@Why</p>
+  @foreach (var song in Songs)
+  {
+    <SpotifyRow Item="song" OnChoose="() => Dialogs.Close(song)" />
+  }
+  <div class="sp-choose-foot">
+    <SpotifyLogo />
+    <button type="button" class="sp-btn" @ref="_cancel" @onclick="() => Dialogs.Close(null)">Cancel</button>
+  </div>
+</div>
+
+@code {
+  [Parameter, EditorRequired] public string Why { get; set; } = "";
+  [Parameter, EditorRequired] public IReadOnlyList<SpotifyItem> Songs { get; set; } = [];
+
+  private ElementReference _cancel;
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender)
+    {
+      try
+      {
+        await _cancel.FocusAsync();
+      }
+      catch (Exception ex) when (ex is JSException or InvalidOperationException or OperationCanceledException)
+      {
+        // Focus is a courtesy; the dialog may already be closing.
+      }
+    }
+  }
+}

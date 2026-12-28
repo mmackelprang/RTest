@@ -82,6 +82,8 @@ public class HomePageTests : TestContext
     // QueueHistoryPanel (the Home centre, UI-17) takes view requests from the layout through this,
     // reads Bluetooth status when Bluetooth is the source, and hosts RadioControlPanel on its Radio tab.
     Services.AddScoped<CentrePanelViewService>();
+    Services.AddScoped<Radio.Web.Services.SpotifySongRadio>();
+    Services.AddHttpClient<SpotifyApiService>(c => c.BaseAddress = new Uri(HermeticTestRig.ApiBaseUrl));
     Services.AddHttpClient<BluetoothApiService>();
     Services.AddOptions<Radio.Web.Models.RdsScrollOptions>();
 

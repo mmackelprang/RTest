@@ -40,6 +40,8 @@ public class PlayHistoryPageTests : TestContext
 
     // Add real HttpClient services
     Services.AddHttpClient<PlayHistoryApiService>();
+    Services.AddHttpClient<SpotifyApiService>(c => c.BaseAddress = new Uri(HermeticTestRig.ApiBaseUrl));
+    Services.AddScoped<Radio.Web.Services.SpotifySongRadio>();
     Services.AddHttpClient<ConfigurationApiService>();
     
     // Setup JSInterop for Radzen components

@@ -82,6 +82,20 @@ span.sp-row-main { cursor: default; }
   color: var(--text-inverse); font: 600 10px/14px var(--font-body); vertical-align: 1px;
 }
 
+/* ── Song radio from the console's own history, and Spotify's list in its place ── */
+.history-row { cursor: default; }
+.history-row.has-song-radio { padding-right: 8px; }
+.sp-icon-slot { display: inline-block; flex-shrink: 0; width: 44px; height: 44px; vertical-align: middle; }
+.sp-song-radio { vertical-align: middle; }
+.sp-song-radio .spinner { width: 20px; height: 20px; }
+.sp-song-radio[aria-disabled="true"]:not([aria-busy="true"]) { opacity: 0.4; cursor: default; }
+.sp-history-head { flex-shrink: 0; }
+.sp-history-note { margin: 4px 0 8px; padding: 0 16px; font-size: 13px; color: var(--text-medium); }
+.sp-history-switch { display: flex; gap: 4px; margin: 0 auto 0 16px; }
+.sp-choose-why { margin: 0 0 8px; padding: 0 16px; font-size: 15px; color: var(--text-medium); }
+.sp-choose-foot { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px 0; }
+.sp-choose-foot .sp-btn { min-height: 56px; padding: 8px 24px; }
+
 /* ── Up next: the tile beside the list ── */
 .sp-from { font: 600 16px/1.3 var(--font-body); color: var(--text-high); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
