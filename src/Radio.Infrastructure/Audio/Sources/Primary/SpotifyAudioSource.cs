@@ -5,6 +5,8 @@ using Radio.Core.Interfaces.Audio;
 using Radio.Core.Models.Audio;
 using Radio.Fingerprinting.Models;
 using Radio.Metrics;
+using SoundFlow.Abstracts;
+using SoundFlow.Structs;
 
 namespace Radio.Infrastructure.Audio.Sources.Primary;
 
@@ -32,6 +34,10 @@ public class SpotifyAudioSource : USBAudioSourceBase, IPausesForAnnouncements
   // The player reports a start a little after accepting it. Until then its state still says "not playing",
   // and must not be taken to mean there is nothing to pause.
   private static readonly TimeSpan StartGrace = TimeSpan.FromSeconds(3);
+
+  // Real audio gathered before the first sound. The capture delivers 20 ms at a time, so this rides out late
+  // blocks; it is also how far the speakers run behind the player.
+  private const float CushionSeconds = 0.25f;
 
   private readonly ISpotifyPlayer _player;
   private readonly string _captureDevice;
@@ -223,6 +229,20 @@ public class SpotifyAudioSource : USBAudioSourceBase, IPausesForAnnouncements
       Logger.LogWarning("Spotify did not resume: {Reason}", ex.Message);
       DeclineToPlay();
     }
+  }
+
+  /// <inheritdoc/>
+  /// <remarks>
+  /// The base's drift correction repeats 2 ms at a time until the buffer holds 0.6 s. From an empty buffer
+  /// that is about 300 repeats, heard as a flutter for the first seconds. Spotify's virtual device has no
+  /// clock of its own and runs on the speakers', so there is normally no drift to correct: fill a cushion first instead.
+  /// </remarks>
+  protected internal override BufferedSoundGenerator<float> CreateCaptureGenerator(AudioEngine engine, AudioFormat format)
+  {
+    var generator = new BufferedSoundGenerator<float>(
+      engine, format, Logger, metricsCollector: MetricsCollector, disableDriftCompensation: true);
+    generator.ConfigurePriming(CushionSeconds);
+    return generator;
   }
 
   /// <summary>Starts the capture. Separate so tests can run the rest without an audio device.</summary>

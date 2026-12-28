@@ -7,6 +7,7 @@ using Radio.Audio.SoundFlow;
 using Radio.Metrics;
 using Radio.Fingerprinting.Services;
 using Radio.Fingerprinting.Models;
+using SoundFlow.Abstracts;
 using SoundFlow.Abstracts.Devices;
 using SoundFlow.Backends.MiniAudio;
 using SoundFlow.Enums;
@@ -377,8 +378,7 @@ public abstract class USBAudioSourceBase : PrimaryAudioSourceBase
         // PlaybackService.StopAsync (called at the top of PlayComponentAsync).
         // Reusing a disposed generator causes AddSamples to no-op and GenerateAudio
         // to fill silence — the root cause of audio dropout after long uptime.
-        _soundGenerator = new BufferedSoundGenerator<float>(
-          engine, format, Logger, metricsCollector: MetricsCollector);
+        _soundGenerator = CreateCaptureGenerator(engine, format);
 
         var success = await _playbackService.PlayComponentAsync(
           _playbackId, _soundGenerator, Volume, cancellationToken);
@@ -472,6 +472,10 @@ public abstract class USBAudioSourceBase : PrimaryAudioSourceBase
       _soundGenerator = null; // Disposed by StopAsync
     }
   }
+
+  /// <summary>Creates the buffer between the capture and the mixer. Called for every start.</summary>
+  protected internal virtual BufferedSoundGenerator<float> CreateCaptureGenerator(AudioEngine engine, AudioFormat format) =>
+    new(engine, format, Logger, metricsCollector: MetricsCollector);
 
   /// <summary>Rebuilds the capture pipeline after a stall. Overridden by a source whose stop does more than that.</summary>
   protected virtual async Task RestartCaptureAsync()
