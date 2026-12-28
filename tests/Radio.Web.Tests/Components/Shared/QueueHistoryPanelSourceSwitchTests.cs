@@ -65,6 +65,8 @@ public class QueueHistoryPanelSourceSwitchTests : TestContext
     Services.AddOptions<RdsScrollOptions>();
     Services.AddSingleton<EncoderHudService>();
     Services.AddScoped<CentrePanelViewService>();
+    Services.AddScoped<Radio.Web.Services.SpotifySongRadio>();
+    Services.AddSingleton(_ => new SpotifyApiService(NewClient(), NullLogger<SpotifyApiService>.Instance));
     Services.AddSingleton(sp => new AudioStateHubService(
       NullLogger<AudioStateHubService>.Instance,
       sp.GetRequiredService<IConfiguration>(),

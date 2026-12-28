@@ -33,6 +33,9 @@ public sealed record SpotifyItem
   /// <summary>Number of tracks, for a playlist or album.</summary>
   public int? TrackCount { get; init; }
 
+  /// <summary>When it was played, in <see cref="Interfaces.SpotifyList.History"/> only.</summary>
+  public DateTimeOffset? PlayedAt { get; init; }
+
   /// <summary>The id part of <see cref="Uri"/>.</summary>
   public string Id => Uri[(Uri.LastIndexOf(':') + 1)..];
 

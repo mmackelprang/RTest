@@ -4,6 +4,7 @@
 @using Radio.Web.Components.Shared
 @inject PlayHistoryApiService HistoryApi
 @inject ConfigurationApiService ConfigApi
+@inject Radio.Web.Services.SpotifySongRadio SongRadio
 @inject ILogger<PlayHistoryPage> Logger
 @inject NotificationService NotificationService
 @implements IDisposable
@@ -170,14 +171,20 @@
               </span>
             </Template>
           </RadzenDataGridColumn>
-          <RadzenDataGridColumn TItem="PlayHistoryEntryDto" Title="Actions" Width="100px" Sortable="false" Filterable="false">
+          <RadzenDataGridColumn TItem="PlayHistoryEntryDto" Title="Actions" Width="@(_spotifyOn ? "164px" : "108px")" Sortable="false" Filterable="false">
             <Template Context="item">
+              @if (_spotifyOn)
+              {
+                <Radio.Web.Components.Shared.Spotify.SongRadioButton @key="item.Id" Title="@item.Title" Artist="@item.Artist" SourceDetails="@item.SourceDetails" />
+              }
               <RadzenButton Icon="info"
+                            aria-label="@($"Details for {item.Title}")"
                             Size="ButtonSize.Small"
                             ButtonStyle="ButtonStyle.Info"
                             Variant="Variant.Text"
                             Click="@(() => ShowDetailDialog(item))" />
               <RadzenButton Icon="delete"
+                            aria-label="@($"Delete {item.Title} from history")"
                             Size="ButtonSize.Small"
                             ButtonStyle="ButtonStyle.Danger"
                             Variant="Variant.Text"
@@ -315,6 +322,9 @@
   private PlayHistoryStatsDto? _stats;
   private PlayHistoryEntryDto? _selectedItem;
   private bool _isLoading = true;
+
+  // Whether Spotify is turned on, which is when songs get a Song radio button (UI-39).
+  private bool _spotifyOn;
   private DateTime? _selectedDate;
   private string _sourceFilter = "All";
   private string _searchQuery = "";
@@ -339,7 +349,9 @@
   protected override async Task OnInitializedAsync()
   {
     await LoadPreferencesAsync();
+    var spotifyOn = SongRadio.IsOfferedAsync();
     await LoadDataAsync();
+    _spotifyOn = await spotifyOn;
   }
 
   private Task LoadPreferencesAsync()

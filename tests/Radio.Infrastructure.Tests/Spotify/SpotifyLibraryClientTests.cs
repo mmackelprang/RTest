@@ -109,6 +109,27 @@ public sealed class SpotifyLibraryClientTests : IDisposable
   }
 
   [Fact]
+  public async Task History_KeepsEveryPlayAndItsTime_WhereRecentDoesNot_AndStoresNothing()
+  {
+    SignIn();
+    _spotify.Json("me/player/recently-played", $$$"""
+      {"items":[{"track":{{{Track}}},"played_at":"2026-12-28T15:04:05.123Z"},{"track":null,"played_at":"2026-12-28T15:01:00Z"},
+        {"track":{{{Track}}},"played_at":"2026-12-28T14:00:00Z"},{"track":{{{Track}}}}]}
+      """);
+
+    var history = await _client.GetListAsync(SpotifyList.History, 0);
+    var recent = await _client.GetListAsync(SpotifyList.Recent, 0);
+
+    Assert.Equal(
+      [new DateTimeOffset(2026, 12, 28, 15, 4, 5, 123, TimeSpan.Zero), new DateTimeOffset(2026, 12, 28, 14, 0, 0, TimeSpan.Zero), null],
+      history.Items.Select(i => i.PlayedAt));
+    Assert.Null(Assert.Single(recent.Items).PlayedAt);
+    Assert.Equal(1, _spotify.Count("recently-played"));
+    // The sign-in is the only thing this client ever writes down.
+    Assert.Equal([SpotifyLibraryClient.RefreshTokenTag], _secrets.Keys);
+  }
+
+  [Fact]
   public async Task Lists_AreCachedBriefly_AndNotAfterSigningOut()
   {
     SignIn();

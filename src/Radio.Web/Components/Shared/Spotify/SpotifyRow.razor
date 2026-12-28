@@ -53,6 +53,10 @@
           <span class="sp-explicit" title="Explicit">E</span>
         }
         @Describe(Item)
+        @if (Item.PlayedAt is { } playedAt)
+        {
+          <text> · </text>@Timestamps.FormatRelative(playedAt.LocalDateTime)
+        }
       </span>
     </span>
     @if (Item.DurationMs is { } ms)

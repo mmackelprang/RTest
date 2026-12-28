@@ -21,7 +21,10 @@ public enum SpotifyList
   Artists,
 
   /// <summary>Most played tracks of the last few weeks.</summary>
-  TopTracks
+  TopTracks,
+
+  /// <summary>Every recent play, newest first, repeats included, each with when it was played.</summary>
+  History
 }
 
 /// <summary>Search results by type.</summary>

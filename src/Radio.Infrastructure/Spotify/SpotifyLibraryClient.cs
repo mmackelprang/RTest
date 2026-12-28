@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
@@ -169,9 +170,10 @@ public sealed class SpotifyLibraryClient : ISpotifyLibrary, IDisposable
     switch (list)
     {
       case SpotifyList.Recent:
-        var recent = await GetAsync("me/player/recently-played?limit=50", TimeSpan.FromSeconds(30), cancellationToken);
-        var played = ReadItems(recent, "track").DistinctBy(t => t.Uri).ToList();
-        return Slice(played, offset, limit);
+        return Slice((await GetPlaysAsync(cancellationToken)).DistinctBy(t => t.Uri).Select(t => t with { PlayedAt = null }).ToList(), offset, limit);
+
+      case SpotifyList.History:
+        return Slice(await GetPlaysAsync(cancellationToken), offset, limit);
 
       case SpotifyList.Artists:
         // Paged by cursor rather than offset; fifty is plenty for a wall panel.
@@ -194,6 +196,29 @@ public sealed class SpotifyLibraryClient : ISpotifyLibrary, IDisposable
       default:
         throw new ArgumentOutOfRangeException(nameof(list), list, null);
     }
+  }
+
+  /// <summary>The account's last fifty plays, which is all Spotify gives.</summary>
+  private async Task<IReadOnlyList<SpotifyItem>> GetPlaysAsync(CancellationToken cancellationToken)
+  {
+    var body = await GetAsync("me/player/recently-played?limit=50", TimeSpan.FromSeconds(30), cancellationToken);
+    if (!body.TryGetProperty("items", out var plays) || plays.ValueKind != JsonValueKind.Array)
+    {
+      return [];
+    }
+
+    var items = new List<SpotifyItem>();
+    foreach (var play in plays.EnumerateArray())
+    {
+      if (play.ValueKind == JsonValueKind.Object && play.TryGetProperty("track", out var track) && ReadItem(track) is { } item)
+      {
+        var when = DateTimeOffset.TryParse(Text(play, "played_at"), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at)
+          ? at : (DateTimeOffset?)null;
+        items.Add(item with { PlayedAt = when });
+      }
+    }
+
+    return items;
   }
 
   /// <inheritdoc/>

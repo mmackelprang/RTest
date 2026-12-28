@@ -15,6 +15,7 @@
 @inject PlaylistApiService PlaylistApi
 @inject SourcesApiService SourcesApi
 @inject BluetoothApiService BluetoothApi
+@inject Radio.Web.Services.SpotifySongRadio SongRadio
 @inject ConfigurationApiService ConfigApi
 @inject Radio.Web.Services.CentrePanelViewService CentrePanelViews
 @inject IOptionsMonitor<DisplayOptions> DisplayOptionsMonitor
@@ -72,7 +73,15 @@
       </div>
     }
     <div class="queue-split-tab-spacer"></div>
-    @if (_activeTab == TabHistory)
+    @if (_activeTab == TabHistory && SourceTypeHelper.IsSpotify(_sourceType))
+    {
+      @* UI-38. The console keeps no history of Spotify, whose own list stands in for it here. *@
+      <button type="button" class="centre-stats-chip @(_consoleHistory ? null : "is-on")" aria-pressed="@(_consoleHistory ? "false" : "true")"
+              @onclick="() => _consoleHistory = false">Spotify</button>
+      <button type="button" class="centre-stats-chip @(_consoleHistory ? "is-on" : null)" aria-pressed="@(_consoleHistory ? "true" : "false")"
+              @onclick="() => _consoleHistory = true">Other sources</button>
+    }
+    @if (_activeTab == TabHistory && !ShowsSpotifyHistory)
     {
       @* UI-17 point 1. Off by default; persisted console-wide in the config store. *@
       <button type="button"
@@ -207,6 +216,10 @@
               </div>
             }
           }
+          else if (ShowsSpotifyHistory)
+          {
+            <Radio.Web.Components.Shared.Spotify.SpotifyHistory />
+          }
           else if (_activeTab == TabHistory)
           {
             @if (_isLoadingHistory)
@@ -223,7 +236,7 @@
               <div class="scrollable" style="flex: 1; overflow-y: auto; min-height: 0;">
                 @foreach (var item in _historyItems)
                 {
-                  <div class="list-item-touch">
+                  <div class="list-item-touch history-row @(_spotifyOn ? "has-song-radio" : null)" @key="item.Id">
                     <div style="width: 36px; height: 36px; flex-shrink: 0; border-radius: 4px; overflow: hidden; display: flex; align-items: center; justify-content: center;">
                       @if (!string.IsNullOrEmpty(item.Track?.CoverArtUrl)
                         && item.Track.CoverArtUrl != "/images/default-album-art.png")
@@ -263,6 +276,10 @@
                                  IsPill="true"
                                  Text="@item.Source"
                                  Style="font-size: 13px;" />
+                    @if (_spotifyOn)
+                    {
+                      <Radio.Web.Components.Shared.Spotify.SongRadioButton Title="@item.Title" Artist="@item.Artist" SourceDetails="@item.SourceDetails" />
+                    }
                   </div>
                 }
               </div>
@@ -340,7 +357,7 @@
             </div>
           </div>
         }
-        else if (_showStats)
+        else if (_showStats && !ShowsSpotifyHistory)
         {
           <!-- History stats (UI-17 point 1): rendered only while the Stats chip is on. With it off
                there is no right column and the history list takes the full width. -->
@@ -442,6 +459,12 @@
   private List<PlayHistoryEntryDto> _historyItems = new();
   private PlayHistoryStatsDto? _historyStats;
   private bool _isLoadingHistory;
+
+  // With Spotify as the source, History shows Spotify's own list unless this is set (UI-38).
+  private bool _consoleHistory;
+
+  // Whether Spotify is turned on, which is when songs get a Song radio button (UI-39).
+  private bool _spotifyOn;
   private int _playedCount;
   // Aggregate of every queue item's parsed Duration string. Surfaced as "h:mm:ss" in the
   // Queue Total tile via Durations.FormatLong. Zero when no rows have durations yet.
@@ -467,6 +490,8 @@
   private string _topTrackTooltip = string.Empty;
   private string _topArtistDisplay = "—";
   private string _topArtistTooltip = string.Empty;
+
+  private bool ShowsSpotifyHistory => _activeTab == TabHistory && SourceTypeHelper.IsSpotify(_sourceType) && !_consoleHistory;
 
   private IReadOnlyList<int> VisibleTabs => TabsFor(_sourceType, _btConnected, _activeTab);
 
@@ -600,6 +625,7 @@
         {
           var result = await HistoryApi.GetHistoryAsync(limit: 50);
           _historyItems = result?.Items ?? new();
+          _spotifyOn = await SongRadio.IsOfferedAsync();
           if (_showStats)
           {
             await RefreshHistoryStatsAsync();
@@ -758,6 +784,7 @@
       _userOverrodeTab = false;
     }
 
+    _consoleHistory = false;
     _btStatus = null;
     _btConnected = false;
     if (IsBluetooth(_sourceType))
@@ -957,7 +984,9 @@
 
       var listTask = HistoryApi.GetHistoryAsync(limit: 50);
       var statsTask = HistoryApi.GetStatsAsync();
-      await Task.WhenAll(listTask, statsTask);
+      var spotifyTask = SongRadio.IsOfferedAsync();
+      await Task.WhenAll(listTask, statsTask, spotifyTask);
+      _spotifyOn = await spotifyTask;
 
       _historyItems = (await listTask)?.Items ?? new();
       _historyStats = await statsTask;
