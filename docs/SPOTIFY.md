@@ -84,7 +84,10 @@ secret store. The Client ID isn't a secret.
 
 - **Spotify's own list.** With Spotify playing, *Home > History* shows the account's last 50 plays from Spotify,
   repeats included. It covers every device on the account, not only the console. *Other sources* switches to the
-  console's own history.
+  console's own history. `/history` has the same switch, and starts on the console's own.
+- **What Spotify lists.** A song is added when it has played to its end, with that time. One that was skipped is not
+  (seen on the console 2026-12-28, one of them after more than two minutes of playing). The song in the player is shown
+  above the list, from the player itself.
 - **Song radio from the console's history.** The button beside each song there, and on `/history`, searches Spotify for
   that title and artist and plays the song, with similar ones after it (Spotify's *Autoplay*, which is a setting of the
   account). It starts at once only if the title and an artist match; otherwise it asks which song was meant. Another

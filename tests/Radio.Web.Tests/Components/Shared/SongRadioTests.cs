@@ -1,6 +1,7 @@
 using System.Net;
 using Bunit;
 using FluentAssertions;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Radio.Core.Interfaces;
@@ -9,6 +10,7 @@ using Radio.Web.Components.Shared.Spotify;
 using Radio.Web.Models;
 using Radio.Web.Services;
 using Radio.Web.Services.ApiClients;
+using Radio.Web.Services.Hub;
 using Radio.Web.Tests.TestHelpers;
 using Radzen;
 
@@ -28,6 +30,11 @@ public class SongRadioTests : TestContext
       new HttpClient(_api, disposeHandler: false) { BaseAddress = new Uri(HermeticTestRig.ApiBaseUrl) },
       NullLogger<SpotifyApiService>.Instance));
     Services.AddScoped<SpotifySongRadio>();
+    Services.AddSingleton<IConfiguration>(new ConfigurationBuilder().AddInMemoryCollection(
+      new Dictionary<string, string?> { ["ApiBaseUrl"] = HermeticTestRig.ApiBaseUrl }).Build());
+    Services.AddSingleton(sp => new AudioStateHubService(
+      NullLogger<AudioStateHubService>.Instance, sp.GetRequiredService<IConfiguration>(), transport: new OfflineHubTransport()));
+    _api.Get("/api/spotify/player", SpotifyPlayerState.Disconnected);
     _api.Post("/api/spotify/play", HttpStatusCode.NoContent);
     Status(Ready);
     Finds(Song("a", "Faith", "George Michael"), Song("b", "Faith - Live", "George Michael"));
@@ -242,6 +249,18 @@ public class SongRadioTests : TestContext
     cut.WaitForElement("[aria-label='Delete Faith from history']");
     cut.FindAll(".sp-song-radio").Should().HaveCount(spotifyOn ? 1 : 0);
     cut.Markup.Should().Contain($"width:{width}");
+
+    var switches = cut.FindAll(".sp-history-switch button");
+    switches.Should().HaveCount(spotifyOn ? 2 : 0);
+    if (spotifyOn)
+    {
+      _api.Get("/api/spotify/library/History", new SpotifyItemPage([Song("a", "Shattered", "The Rolling Stones")], 1, null));
+      switches[0].Click();
+      cut.WaitForElement(".sp-row").TextContent.Should().Contain("Shattered");
+      cut.Markup.Should().NotContain("Clear All", "it would seem to clear Spotify's list").And.NotContain("Filter by Date");
+      cut.FindAll(".sp-history-switch button")[1].Click();
+      cut.WaitForElement("[aria-label='Delete Faith from history']");
+    }
   }
 
   [Fact]
@@ -273,7 +292,36 @@ public class SongRadioTests : TestContext
     cut.Find(".sp-row-main").Click();
     Eventually(() => LastPlayed is not null);
     LastPlayed.Should().Contain("spotify:track:a");
-    _api.Requests.Should().OnlyContain(r => r.Path == "/api/spotify/library/History" || r.Path == "/api/spotify/play");
+    _api.Requests.Should().OnlyContain(r => r.Path.StartsWith("/api/spotify/"));
+  }
+
+  private void Player(SpotifyItem track, string status = "Playing") => _api.Route(HttpMethod.Get, "/api/spotify/player", HttpStatusCode.OK,
+    System.Text.Json.JsonSerializer.Serialize(new { isConnected = true, isLoggedIn = true, status, track }));
+
+  [Fact]
+  public async Task SpotifysOwnList_StartsWithTheSongInThePlayer_AndIsReadAgainWhenItChanges()
+  {
+    SpotifyItem first = Song("a", "Faith", "George Michael"), second = Song("b", "Shattered", "The Rolling Stones");
+    _api.Get("/api/spotify/library/History", new SpotifyItemPage([], 0, null));
+    Player(first);
+    var hub = Services.GetRequiredService<AudioStateHubService>();
+    var cut = RenderComponent<SpotifyHistory>();
+    cut.WaitForAssertion(() => cut.FindAll(".sp-row").Should().HaveCount(1));
+    cut.Find(".sp-row").TextContent.Should().Contain("Faith").And.Contain("Playing now");
+    cut.Find(".sp-history-note").TextContent.Should().Contain("once it has played to the end");
+
+    // Spotify lists a song when it ends, which is when the next one starts.
+    Player(second);
+    _api.Get("/api/spotify/library/History", new SpotifyItemPage([first with { PlayedAt = DateTimeOffset.Now }], 1, null));
+    await cut.InvokeAsync(() => HubEventFire.FireAsync<NowPlayingDto?>(hub, "NowPlayingChanged", null));
+
+    cut.WaitForAssertion(() => cut.FindAll(".sp-row-title").Select(t => t.TextContent).Should().Equal("Shattered", "Faith"));
+
+    var reads = Count("/api/spotify/library/History");
+    Player(second, "Paused");
+    await cut.InvokeAsync(() => HubEventFire.FireAsync(hub, "PlaybackStateChanged"));
+    cut.WaitForAssertion(() => cut.Find(".sp-row").TextContent.Should().Contain("Paused"));
+    Count("/api/spotify/library/History").Should().Be(reads, "the same song is still in the player");
   }
 
   [Fact]

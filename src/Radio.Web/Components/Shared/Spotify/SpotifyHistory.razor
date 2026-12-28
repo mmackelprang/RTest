@@ -1,11 +1,13 @@
 @using Radio.Core.Interfaces
 @using Radio.Core.Models.Audio
 @inject SpotifyApiService Spotify
+@inject AudioStateHubService Hub
 @inject NotificationService Notifications
 @implements IDisposable
 
 @* Spotify's own list of what the account played lately, on any device. Fetched while it is on screen and
-   never stored: Spotify's terms do not allow the console a history of its own (docs/SPOTIFY.md). *@
+   never stored: Spotify's terms do not allow the console a history of its own (docs/SPOTIFY.md).
+   Spotify lists a song only once it has played to its end, so the one in the player is shown above the list. *@
 <div class="sp-section-head sp-history-head">
   <span class="bt-connect-section-header">Recently played on Spotify</span>
   <SpotifyLogo />
@@ -32,12 +34,20 @@
       <Skeleton Shape="Skeleton.SkeletonShape.ListRow" />
     }
   }
-  else if (_page.Items.Count == 0)
+  else if (_page.Items.Count == 0 && _current is null)
   {
     <div class="sp-empty">Spotify lists nothing played lately on this account.</div>
   }
   else
   {
+    @if (_offset == 0)
+    {
+      @if (_current is not null)
+      {
+        <SpotifyRow Item="_current" IsCurrent="true" Note="@(_isPlaying ? "Playing now" : "Paused")" OnRadio="() => PlayAsync(_current)" />
+      }
+      <p class="sp-history-note">Spotify adds a song once it has played to the end. Skipped songs aren't listed.</p>
+    }
     @foreach (var item in _page.Items)
     {
       <SpotifyRow Item="item" OnChoose="() => PlayAsync(item)" OnRadio="() => PlayAsync(item)" OnQueue="() => QueueAsync(item)" />
@@ -55,7 +65,7 @@
 
 @code {
   /// <summary>How often the list is read again while it is showing.</summary>
-  private static readonly TimeSpan RefreshInterval = TimeSpan.FromMinutes(1);
+  private static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(30);
 
   private readonly CancellationTokenSource _gone = new();
   private SpotifyItemPage? _page;
@@ -63,10 +73,15 @@
   private string? _error;
   private bool _signInNeeded;
   private bool _starting;
+  private SpotifyItem? _current;
+  private bool _isPlaying;
 
   protected override async Task OnInitializedAsync()
   {
+    Hub.NowPlayingChanged += OnNowPlayingChangedAsync;
+    Hub.PlaybackStateChanged += OnPlayerChangedAsync;
     _ = RefreshPeriodicallyAsync();
+    await ReadPlayerAsync();
     await ShowAsync(0);
   }
 
@@ -87,12 +102,48 @@
       {
         await InvokeAsync(async () =>
         {
+          await ReadPlayerAsync();
           await ReadAsync();
           StateHasChanged();
         });
       }
     }
     catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
+    {
+      // No longer showing.
+    }
+  }
+
+  private Task OnNowPlayingChangedAsync(NowPlayingDto? _) => OnPlayerChangedAsync();
+
+  private Task OnPlayerChangedAsync() => _gone.IsCancellationRequested ? Task.CompletedTask : InvokeAsync(async () =>
+  {
+    var (current, isPlaying) = (_current, _isPlaying);
+    await ReadPlayerAsync();
+    if (current?.Uri != _current?.Uri)
+    {
+      // The song before this one may have just been added.
+      await ReadAsync();
+    }
+    else if (isPlaying == _isPlaying)
+    {
+      return;
+    }
+
+    StateHasChanged();
+  });
+
+  private async Task ReadPlayerAsync()
+  {
+    try
+    {
+      if ((await Spotify.GetPlayerAsync(_gone.Token)).Value is { } player)
+      {
+        _current = player.IsConnected && player.Track is { Type: "track" } track ? track : null;
+        _isPlaying = player.IsPlaying;
+      }
+    }
+    catch (OperationCanceledException)
     {
       // No longer showing.
     }
@@ -150,5 +201,10 @@
   private void Say(SpotifyResult<bool> result, string done) =>
     Notifications.Notify(result.Ok ? NotificationSeverity.Success : NotificationSeverity.Warning, "Spotify", result.Error ?? done);
 
-  public void Dispose() => _gone.Cancel();
+  public void Dispose()
+  {
+    Hub.NowPlayingChanged -= OnNowPlayingChangedAsync;
+    Hub.PlaybackStateChanged -= OnPlayerChangedAsync;
+    _gone.Cancel();
+  }
 }

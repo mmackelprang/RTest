@@ -12,6 +12,9 @@
 <PageTitle>Play History - Radio Console</PageTitle>
 
 <div style="height: 100%; display: flex; gap: 2px; overflow: hidden;">
+  @* The filters, totals and Clear All are of the console's own history, so they go while Spotify's shows. *@
+  @if (!_showSpotify)
+  {
   <!-- Left: Filters & Statistics -->
   <div class="panel surface-raised" style="width: 360px; flex-shrink: 0; overflow: hidden; padding: 12px; display: flex; flex-direction: column;">
     <div class="history-filter-scroll" style="display:flex; flex-direction:column; gap:8px; overflow-y: auto; overflow-x: hidden; flex: 1; min-height: 0;">
@@ -83,10 +86,23 @@
     </div>
   </div>
 
+  }
+
   <!-- Right: History List -->
   <div class="panel surface-raised" style="flex: 1; overflow: hidden; padding: 16px; display: flex; flex-direction: column;">
     <div style="display:flex; flex-direction:row; justify-content:space-between; align-items:center; margin-bottom:12px; flex-shrink: 0;">
-      <h6>History (@(_historyData?.TotalCount ?? 0) items)</h6>
+      <h6>@(_showSpotify ? "History" : $"History ({_historyData?.TotalCount ?? 0} items)")</h6>
+      @if (_spotifyOn)
+      {
+        <div class="sp-history-switch">
+          <button type="button" class="centre-stats-chip @(_showSpotify ? "is-on" : null)" aria-pressed="@(_showSpotify ? "true" : "false")"
+                  @onclick="() => _showSpotify = true">Spotify</button>
+          <button type="button" class="centre-stats-chip @(_showSpotify ? null : "is-on")" aria-pressed="@(_showSpotify ? "false" : "true")"
+                  @onclick="() => _showSpotify = false">Other sources</button>
+        </div>
+      }
+      @if (!_showSpotify)
+      {
       <div>
         <RadzenButton Text="Refresh"
                       Icon="refresh"
@@ -105,9 +121,14 @@
                         Click="@ShowClearHistoryDialog" />
         }
       </div>
+      }
     </div>
 
-    @if (_isLoading)
+    @if (_showSpotify)
+    {
+      <Radio.Web.Components.Shared.Spotify.SpotifyHistory />
+    }
+    else if (_isLoading)
     {
       @* PR 4: panel-body initial-load shows skeleton rows so the
          placeholder reads as the grid that's about to appear. *@
@@ -325,6 +346,9 @@
 
   // Whether Spotify is turned on, which is when songs get a Song radio button (UI-39).
   private bool _spotifyOn;
+
+  // Spotify's own list is showing in place of the console's history.
+  private bool _showSpotify;
   private DateTime? _selectedDate;
   private string _sourceFilter = "All";
   private string _searchQuery = "";

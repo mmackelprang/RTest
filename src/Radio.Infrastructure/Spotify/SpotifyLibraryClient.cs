@@ -201,7 +201,7 @@ public sealed class SpotifyLibraryClient : ISpotifyLibrary, IDisposable
   /// <summary>The account's last fifty plays, which is all Spotify gives.</summary>
   private async Task<IReadOnlyList<SpotifyItem>> GetPlaysAsync(CancellationToken cancellationToken)
   {
-    var body = await GetAsync("me/player/recently-played?limit=50", TimeSpan.FromSeconds(30), cancellationToken);
+    var body = await GetAsync("me/player/recently-played?limit=50", TimeSpan.FromSeconds(10), cancellationToken);
     if (!body.TryGetProperty("items", out var plays) || plays.ValueKind != JsonValueKind.Array)
     {
       return [];

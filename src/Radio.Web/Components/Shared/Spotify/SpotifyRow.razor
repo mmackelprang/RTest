@@ -28,6 +28,8 @@
 @code {
   [Parameter, EditorRequired] public SpotifyItem Item { get; set; } = null!;
   [Parameter] public string? FallbackImageUrl { get; set; }
+  /// <summary>Added to the second line, for a row that needs more said.</summary>
+  [Parameter] public string? Note { get; set; }
   [Parameter] public bool IsCurrent { get; set; }
   [Parameter] public EventCallback OnChoose { get; set; }
   [Parameter] public EventCallback OnRadio { get; set; }
@@ -56,6 +58,10 @@
         @if (Item.PlayedAt is { } playedAt)
         {
           <text> · </text>@Timestamps.FormatRelative(playedAt.LocalDateTime)
+        }
+        @if (Note is not null)
+        {
+          <text> · </text>@Note
         }
       </span>
     </span>
