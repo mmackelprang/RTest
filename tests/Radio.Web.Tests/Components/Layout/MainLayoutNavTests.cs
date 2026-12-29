@@ -148,6 +148,15 @@ public class MainLayoutNavTests : TestContext
       i => i.Identifier == "radioSleepManager.wake" && Equals(i.Arguments[0], "mount"));
   }
 
+  /// <summary>The owner asked for RC directly left of Home, where it is easier to find.</summary>
+  [Fact]
+  public void RcPill_IsDirectlyLeftOfHome()
+  {
+    var home = RenderLayout().Find(".topbar-nav > a[aria-label='Home']");
+
+    Assert.Equal("RC", home.PreviousElementSibling?.QuerySelector(".nav-pill-label")?.TextContent.Trim());
+  }
+
   /// <summary>UI-41: the RC pill opens the phone remote's QR code, which a tap outside closes.</summary>
   [Fact]
   public void RcPill_OpensTheRemoteQrDialog_ThatATapOutsideCloses()

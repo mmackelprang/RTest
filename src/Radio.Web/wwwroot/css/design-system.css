@@ -4279,7 +4279,7 @@ body {
 /* ─── §Q  Dev Tray (PR 6 / handoff §P2·2; UI-25, UI-26) ─────────────────── *
  *
  * Hidden developer surface opened by a 3-tap gesture on the invisible slot
- * left of the Home pill (see .dev-gesture-hit). Auto-locks after 30 seconds of
+ * left of the RC pill (see .dev-gesture-hit). Auto-locks after 30 seconds of
  * no interaction (state lives in DevTray.razor; CSS animates max-height).
  *
  * UI-25 — position. The tray opens UNDER THE AREA PRESSED: DevTray.razor writes
@@ -4560,7 +4560,7 @@ body {
 /* ─── §R  Dev Gesture Hit Area (PR 6) ─────────────────────────────────────── *
  *
  * Invisible, pill-sized slot at the start of .topbar-nav, directly left of
- * the Home pill. Clicks go to dev-gesture.js, which counts taps and asks
+ * the RC pill. Clicks go to dev-gesture.js, which counts taps and asks
  * Blazor to toggle the tray when it sees three in a 1.5s window.
  *
  * It used to be a fixed 48×48 zone in the viewport's top-right corner. A
