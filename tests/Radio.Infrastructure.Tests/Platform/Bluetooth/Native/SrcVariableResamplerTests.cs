@@ -22,10 +22,17 @@ public class SrcVariableResamplerTests
 {
   private static ILogger Logger => NullLogger.Instance;
 
-  [Fact]
+  // The class under test is used only on Linux. A missing library there still fails the test.
+  private static SrcVariableResampler Create(int channels, double initialRatio)
+  {
+    Skip.If(OperatingSystem.IsWindows(), "libsamplerate.so.0 is a Linux library");
+    return new SrcVariableResampler(Logger, channels, initialRatio);
+  }
+
+  [SkippableFact]
   public void Process_IdentityRatio_PassesThroughSamples()
   {
-    using var r = new SrcVariableResampler(Logger, channels: 2, initialRatio: 1.0);
+    using var r = Create(channels: 2, initialRatio: 1.0);
 
     // 4 stereo frames in.
     var input = new float[] { 0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f, 0.7f, 0.8f };
@@ -40,12 +47,12 @@ public class SrcVariableResamplerTests
     Assert.InRange(frames, 0, 4);
   }
 
-  [Fact]
+  [SkippableFact]
   public void Process_StretchRatio_ProducesApproximatelyRatioTimesInput()
   {
     // 5 % stretch — output frames should be ~1.05 × input frames after the
     // SINC filter has primed (run two batches; the second is in steady state).
-    using var r = new SrcVariableResampler(Logger, channels: 2, initialRatio: 1.05);
+    using var r = Create(channels: 2, initialRatio: 1.05);
 
     var input = new float[2000];   // 1000 stereo frames
     for (var i = 0; i < input.Length; i++)
@@ -65,20 +72,20 @@ public class SrcVariableResamplerTests
     Assert.InRange(frames, 945, 1155);
   }
 
-  [Fact]
+  [SkippableFact]
   public void SetRatio_UpdatesRatioProperty()
   {
-    using var r = new SrcVariableResampler(Logger, channels: 2, initialRatio: 1.0);
+    using var r = Create(channels: 2, initialRatio: 1.0);
     Assert.Equal(1.0, r.Ratio, 6);
 
     r.SetRatio(1.01);
     Assert.Equal(1.01, r.Ratio, 6);
   }
 
-  [Fact]
+  [SkippableFact]
   public void Dispose_FreesNativeState_IsIdempotent()
   {
-    var r = new SrcVariableResampler(Logger, channels: 2, initialRatio: 1.0);
+    var r = Create(channels: 2, initialRatio: 1.0);
 
     r.Dispose();
     r.Dispose();   // no exception — second Dispose is a no-op
@@ -86,7 +93,7 @@ public class SrcVariableResamplerTests
 
   // ── LOG-8 ──────────────────────────────────────────────────────────────────────────────────────
 
-  [Fact]
+  [SkippableFact]
   public void Process_WhenLibsamplerateFails_CountsInsteadOfLogging()
   {
     // A ratio outside libsamplerate's 1/256..256 makes every src_process call fail — the persistently
@@ -104,7 +111,7 @@ public class SrcVariableResamplerTests
     Assert.Equal(500, r.ProcessErrorCount);
   }
 
-  [Fact]
+  [SkippableFact]
   public void EmitErrorsIfDue_ReportsOncePerIntervalAndOnlyNewFailures()
   {
     var log = new CountingLogger();

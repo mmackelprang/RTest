@@ -30,7 +30,11 @@ public abstract class USBAudioSourceBase : PrimaryAudioSourceBase
   private string? _reservedPort;
   private object? _soundComponent;
   private AudioCaptureDevice? _captureDevice;
-  private MiniAudioEngine? _audioEngine;
+  private AudioEngine? _audioEngine;
+
+  /// <summary>Makes the capture engine. Tests replace it to run without sound hardware.</summary>
+  internal Func<AudioEngine> EngineFactory { get; set; } = SerializedMiniAudioEngine.Create;
+
   private int _audioCaptureCallCount = 0;
   private BufferedSoundGenerator<float>? _soundGenerator;
   private string? _playbackId;
@@ -240,7 +244,7 @@ public abstract class USBAudioSourceBase : PrimaryAudioSourceBase
       // ma_context_init and an initial device probe — and every later native device call on
       // this engine take NativeAudioDeviceGate. Constructing a raw MiniAudioEngine here would
       // put an ungated native enumeration alongside the shared engine's.
-      _audioEngine = SerializedMiniAudioEngine.Create();
+      _audioEngine = EngineFactory();
 
       // Find the capture device whose name contains the configured port. No fallback: binding to
       // "the first device" chose the input by enumeration order, which on the appliance made

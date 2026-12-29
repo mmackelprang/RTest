@@ -2,6 +2,7 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Radio.Core.Configuration;
+using Radio.IntegrationTests.TestSupport;
 using Radio.Weather;
 using Xunit;
 
@@ -9,22 +10,20 @@ namespace Radio.IntegrationTests.Weather;
 
 /// <summary>
 /// Hits the real NWS API (no mocking) to confirm the observation chain end
-/// to end. Excluded from default CI per
-/// HANDOFF-sleep-weather-current-conditions.md §9.5 — runs on demand via
-/// <c>dotnet test --filter Category=Integration</c> after a Pi/Ubuntu deploy.
-///
-/// Network failure marks the test as skipped rather than failed so a
-/// transient NWS outage doesn't poison the suite.
+/// to end. Runs only with RADIO_LIVE_TESTS=1; NwsWeatherServiceTests covers the same code without the network.
+/// Run on demand, a failure can be an NWS outage: the service returns null for one.
 /// </summary>
 [Trait("Category", "Integration")]
 public class NwsObservationIntegrationTests
 {
   private const string DefaultZip = "27312";
 
-  [Fact]
+  [SkippableFact]
   [Trait("Category", "Integration")]
   public async Task RealNwsCall_ReturnsForecast_WithCurrentObservation()
   {
+    NetworkAvailabilityHelper.RequireExternalNetwork();
+
     // Build a minimal IHttpClientFactory + cache + resolver — same wiring
     // the production DI container would do, but inline so this test is
     // self-contained.

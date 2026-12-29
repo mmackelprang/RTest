@@ -6,10 +6,9 @@ name: Build and Test
 #     monthly-quota dependency that surfaced during the cast/BT research
 #     arc Phase 1 rollout.
 #   - This is the heaviest of the four migrated workflows: dotnet build +
-#     dotnet test across 17 test projects + Playwright browser install
-#     (--with-deps, needs apt) + NuGet pack of 5 packages. .NET 10 SDK is
-#     installed per-job via actions/setup-dotnet@v4; pwsh and Playwright
-#     system deps resolve via apt inside the ephemeral runner container.
+#     dotnet test across 16 test projects (the browser tests are filtered
+#     out, so no browser is installed) + NuGet pack of 5 packages. .NET 10
+#     SDK is installed per-job via actions/setup-dotnet@v4.
 #   - CI is ADVISORY: main branch protection is off; the Builder's local
 #     gates (dotnet build / dotnet test) are the merge-blocking truth.
 #     CI here is a second-opinion signal.
@@ -49,9 +48,6 @@ jobs:
         run: dotnet restore
       - name: Build
         run: dotnet build --no-restore --configuration Release
-      - name: Install Playwright Browsers
-        run: pwsh tests/Radio.Web.E2ETests/bin/Release/net10.0/playwright.ps1 install --with-deps
-        continue-on-error: false
       - name: Test
         run: dotnet test --no-build --configuration Release --verbosity normal --collect:"XPlat Code Coverage" --filter "FullyQualifiedName!~Radio.Web.E2ETests&Category!=Integration"
       - name: Pack NuGet packages

@@ -40,6 +40,9 @@ dotnet test --filter "FullyQualifiedName~SecretsConfigurationIntegrationTests"
 # Run specific test method
 dotnet test --filter "FullyQualifiedName~TestClassName.TestMethodName"
 
+# Include the tests that call live internet services (weather, cover art); skipped otherwise
+RADIO_LIVE_TESTS=1 dotnet test --filter "FullyQualifiedName~IntegrationTests"
+
 # Skip hardware-dependent tests (useful for CI)
 dotnet test --filter "Category!=RequiresAudioDevice&Category!=RequiresRTLSDR"
 ```

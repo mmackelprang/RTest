@@ -53,6 +53,8 @@ public sealed class NwsWeatherService : IWeatherService
   // is the staleness flag for the UI affordance (HANDOFF §7).
   private static readonly TimeSpan ObservationFreshTtl = TimeSpan.FromMinutes(30);
   private static readonly TimeSpan ObservationStaleThreshold = TimeSpan.FromHours(2);
+  // Reports come up to about three an hour, so ten reach back past the 2-hour threshold.
+  private const int ObservationsToRead = 10;
 
   // Sanity guard for observation temperature (HANDOFF §4.5). NWS sensors
   // occasionally glitch to absurd values (+/- 9999 sentinel, stuck-at-zero
@@ -398,22 +400,35 @@ public sealed class NwsWeatherService : IWeatherService
   }
 
   /// <summary>
-  /// Fetches the latest observation for a station and maps it to a
-  /// <see cref="CurrentObservation"/>. Returns null when the upstream returns
-  /// no usable data (null sensor value, out-of-range temperature, missing
-  /// timestamp). 404 / 5xx surface as exceptions so the caller can apply the
-  /// stale-fallback logic.
+  /// Fetches a station's recent reports and maps the best of them (<see cref="PickObservation"/>). Returns null
+  /// when none has usable data. 404 / 5xx surface as exceptions so the caller can apply the stale-fallback logic.
   /// </summary>
   private async Task<CurrentObservation?> FetchLatestObservationAsync(string stationId, CancellationToken ct)
   {
     var client = _httpClientFactory.CreateClient("nws");
-    var url = $"/stations/{stationId}/observations/latest";
+    // Not observations/latest: that is one report, and stations often send one with no temperature.
+    var url = $"/stations/{stationId}/observations?limit={ObservationsToRead}";
 
     using var response = await client.GetAsync(url, ct).ConfigureAwait(false);
     response.EnsureSuccessStatusCode();
-    var body = await response.Content.ReadFromJsonAsync<NwsObservationResponse>(ct).ConfigureAwait(false);
+    var body = await response.Content.ReadFromJsonAsync<NwsObservationsResponse>(ct).ConfigureAwait(false);
 
-    return MapObservation(body?.Properties);
+    return PickObservation(body?.Features?.Select(f => f.Properties) ?? []);
+  }
+
+  /// <summary>
+  /// The newest report that has a temperature and a condition and is not stale. Failing that, the newest with a
+  /// temperature. Null when none has one.
+  /// </summary>
+  internal static CurrentObservation? PickObservation(IEnumerable<NwsObservationProperties?> reports)
+  {
+    var usable = reports
+      .Select(MapObservation)
+      .OfType<CurrentObservation>()
+      .OrderByDescending(o => o.ObservedAtUtc)
+      .ToList();
+
+    return usable.FirstOrDefault(o => !o.IsStale && o.ConditionShort.Length > 0) ?? usable.FirstOrDefault();
   }
 
   /// <summary>
