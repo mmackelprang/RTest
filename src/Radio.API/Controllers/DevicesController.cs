@@ -102,14 +102,17 @@ public class DevicesController : ControllerBase
     try
     {
       var devices = await _deviceManager.GetOutputDevicesAsync();
-      var activeId = _deviceManager.GetSelectedOutputDeviceId();
-      var hasUserSelection = !string.IsNullOrEmpty(activeId);
+      var selectedId = _deviceManager.GetSelectedOutputDeviceId();
+      var hasUserSelection = !string.IsNullOrEmpty(selectedId);
+      // The selection does not follow a connect to a Cast speaker; the engine's output does. The engine's id can
+      // also be one that is not in the list ("default", or none yet), and then the selection is the best answer.
+      var engineId = _audioEngine?.ActiveOutputId;
+      var activeId = devices.Any(d => d.Id == engineId) ? engineId : selectedId;
       return Ok(devices.Select(d =>
       {
-        var isActive = d.Id == activeId;
         // If user has selected a device, that one is "default"; otherwise use system default
-        var isDefault = hasUserSelection ? isActive : (bool?)null;
-        return MapToDeviceDto(d, isActive, isDefault);
+        var isDefault = hasUserSelection ? d.Id == selectedId : (bool?)null;
+        return MapToDeviceDto(d, d.Id == activeId, isDefault);
       }).ToList());
     }
     catch (Exception ex)
