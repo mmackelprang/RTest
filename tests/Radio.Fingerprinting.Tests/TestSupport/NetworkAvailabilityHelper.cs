@@ -41,12 +41,21 @@ public static class NetworkAvailabilityHelper
   }
 
   /// <summary>
-  /// Call at the start of a [SkippableFact] test method to skip when
-  /// external network services are unreachable (e.g., in CI/CD).
+  /// Call at the start of a [SkippableFact] test that calls a service on the internet. Such a test runs only
+  /// when RADIO_LIVE_TESTS=1, because its result depends on that service, and then only when the network is
+  /// reachable.
   /// </summary>
   public static void RequireExternalNetwork()
-    => Skip.IfNot(IsExternalNetworkAvailable,
+  {
+    Skip.IfNot(Environment.GetEnvironmentVariable("RADIO_LIVE_TESTS") == "1",
+      "Calls a live internet service; set RADIO_LIVE_TESTS=1 to run it");
+    Skip.IfNot(IsExternalNetworkAvailable,
       "External network not available — skipping (CI/CD environment)");
+  }
+
+  /// <summary>Skips when the service itself is failing or busy (5xx or 429), which says nothing about our code.</summary>
+  public static void SkipIfServiceIsDown(HttpResponseMessage response)
+    => Skip.If((int)response.StatusCode is >= 500 or 429, $"The service answered {(int)response.StatusCode}");
 
   private static bool CheckConnectivity()
   {

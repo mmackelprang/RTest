@@ -18,21 +18,11 @@ namespace Radio.Infrastructure.Tests.Audio.Sources.Primary;
 /// </summary>
 public class USBAudioSourceTests
 {
-  // AUD-13: a USB source binds only to a capture device whose name contains its port — there is no
-  // "first device" fallback any more. These lifecycle tests open the real audio engine, so their ports
-  // must name a real physical input on the machine running them. They used to be "/dev/ttyUSB0/1/2",
-  // which matched nothing and passed only through the fallback — which on the dev box grabbed
-  // "Monitor of xrdp-sink" and was the source of this class's "Unable to init device" flake.
-  private static readonly Lazy<string?> PhysicalInput = new(() =>
-  {
-    using var engine = SerializedMiniAudioEngine.Create();
-    return engine.CaptureDevices
-      .Select(d => d.Name)
-      .FirstOrDefault(n => !n.StartsWith("Monitor of", StringComparison.OrdinalIgnoreCase));
-  });
-
-  private static string VinylPort => PhysicalInput.Value ?? "no-physical-capture-device";
-  private static string GenericPort => VinylPort;
+  // AUD-13: a USB source binds only to a capture device whose name contains its port, so the port must name the
+  // fake engine's device. These tests used the machine's real microphone before, and failed when it could not
+  // be opened.
+  private const string VinylPort = FakeCaptureEngine.DeviceName;
+  private const string GenericPort = VinylPort;
 
   private readonly Mock<ILogger<VinylAudioSource>> _vinylLoggerMock;
   private readonly Mock<ILogger<GenericUSBAudioSource>> _genericLoggerMock;
@@ -464,10 +454,9 @@ public class USBAudioSourceTests
     _deviceManagerMock.Verify(d => d.ReserveUSBPort(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
   }
 
-  [SkippableFact]
+  [Fact]
   public async Task GenericUSBAudioSource_WithAPortMatchingNoDevice_RefusesAndReleasesThePort()
   {
-    Skip.If(PhysicalInput.Value == null, "no physical capture device on this machine");
     var source = CreateGenericSource();
 
     await Assert.ThrowsAsync<USBCaptureDeviceNotFoundException>(
@@ -487,7 +476,10 @@ public class USBAudioSourceTests
     return new VinylAudioSource(
       _vinylLoggerMock.Object,
       _deviceOptionsMock.Object,
-      _deviceManagerMock.Object);
+      _deviceManagerMock.Object)
+    {
+      EngineFactory = () => new FakeCaptureEngine()
+    };
   }
 
   private GenericUSBAudioSource CreateGenericSource()
@@ -495,7 +487,10 @@ public class USBAudioSourceTests
     return new GenericUSBAudioSource(
       _genericLoggerMock.Object,
       _genericPreferencesMock.Object,
-      _deviceManagerMock.Object);
+      _deviceManagerMock.Object)
+    {
+      EngineFactory = () => new FakeCaptureEngine()
+    };
   }
 
   #endregion

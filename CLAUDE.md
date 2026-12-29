@@ -86,13 +86,10 @@ grep -E "Passed!|Failed!|error" /tmp/test.log
 ```
 
 Read the **per-project summary lines** (`Passed! - Failed: 0, Passed: 141, ...`), one per test
-project — a single missed `Failed: 4` is the whole point of the gate. Known-failing on Windows and
-not a regression: six `SrcVariableResamplerTests` (`libsamplerate.so.0`, `TEST-5`; was four — re-measured 2026-09-30 by running the class alone on Windows, all six `DllNotFoundException`),
-`NwsObservationIntegrationTests.RealNwsCall_*` (live network, `Category=Integration`, CI-excluded),
-and `CoverArtPipelineIntegrationTests.CoverArtArchive_ReturnsValidUrl_ForKnownRecording` (added
-2026-09-06 — same shape: `Category=Integration`, live Cover Art Archive API, fails on a 15 s HTTP
-timeout, passes on re-run, and excluded by `build.yml:58`'s `Category!=Integration` filter, so CI
-never runs it).
+project — a single missed `Failed: 4` is the whole point of the gate. **There is no known-failing
+set: any failure is a real one** (2026-12-29). Tests that call a live internet service (NWS weather, MusicBrainz,
+Cover Art Archive) are skipped unless `RADIO_LIVE_TESTS=1`; run them by hand when you change that code. The six
+`SrcVariableResamplerTests` are skipped on Windows, which has no `libsamplerate`.
 
 ⚠ **The Release build baseline is 32 warnings, 0 errors on both Windows and Linux** — all
 `IDE0011`, the same 32 file:line locations on each. *(Windows measured `--no-incremental` 2026-12-02 on
@@ -718,9 +715,9 @@ arrived within 200 ms" — is safe, and sometimes unavoidable. Say which one a t
 
 **`main` branch protection is OFF. CI does not block a merge and is not supposed to.** The
 merge-blocking truth is the Builder's own local gates: `dotnet build -c Release` at the **32-warning,
-0-error** baseline on both Windows and Linux (Windows was 46 before `ARCH-2` — see *Build & Test Commands*), and `dotnet test` green apart from the known-failing set named above.
+0-error** baseline on both Windows and Linux (Windows was 46 before `ARCH-2` — see *Build & Test Commands*), and `dotnet test` with no failures.
 
-This is stated in five workflow files — `build.yml:13`, `audit-configuration.yml:13`,
+This is stated in five workflow files — `build.yml:12`, `audit-configuration.yml:13`,
 `pages-docs.yml:11`, `todo-to-issues.yml:39`, and `llm-review.yml:20` — and **until 2026-09-09 it was
 stated nowhere else.**
 

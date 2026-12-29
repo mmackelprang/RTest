@@ -433,7 +433,7 @@ public class NwsWeatherServiceTests
   // ── Observation chain — HANDOFF-sleep-weather-current-conditions.md §4 ─────
   //
   // Covers the new GetForecastAsync path that fetches /points →
-  // observationStations → stations list → /stations/{id}/observations/latest
+  // observationStations → stations list → /stations/{id}/observations
   // in parallel with the forecast, plus the stale/firewall/sanity behaviors.
 
   [Fact]
@@ -514,6 +514,58 @@ public class NwsWeatherServiceTests
     Assert.True(obs!.IsStale, "Observations older than 2h must be marked stale");
   }
 
+  // What KTTA, the station nearest 27312, sent on 2026-12-29: the newest report had no temperature, and about
+  // half of the last 30 had no condition or icon.
+
+  private static NwsObservationProperties Report(int minutesAgo, double? tempC, string? text) => new()
+  {
+    Timestamp = DateTimeOffset.UtcNow.AddMinutes(-minutesAgo),
+    TextDescription = text ?? "",
+    Icon = text is null ? null : "https://api.weather.gov/icons/land/day/skc",
+    Temperature = new NwsObservationValue { Value = tempC, UnitCode = "wmoUnit:degC" },
+  };
+
+  [Fact]
+  public void PickObservation_NewestReportHasNoTemperature_UsesTheOneBeforeIt()
+  {
+    var picked = NwsWeatherService.PickObservation([Report(5, null, null), Report(65, 11.1, "Clear")]);
+
+    Assert.Equal(11, picked?.TempC);
+    Assert.Equal("Clear", picked?.ConditionShort);
+  }
+
+  [Fact]
+  public void PickObservation_NewestHasATemperatureButNoCondition_PrefersARecentCompleteOne()
+  {
+    var picked = NwsWeatherService.PickObservation([Report(5, 9, null), Report(25, 8, "Clear")]);
+
+    Assert.Equal("Clear", picked?.ConditionShort);
+  }
+
+  [Fact]
+  public void PickObservation_TheOnlyCompleteReportIsStale_KeepsTheRecentTemperature()
+  {
+    var picked = NwsWeatherService.PickObservation([Report(5, 9, null), Report(180, 2, "Clear")]);
+
+    Assert.Equal(9, picked?.TempC);
+    Assert.False(picked!.IsStale);
+  }
+
+  [Fact]
+  public void PickObservation_IsNewestFirst_WhateverOrderTheyArriveIn()
+  {
+    var picked = NwsWeatherService.PickObservation([Report(65, 3, "Clear"), Report(5, 9, "Clear")]);
+
+    Assert.Equal(9, picked?.TempC);
+  }
+
+  [Fact]
+  public void PickObservation_NothingUsable_IsNull()
+  {
+    Assert.Null(NwsWeatherService.PickObservation([Report(5, null, "Clear")]));
+    Assert.Null(NwsWeatherService.PickObservation([]));
+  }
+
   [Fact]
   public async Task GetForecastAsync_StationsChainSucceeds_PopulatesCurrent()
   {
@@ -523,7 +575,7 @@ public class NwsWeatherServiceTests
       ["/points/35.7156,-79.1845"] = JsonResponse(PointsResponseBodyWithObservation),
       ["https://api.weather.gov/gridpoints/RAH/53,68/forecast"] = JsonResponse(ForecastResponseBody(DateTimeOffset.UtcNow)),
       ["https://api.weather.gov/gridpoints/RAH/53,68/stations"] = JsonResponse(StationsResponseBody),
-      ["/stations/KIGX/observations/latest"] = JsonResponse(ObservationResponseBody(9.4, "Partly Cloudy", "https://api.weather.gov/icons/land/night/sct", observationTimestamp)),
+      ["/stations/KIGX/observations?limit=40"] = JsonResponse(ObservationResponseBody(9.4, "Partly Cloudy", "https://api.weather.gov/icons/land/night/sct", observationTimestamp)),
     };
     var handler = MockHandler(responses);
     var factory = MakeFactory(handler.Object);
@@ -541,6 +593,37 @@ public class NwsWeatherServiceTests
     Assert.Equal("Partly Cloudy", result.Current.ConditionShort);
     Assert.Equal("partly-cloudy-night", result.Current.IconKey);
     Assert.False(result.Current.IsStale);
+  }
+
+  [Fact]
+  public async Task GetForecastAsync_NewestReportIsBlank_ShowsTheOneBeforeIt()
+  {
+    var blank = DateTimeOffset.UtcNow.AddMinutes(-5).ToString("o", System.Globalization.CultureInfo.InvariantCulture);
+    var good = DateTimeOffset.UtcNow.AddMinutes(-65).ToString("o", System.Globalization.CultureInfo.InvariantCulture);
+    var responses = new Dictionary<string, HttpResponseMessage>
+    {
+      ["/points/35.7156,-79.1845"] = JsonResponse(PointsResponseBodyWithObservation),
+      ["https://api.weather.gov/gridpoints/RAH/53,68/forecast"] = JsonResponse(ForecastResponseBody(DateTimeOffset.UtcNow)),
+      ["https://api.weather.gov/gridpoints/RAH/53,68/stations"] = JsonResponse(StationsResponseBody),
+      ["/stations/KIGX/observations?limit=40"] = JsonResponse($$"""
+        {"features": [
+          {"properties": {"timestamp": "{{blank}}", "textDescription": "", "icon": null,
+            "temperature": {"unitCode": "wmoUnit:degC", "value": null} } },
+          {"properties": {"timestamp": "{{good}}", "textDescription": "Clear",
+            "icon": "https://api.weather.gov/icons/land/day/skc",
+            "temperature": {"unitCode": "wmoUnit:degC", "value": 11.1} } }
+        ]}
+        """),
+    };
+    var factory = MakeFactory(MockHandler(responses).Object);
+    var options = new TestMonitor<WeatherDisplayOptions>(new WeatherDisplayOptions { Enabled = true, RefreshIntervalMinutes = 60 });
+    var resolver = new ZipCoordinatesResolver(factory.Object, NullLogger<ZipCoordinatesResolver>.Instance);
+
+    var svc = new NwsWeatherService(factory.Object, resolver, new MemoryCache(new MemoryCacheOptions()), options, NullLogger<NwsWeatherService>.Instance);
+    var result = await svc.GetForecastAsync("27312");
+
+    Assert.Equal(11, result?.Current?.TempC);
+    Assert.Equal("Clear", result?.Current?.ConditionShort);
   }
 
   [Fact]
@@ -621,7 +704,7 @@ public class NwsWeatherServiceTests
   {
     // First call exercises the full observation chain; the second call should
     // hit the observation cache and skip both the stations request and the
-    // observations/latest request.
+    // observations request.
     int stationsCalls = 0;
     int observationCalls = 0;
     var observationTimestamp = DateTimeOffset.UtcNow.AddMinutes(-10);
@@ -648,7 +731,7 @@ public class NwsWeatherServiceTests
           Interlocked.Increment(ref stationsCalls);
           return Task.FromResult(JsonResponse(StationsResponseBody));
         }
-        if (path == "/stations/KIGX/observations/latest")
+        if (path == "/stations/KIGX/observations")
         {
           Interlocked.Increment(ref observationCalls);
           return Task.FromResult(JsonResponse(ObservationResponseBody(9.4, "Partly Cloudy", "https://api.weather.gov/icons/land/night/sct", observationTimestamp)));
@@ -726,7 +809,7 @@ public class NwsWeatherServiceTests
           await gate.WaitAsync().ConfigureAwait(false);
           return JsonResponse(StationsResponseBody);
         }
-        if (path == "/stations/KIGX/observations/latest")
+        if (path == "/stations/KIGX/observations")
         {
           Interlocked.Increment(ref observationCalls);
           return JsonResponse(ObservationResponseBody(9.4, "Partly Cloudy", "https://api.weather.gov/icons/land/night/sct", DateTimeOffset.UtcNow.AddMinutes(-10)));
@@ -768,7 +851,7 @@ public class NwsWeatherServiceTests
       ["https://api.weather.gov/gridpoints/RAH/53,68/forecast"] = JsonResponse(ForecastResponseBody(DateTimeOffset.UtcNow)),
       ["https://api.weather.gov/gridpoints/RAH/53,68/stations"] = JsonResponse(StationsResponseBody),
       // observation endpoint registered to return 500 — refresh fails.
-      ["/stations/KIGX/observations/latest"] = new HttpResponseMessage(HttpStatusCode.InternalServerError),
+      ["/stations/KIGX/observations?limit=40"] = new HttpResponseMessage(HttpStatusCode.InternalServerError),
     };
     var handler = MockHandler(responses);
     var factory = MakeFactory(handler.Object);
@@ -808,7 +891,7 @@ public class NwsWeatherServiceTests
       ["/points/35.7156,-79.1845"] = JsonResponse(PointsResponseBodyWithObservation),
       ["https://api.weather.gov/gridpoints/RAH/53,68/forecast"] = JsonResponse(ForecastResponseBody(DateTimeOffset.UtcNow)),
       ["https://api.weather.gov/gridpoints/RAH/53,68/stations"] = JsonResponse(StationsResponseBody),
-      ["/stations/KIGX/observations/latest"] = new HttpResponseMessage(HttpStatusCode.InternalServerError),
+      ["/stations/KIGX/observations?limit=40"] = new HttpResponseMessage(HttpStatusCode.InternalServerError),
     };
     var handler = MockHandler(responses);
     var factory = MakeFactory(handler.Object);
@@ -848,7 +931,7 @@ public class NwsWeatherServiceTests
       ["/points/35.7156,-79.1845"] = JsonResponse(PointsResponseBodyWithObservation),
       ["https://api.weather.gov/gridpoints/RAH/53,68/forecast"] = new HttpResponseMessage(HttpStatusCode.InternalServerError),
       ["https://api.weather.gov/gridpoints/RAH/53,68/stations"] = JsonResponse(StationsResponseBody),
-      ["/stations/KIGX/observations/latest"] = JsonResponse(ObservationResponseBody(9.4, "Partly Cloudy", "https://api.weather.gov/icons/land/night/sct", DateTimeOffset.UtcNow.AddMinutes(-10))),
+      ["/stations/KIGX/observations?limit=40"] = JsonResponse(ObservationResponseBody(9.4, "Partly Cloudy", "https://api.weather.gov/icons/land/night/sct", DateTimeOffset.UtcNow.AddMinutes(-10))),
     };
     var handler = MockHandler(responses);
     var factory = MakeFactory(handler.Object);
@@ -900,7 +983,7 @@ public class NwsWeatherServiceTests
           observationStart ??= DateTimeOffset.UtcNow;
           return JsonResponse(StationsResponseBody);
         }
-        if (path == "/stations/KIGX/observations/latest")
+        if (path == "/stations/KIGX/observations")
         {
           return JsonResponse(ObservationResponseBody(9.4, "Partly Cloudy", "https://api.weather.gov/icons/land/night/sct", DateTimeOffset.UtcNow.AddMinutes(-10)));
         }
@@ -1046,15 +1129,17 @@ public class NwsWeatherServiceTests
     var iso = timestamp.ToString("o", System.Globalization.CultureInfo.InvariantCulture);
     return $$"""
       {
-        "properties": {
-          "timestamp": "{{iso}}",
-          "textDescription": "{{textDescription}}",
-          "icon": "{{iconUrl}}",
-          "temperature": {
-            "value": {{tempC.ToString("0.0##", System.Globalization.CultureInfo.InvariantCulture)}},
-            "unitCode": "wmoUnit:degC"
+        "features": [{
+          "properties": {
+            "timestamp": "{{iso}}",
+            "textDescription": "{{textDescription}}",
+            "icon": "{{iconUrl}}",
+            "temperature": {
+              "value": {{tempC.ToString("0.0##", System.Globalization.CultureInfo.InvariantCulture)}},
+              "unitCode": "wmoUnit:degC"
+            }
           }
-        }
+        }]
       }
       """;
   }

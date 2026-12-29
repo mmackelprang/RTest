@@ -138,7 +138,7 @@ public sealed class FilesControllerPlayFolderTests : IClassFixture<CustomWebAppl
 
   private string Song(string relative)
   {
-    string path = Path.Combine(_media, relative);
+    string path = Path.GetFullPath(Path.Combine(_media, relative));
     Directory.CreateDirectory(Path.GetDirectoryName(path)!);
     File.WriteAllText(path, "test");
     return path;

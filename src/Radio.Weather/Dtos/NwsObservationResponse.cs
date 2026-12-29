@@ -3,12 +3,18 @@ using System.Text.Json.Serialization;
 namespace Radio.Weather.Dtos;
 
 /// <summary>
-/// Subset of the <c>GET /stations/{id}/observations/latest</c> response shape
-/// we consume. Fields are mapped into the public
+/// Subset of the <c>GET /stations/{id}/observations</c> response shape we consume: a station's recent
+/// reports. Fields are mapped into the public
 /// <see cref="Radio.Core.Models.CurrentObservation"/> record by
 /// <see cref="NwsWeatherService"/>.
 /// </summary>
-internal sealed class NwsObservationResponse
+internal sealed class NwsObservationsResponse
+{
+  [JsonPropertyName("features")]
+  public List<NwsObservationFeature>? Features { get; set; }
+}
+
+internal sealed class NwsObservationFeature
 {
   [JsonPropertyName("properties")]
   public NwsObservationProperties? Properties { get; set; }

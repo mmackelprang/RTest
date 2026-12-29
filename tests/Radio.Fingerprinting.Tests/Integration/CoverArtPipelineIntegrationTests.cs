@@ -70,6 +70,7 @@ public class CoverArtPipelineIntegrationTests : IDisposable
       var url = $"https://musicbrainz.org/ws/2/recording/{KnownRecordingId}?inc=artists+releases+release-groups&fmt=json";
 
       using var mbResponse = await _musicBrainzClient.GetAsync(url);
+      NetworkAvailabilityHelper.SkipIfServiceIsDown(mbResponse);
       Assert.True(mbResponse.IsSuccessStatusCode,
         $"MusicBrainz returned {mbResponse.StatusCode} for recording {KnownRecordingId}");
 
@@ -106,6 +107,7 @@ public class CoverArtPipelineIntegrationTests : IDisposable
       var coverArtUrl = $"https://coverartarchive.org/release/{bestRelease.Id}";
 
       using var caResponse = await _coverArtClient.GetAsync(coverArtUrl);
+      NetworkAvailabilityHelper.SkipIfServiceIsDown(caResponse);
       _output.WriteLine($"  Response: {caResponse.StatusCode}");
 
       if (!caResponse.IsSuccessStatusCode)
@@ -147,6 +149,7 @@ public class CoverArtPipelineIntegrationTests : IDisposable
       // Step 3: Verify the URL is accessible
       _output.WriteLine($"\n=== Step 3: Verify URL is accessible ===");
       using var imgResponse = await _coverArtClient.GetAsync(selectedUrl);
+      NetworkAvailabilityHelper.SkipIfServiceIsDown(imgResponse);
       _output.WriteLine($"  Response: {imgResponse.StatusCode}");
       _output.WriteLine($"  Content-Type: {imgResponse.Content.Headers.ContentType}");
       _output.WriteLine($"  Content-Length: {imgResponse.Content.Headers.ContentLength}");
@@ -156,10 +159,10 @@ public class CoverArtPipelineIntegrationTests : IDisposable
 
       _output.WriteLine("\n=== PASS: Cover Art Archive pipeline works end-to-end ===");
     }
-    catch (HttpRequestException ex)
+    catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
     {
       _output.WriteLine($"External service unavailable: {ex.Message}");
-      Skip.If(true, $"External service unavailable (SSL/connection error): {ex.Message}");
+      Skip.If(true, $"External service unavailable (connection error or timeout): {ex.Message}");
     }
   }
 
@@ -211,10 +214,10 @@ public class CoverArtPipelineIntegrationTests : IDisposable
 
       httpClient.Dispose();
     }
-    catch (HttpRequestException ex)
+    catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
     {
       _output.WriteLine($"External service unavailable: {ex.Message}");
-      Skip.If(true, $"External service unavailable (SSL/connection error): {ex.Message}");
+      Skip.If(true, $"External service unavailable (connection error or timeout): {ex.Message}");
     }
   }
 

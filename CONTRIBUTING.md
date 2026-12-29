@@ -25,16 +25,15 @@ grep -E "Passed!|Failed!" test.log      # one summary line per test project
 ```
 
 The filter leaves out `Radio.Web.E2ETests`, which needs Playwright browsers and a running app; CI runs the same
-filter (plus `Category!=Integration`). Without it, the E2E project fails on a machine that has neither.
+filter (plus `Category!=Integration`). Without it, those tests pass without checking anything when no app is running.
 
 **Never pipe `dotnet test` into `tail`, `head` or `grep`.** A pipeline reports the exit status of its last
 command, so `dotnet test ... | tail` exits `0` while tests fail. Redirect to a file, check `$?`, and then read
 the per-project summary lines.
 
-Some tests fail for known reasons and are not regressions:
+No test is expected to fail. Two groups are skipped:
 - `SrcVariableResamplerTests` on Windows (it needs `libsamplerate.so.0`).
-- Tests in `Category=Integration`, which call live network services. CI excludes them with
-  `--filter "Category!=Integration"`.
+- Tests that call a live internet service, unless you set `RADIO_LIVE_TESTS=1`.
 
 Run a single test with `dotnet test --filter "FullyQualifiedName~ClassName.MethodName"`. Test conventions,
 including the rule against racing a wall clock in tests, are in [docs/testing.md](docs/testing.md).
