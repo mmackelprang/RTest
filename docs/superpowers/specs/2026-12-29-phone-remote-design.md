@@ -1,6 +1,6 @@
 # Phone remote for the console: design
 
-**Status:** draft, waiting for the owner's approval. Nothing is built.
+**Status:** approved by the owner on 2026-12-29. Nothing is built yet.
 **Date:** 2026-12-29. Code facts below were read at `0906798e`.
 
 ## What it is and why
