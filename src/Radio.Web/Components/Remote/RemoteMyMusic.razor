@@ -1,0 +1,80 @@
+@using System.Globalization
+@using System.Text
+@using Radio.Core.Utilities
+@using Radio.Web.Services.Remote
+@inject FileApiService Files
+@inject PlaylistApiService PlaylistApi
+
+@* The start of My music: the saved playlists, then the artist folders. *@
+@if (_isLoading)
+{
+  <p class="rm-note" role="status">Loading…</p>
+}
+else
+{
+  @if (_playlists.Count > 0 && _filter.Trim() == "")
+  {
+    <h2 class="rm-heading">Playlists</h2>
+    @foreach (var playlist in _playlists)
+    {
+      <RemoteRow @key="playlist.Id" Icon="queue_music" Name="@playlist.Name" Detail="@Songs(playlist.ItemCount)" OnTap="() => Trail.Open(new RemotePlaylistPlace(playlist))" />
+    }
+  }
+  @if (_folders is null)
+  {
+    <RemoteTrouble Message="Couldn't read the music folders." OnRetry="LoadAsync" />
+  }
+  else if (_folders.Count == 0)
+  {
+    <p class="rm-note">No music folders found.</p>
+  }
+  else
+  {
+    var shown = Shown();
+    <h2 class="rm-heading">Artists</h2>
+    <input type="search" class="rm-find-box" placeholder="Find an artist" aria-label="Find an artist" autocomplete="off" autocapitalize="off" spellcheck="false"
+           value="@_filter" @oninput="e => _filter = e.Value?.ToString() ?? string.Empty" />
+    @if (shown.Count == 0)
+    {
+      <p class="rm-note" role="status">No artist matches “@_filter.Trim()”.</p>
+    }
+    <RemoteList Items="shown" Context="folder">
+      <RowTemplate>
+        <RemoteRow Icon="folder" Name="@folder.Name" OnTap="() => Trail.Open(new RemoteFolderPlace(folder.Name, folder.Path))" />
+      </RowTemplate>
+    </RemoteList>
+  }
+}
+
+@code {
+  [Parameter, EditorRequired] public RemoteTrail Trail { get; set; } = default!;
+
+  private bool _isLoading = true;
+  private string _filter = "";
+  private IReadOnlyList<PlaylistSummaryDto> _playlists = [];
+  private IReadOnlyList<(string Name, string Path, string Folded)>? _folders;
+
+  internal static string Songs(int count) => count == 1 ? "1 song" : $"{count} songs";
+
+  protected override Task OnInitializedAsync() => LoadAsync();
+
+  private async Task LoadAsync()
+  {
+    _isLoading = true;
+    var playlists = PlaylistApi.GetAllAsync();
+    var folders = Files.BrowseAsync();
+    _playlists = await playlists ?? [];
+    _folders = RemoteFolder.Folders(await folders)?.Select(f => (f.Name, f.Path, Fold(f.Name))).ToList();
+    _isLoading = false;
+  }
+
+  private IReadOnlyList<(string Name, string Path, string Folded)> Shown()
+  {
+    var wanted = Fold(_filter.Trim());
+    return wanted == "" ? _folders! : _folders!.Where(f => f.Folded.Contains(wanted, StringComparison.OrdinalIgnoreCase)).ToList();
+  }
+
+  // "Björk" as "Bjork": an accent is its own character in this form, and is dropped.
+  private static string Fold(string name) => new(name.Normalize(NormalizationForm.FormD)
+    .Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark).ToArray());
+}

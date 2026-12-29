@@ -85,6 +85,26 @@ html.rm :is(button, input):disabled { opacity: 0.4; }
 .rm-key[aria-pressed=true] { border-color: var(--source-radio); }
 .rm-heading { margin: 0 0 var(--sp-2); font-size: 13px; font-weight: 500; text-align: left; color: var(--text-medium); }
 
+/* ─── Music: a place opened lies over the one before, each with its own scrolling ─── */
+html.rm [hidden] { display: none !important; }
+.rm-body.is-levels { padding: 0; overflow: hidden; }
+.rm-level { height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--sp-4) var(--sp-4); }
+.rm-top { position: sticky; top: 0; z-index: 1; margin: 0 calc(-1 * var(--sp-4)); padding: var(--sp-1) var(--sp-4) var(--sp-1) var(--sp-1); display: flex; align-items: center; background: var(--surface-base); }
+.rm-top h1 { margin: 0; font-size: 20px; font-weight: 600; }
+.rm-halves { display: grid; grid-template-columns: 1fr 1fr; margin: var(--sp-3) 0; padding: 4px; border-radius: 28px; background: var(--surface-raised); }
+.rm-halves button { min-height: 48px; border: 0; border-radius: 24px; background: none; color: var(--text-medium); font-weight: 600; }
+.rm-halves button[aria-pressed=true] { background: var(--surface-overlay); color: var(--text-high); }
+.rm-level .rm-heading { margin: var(--sp-4) 0 var(--sp-1); }
+.rm-start { margin: var(--sp-2) 0; }
+.rm-row { width: 100%; height: 56px; padding: 0 var(--sp-2) 0 0; border: 0; border-bottom: 1px solid var(--surface-separator); background: none; text-align: left; display: flex; align-items: center; gap: var(--sp-3); overflow: hidden; }
+.rm-row > .rzi { flex: none; color: var(--text-medium); }
+.rm-row-text { flex: 1; min-width: 0; line-height: 1.3; }
+.rm-row-name { overflow-wrap: anywhere; }
+.rm-row small { color: var(--text-medium); font-size: 13px; }
+.rm-find-box { width: 100%; height: 48px; margin: var(--sp-1) 0; padding: 0 var(--sp-4); border: 0; border-radius: 24px; background: var(--surface-overlay); color: var(--text-high); font: inherit; font-size: 16px; }
+.rm-find-box::placeholder { color: var(--text-medium); }
+.rm-trouble { padding: var(--sp-6) 0; text-align: center; }
+
 /* ─── A sheet: slides up from the bottom ─── */
 .rm-sheet {
   width: 100%; max-width: 560px; max-height: 85dvh; margin: auto auto 0; padding: var(--sp-5) var(--sp-3) calc(var(--sp-4) + env(safe-area-inset-bottom));

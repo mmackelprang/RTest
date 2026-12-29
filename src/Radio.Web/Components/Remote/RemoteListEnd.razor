@@ -1,0 +1,8 @@
+@* The row after the last one while there are more to fetch. It exists only when it is near the screen. *@
+<div class="rm-row rm-note" role="status">Loading…</div>
+
+@code {
+  [Parameter] public EventCallback OnSeen { get; set; }
+
+  protected override Task OnAfterRenderAsync(bool firstRender) => firstRender ? OnSeen.InvokeAsync() : Task.CompletedTask;
+}

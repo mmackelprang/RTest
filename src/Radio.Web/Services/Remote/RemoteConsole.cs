@@ -165,6 +165,26 @@ public sealed class RemoteConsole : IAsyncDisposable
       muted ? "Couldn't mute." : "Couldn't unmute.");
   }
 
+  /// <summary>
+  /// Starts <paramref name="name"/> playing and says so, since the tab it was started from doesn't show what plays.
+  /// </summary>
+  /// <param name="name">What was chosen: a song, an album, a playlist.</param>
+  /// <param name="shuffle">Whether it was started shuffled.</param>
+  /// <param name="start">Starts it, answering with the server's reason when it wouldn't.</param>
+  public async Task StartMusicAsync(string name, bool shuffle, Func<CancellationToken, Task<(bool Ok, string? Error)>> start)
+  {
+    string? reason = null;
+    var worked = await RunAsync(async ct =>
+    {
+      (var ok, reason) = await start(ct);
+      return ok;
+    }, () => Task.FromResult(reason ?? $"Couldn't play {name}."));
+    if (worked)
+    {
+      _notifications.Notify(NotificationSeverity.Info, "", $"{(shuffle ? "Shuffling" : "Playing")} {name.TrimEnd('.')}.", 3000);
+    }
+  }
+
   public Task<bool> WakeAsync() => RunAsync(ct => _system.SetSleepAsync(false, ct), "Couldn't wake the console.");
 
   private void Say(string message) => _notifications.Notify(NotificationSeverity.Warning, "", message, 4000);

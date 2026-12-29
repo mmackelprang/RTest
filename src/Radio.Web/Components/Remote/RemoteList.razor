@@ -1,0 +1,29 @@
+@typeparam TItem
+@using Microsoft.AspNetCore.Components.Web.Virtualization
+
+@* A long list. Only the rows near the screen exist, so its rows must all be .rm-row high. *@
+<Virtualize Items="_places" Context="place" ItemSize="56" OverscanCount="8">
+  @if (place < Items.Count)
+  {
+    @RowTemplate(Items[place])
+  }
+  else
+  {
+    <RemoteListEnd @key="Items.Count" OnSeen="OnMore" />
+  }
+</Virtualize>
+
+@code {
+  [Parameter, EditorRequired] public IReadOnlyList<TItem> Items { get; set; } = [];
+  [Parameter, EditorRequired] public RenderFragment<TItem> RowTemplate { get; set; } = default!;
+
+  /// <summary>Whether <see cref="OnMore"/> would bring more rows.</summary>
+  [Parameter] public bool HasMore { get; set; }
+
+  /// <summary>Asked for once each time the end of the list comes near the screen.</summary>
+  [Parameter] public EventCallback OnMore { get; set; }
+
+  private int[] _places = [];
+
+  protected override void OnParametersSet() => _places = Enumerable.Range(0, Items.Count + (HasMore ? 1 : 0)).ToArray();
+}

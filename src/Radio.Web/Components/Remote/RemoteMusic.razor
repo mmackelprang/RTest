@@ -1,0 +1,55 @@
+@using Radio.Web.Services.Remote
+@inject IJSRuntime JS
+
+@* The Music tab. Each place opened lies over the one before, which is kept as it was, so Back returns to the same
+   spot in a long list without reading it again. *@
+@if (_half is not null)
+{
+  <div class="rm-level" hidden="@(Trail.Places.Count > 0)">
+    <div class="rm-halves" role="group" aria-label="Music from">
+      <button type="button" aria-pressed="@(_half == Spotify ? "true" : "false")" @onclick="() => ChooseAsync(Spotify)">Spotify</button>
+      <button type="button" aria-pressed="@(_half == Files ? "true" : "false")" @onclick="() => ChooseAsync(Files)">My music</button>
+    </div>
+    @if (_half == Files)
+    {
+      <RemoteMyMusic Trail="Trail" />
+    }
+  </div>
+  @for (var i = 0; i < Trail.Places.Count; i++)
+  {
+    var place = Trail.Places[i];
+    <div class="rm-level" @key="place" hidden="@(i < Trail.Places.Count - 1)">
+      <header class="rm-top">
+        <button type="button" class="rm-icon-btn" aria-label="Back" @onclick="Trail.Back"><RadzenIcon Icon="arrow_back" /></button>
+        <h1 class="rm-clamp-1">@place.Title</h1>
+      </header>
+      @switch (place)
+      {
+        case RemoteFolderPlace folder:
+          <RemoteFolder Trail="Trail" Place="folder" />
+          break;
+        case RemotePlaylistPlace playlist:
+          <RemotePlaylist Place="playlist" />
+          break;
+      }
+    </div>
+  }
+}
+
+@code {
+  private const string Spotify = "spotify";
+  private const string Files = "files";
+
+  [Parameter, EditorRequired] public RemoteTrail Trail { get; set; } = default!;
+
+  private string? _half;
+
+  protected override async Task OnInitializedAsync() =>
+    _half = await JS.InvokeAsync<string?>("radioRemote.getPreference", "music-half") == Files ? Files : Spotify;
+
+  private async Task ChooseAsync(string half)
+  {
+    _half = half;
+    await JS.InvokeVoidAsync("radioRemote.setPreference", "music-half", half);
+  }
+}

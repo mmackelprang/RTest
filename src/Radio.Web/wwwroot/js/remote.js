@@ -93,8 +93,34 @@
     if (!sheet.open) sheet.showModal();
   }
 
+  // The phone's Back button takes one entry off the browser's history. So the page keeps one entry there for each
+  // place it has gone into, and hears of it when one is taken. A move the page itself asks for is not reported.
+  let depth = history.state?.rm ?? 0;
+  let moved = null;
+  let moves = Promise.resolve();
+
+  async function moveTo(wanted) {
+    while (depth < wanted) history.pushState({ ...history.state, rm: ++depth }, '');
+    if (depth > wanted) {
+      const arrived = new Promise(resolve => { moved = resolve; });
+      const by = wanted - depth;
+      depth = wanted;
+      history.go(by);
+      await Promise.race([arrived, wait(500)]);
+      moved = null;
+    }
+  }
+
+  window.addEventListener('popstate', function (e) {
+    if (moved) return moved();
+    const now = e.state?.rm ?? 0;
+    if (now > depth) history.go(depth - now); // the browser's Forward: there is nothing to go forward to
+    for (; depth > now; depth--) page?.invokeMethodAsync('Back');
+  });
+
   window.radioRemote = {
-    register: function (reference) { page = reference; },
+    register: function (reference) { page = reference; this.setDepth(0); },
+    setDepth: function (wanted) { moves = moves.then(() => moveTo(wanted)); },
     openSheet: openSheet,
     closeSheet: function (sheet) { if (sheet.open) sheet.close(); },
     getPreference: function (key) { try { return localStorage.getItem('remote-' + key); } catch { return null; } },

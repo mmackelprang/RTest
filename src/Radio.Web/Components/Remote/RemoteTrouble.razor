@@ -1,0 +1,10 @@
+@* Something couldn't be read, and a way to ask again. *@
+<div class="rm-trouble" role="alert">
+  <p>@Message</p>
+  <button type="button" class="rm-btn rm-again" @onclick="OnRetry">Try again</button>
+</div>
+
+@code {
+  [Parameter, EditorRequired] public string Message { get; set; } = "";
+  [Parameter] public EventCallback OnRetry { get; set; }
+}

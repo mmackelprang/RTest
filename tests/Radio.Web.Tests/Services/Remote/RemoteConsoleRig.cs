@@ -44,6 +44,8 @@ internal sealed class RemoteConsoleRig
     services.AddSingleton(new AudioApiService(Client(), NullLogger<AudioApiService>.Instance));
     services.AddSingleton(new RadioApiService(Client(), NullLogger<RadioApiService>.Instance));
     services.AddSingleton(new SourcesApiService(Client(), NullLogger<SourcesApiService>.Instance));
+    services.AddSingleton(new FileApiService(Client(), NullLogger<FileApiService>.Instance));
+    services.AddSingleton(new PlaylistApiService(Client(), NullLogger<PlaylistApiService>.Instance));
     services.AddSingleton(new DevicesApiService(Client(), NullLogger<DevicesApiService>.Instance));
   }
 
