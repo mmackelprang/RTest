@@ -3766,6 +3766,26 @@ public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
     // its own step; see IsRecentVolumePush for what that does and does not cover).
     // The baseline follows the device. Anything else is compared with the baseline as before.
     var volumeEcho = IsRecentVolumePush(deviceVolume);
+
+    // AUD-117. A speaker that is being closed can still report itself muted. The console is moving to another
+    // output, so copying that would silence the one it moves to. Only the baseline follows.
+    if (deviceMuted && !_lastSetMute && State == AudioOutputState.Stopping)
+    {
+      _lastSetVolume = deviceVolume;
+      _lastSetMute = true;
+      Volatile.Write(ref _speakerMuteObserved, true);
+      return;
+    }
+
+    // AUD-117. While a SET_MUTE of ours is on its way, a report of the opposite mute is from before the speaker
+    // acted on it. Taken for a change made on the speaker, it undid the console's mute and left the two opposed.
+    // What this gives up: someone muting or unmuting on the speaker in that moment is not reported. An unmute at
+    // the level of one of our own pushes is left to the level-echo rule below, which re-asserts the mute.
+    if (deviceMuted != _lastSetMute && (deviceMuted || !volumeEcho) && IsMutePushOnItsWay(_lastSetMute))
+    {
+      deviceMuted = _lastSetMute;
+    }
+
     var muteEcho = deviceMuted != _lastSetMute && IsRecentMutePush(deviceMuted);
 
     var volumeChanged = !volumeEcho && Math.Abs(deviceVolume - _lastSetVolume) > 0.01f;
@@ -5683,6 +5703,20 @@ public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
     {
       PruneEchoMemory_Locked();
       return _recentMutePushes.Exists(p => p.Value == muted);
+    }
+  }
+
+  /// <summary>
+  /// Whether the newest SET_MUTE of ours asks for <paramref name="muted"/>, is unanswered and was sent within
+  /// <see cref="EchoWindow"/>. Bounded so that a send that is never answered stops counting.
+  /// </summary>
+  private bool IsMutePushOnItsWay(bool muted)
+  {
+    lock (_echoLock)
+    {
+      return _recentMutePushes.LastOrDefault() is { InFlight: true } push
+        && push.Value == muted
+        && _timeProvider.GetElapsedTime(push.Stamp) < EchoWindow;
     }
   }
 

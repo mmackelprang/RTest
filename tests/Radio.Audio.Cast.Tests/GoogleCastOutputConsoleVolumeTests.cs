@@ -1279,6 +1279,84 @@ public class GoogleCastOutputConsoleVolumeTests
     Assert.Equal(new[] { false, true, false }, h.MuteSends());
   }
 
+  // Owner's console, 2026-12-29: a mute pressed while casting was undone 19 ms later by the speaker's report from
+  // before it had acted on the mute, which left the speaker muted under an unmuted console. The speaker's last
+  // report while closing then muted the console, and the local speakers were silent.
+  [Fact]
+  public async Task AReportFromBeforeOurMuteLanded_DoesNotUnmuteTheConsole_NorDoesTheCloseMuteIt()
+  {
+    await using var h = NewHarness();
+    await h.ConnectAsync(reportedLevel: 0.40f);
+    var target = h.Target();
+    h.MuteGate = CastConsoleTestHarness.NewTcs();
+
+    var mute = h.Output.SetDeviceMuteFromConsoleAsync(true, target.Generation);
+    await h.MuteSendEntered.Task;
+    h.RaiseStatus(0.40, muted: false);
+    h.MuteGate.SetResult();
+
+    Assert.True(await mute);
+    Assert.Empty(h.External);
+    Assert.True(h.Output.KnownSpeakerMuted);
+
+    h.AppStop = () =>
+    {
+      h.RaiseStatus(0.40, muted: true);
+      return Task.FromResult(true);
+    };
+    await h.Output.StopAsync();
+    Assert.Empty(h.External);
+  }
+
+  [Fact]
+  public async Task AReportFromBeforeOurUnmuteLanded_DoesNotMuteTheConsole()
+  {
+    await using var h = NewHarness();
+    await h.ConnectAsync(reportedLevel: 0.40f, reportedMuted: true);
+    var target = h.Target();
+    h.MuteGate = CastConsoleTestHarness.NewTcs();
+
+    var unmute = h.Output.SetDeviceMuteFromConsoleAsync(false, target.Generation);
+    await h.MuteSendEntered.Task;
+    h.RaiseStatus(0.40, muted: true);
+    h.MuteGate.SetResult();
+
+    Assert.True(await unmute);
+    Assert.Empty(h.External);
+    Assert.False(h.Output.KnownSpeakerMuted);
+  }
+
+  [Fact]
+  public async Task ALevelSetOnTheSpeaker_WhileOurMuteIsOnItsWay_IsReported_WithTheMuteKept()
+  {
+    await using var h = NewHarness();
+    await h.ConnectAsync(reportedLevel: 0.40f);
+    var target = h.Target();
+    h.MuteGate = CastConsoleTestHarness.NewTcs();
+
+    var mute = h.Output.SetDeviceMuteFromConsoleAsync(true, target.Generation);
+    await h.MuteSendEntered.Task;
+    h.RaiseStatus(0.70, muted: false);
+    h.MuteGate.SetResult();
+    await mute;
+
+    var change = Assert.Single(h.External);
+    Assert.True(change.VolumeChanged);
+    Assert.True(change.IsMuted);
+  }
+
+  [Fact]
+  public async Task AMuteReportedWhileTheOutputIsStopping_IsNotTheConsoles()
+  {
+    await using var h = NewHarness();
+    await h.ConnectAsync(reportedLevel: 0.40f);
+    typeof(AudioOutputBase).GetProperty(nameof(AudioOutputBase.State))!.SetValue(h.Output, AudioOutputState.Stopping);
+
+    h.RaiseStatus(0.40, muted: true);
+
+    Assert.Empty(h.External);
+  }
+
   [Fact]
   public async Task ALostConnection_ClearsTheConsoleMuteMark_WithoutSendingAnUnmute()
   {
