@@ -1479,6 +1479,88 @@ public class GoogleCastOutputConsoleVolumeTests
     Assert.Equal(!muting, Assert.Single(h.External).IsMuted);
   }
 
+  // AUD-118. Box log, 2026-12-29: the console's first volume change was answered with the level the speaker had before
+  // it, and the console copied that level.
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public async Task TheSpeakersOldLevel_ReportedAroundOurFirstChange_IsNotTheSpeakersOwnChange(bool beforeTheReply)
+  {
+    await using var h = NewHarness();
+    await h.ConnectAsync(reportedLevel: 0.36f);
+    var target = h.Target();
+    h.ClearCommands();
+    h.VolumeGate = CastConsoleTestHarness.NewTcs();
+
+    var burst = h.Output.SetDeviceVolumeFromConsoleAsync(0.31f, target.Generation);
+    await h.VolumeSendEntered.Task;
+    if (beforeTheReply)
+    {
+      h.RaiseStatus(0.36);
+    }
+
+    h.VolumeGate.SetResult();
+    var result = await burst;
+    if (!beforeTheReply)
+    {
+      h.RaiseStatus(0.36);
+    }
+
+    h.RaiseStatus(0.31);
+
+    Assert.Empty(h.External);
+    Assert.Equal(0.31f, result.AppliedLevel!.Value, 3);
+    Assert.Equal(0.31f, h.Output.KnownSpeakerLevel, 3);
+    Assert.Equal(0.31f, h.Store.Volumes["cast-a"], 3);
+  }
+
+  [Fact]
+  public async Task TheSpeakersOldLevel_ReportedDuringADrag_IsNotTheSpeakersOwnChange()
+  {
+    await using var h = NewHarness();
+    await h.ConnectAsync(reportedLevel: 0.36f);
+    var target = h.Target();
+
+    await h.Output.SetDeviceVolumeFromConsoleAsync(0.31f, target.Generation);
+    await h.Output.SetDeviceVolumeFromConsoleAsync(0.27f, target.Generation);
+    h.RaiseStatus(0.36);
+
+    Assert.Empty(h.External);
+    Assert.Equal(0.27f, h.Output.KnownSpeakerLevel, 3);
+  }
+
+  [Fact]
+  public async Task TheSpeakersOldMute_ReportedWithItsOldLevel_IsNotCopiedEither()
+  {
+    await using var h = NewHarness();
+    await h.ConnectAsync(reportedLevel: 0.36f, reportedMuted: true);
+    var target = h.Target();
+
+    await h.Output.SetDeviceVolumeFromConsoleAsync(0.31f, target.Generation);
+    h.RaiseStatus(0.31, muted: false); // the new level unmuted it
+    h.RaiseStatus(0.36, muted: true);  // the state before that
+
+    Assert.Empty(h.External);
+    Assert.False(h.Output.KnownSpeakerMuted);
+  }
+
+  [Theory]
+  [InlineData(0.36, 1.1)] // back to the old level, but later
+  [InlineData(0.55, 0.0)] // at once, but another level
+  public async Task ALevelSetOnTheSpeakerAfterOurChange_IsStillReported(double level, double secondsLater)
+  {
+    await using var h = NewHarness();
+    await h.ConnectAsync(reportedLevel: 0.36f);
+    var target = h.Target();
+
+    await h.Output.SetDeviceVolumeFromConsoleAsync(0.31f, target.Generation);
+    h.Time.Advance(TimeSpan.FromSeconds(secondsLater));
+    h.RaiseStatus(level);
+
+    Assert.Equal((float)level, Assert.Single(h.External).Volume, 3);
+    Assert.Equal((float)level, h.Output.KnownSpeakerLevel, 3);
+  }
+
   // A speaker that keeps answering "unmuted" must not be sent mutes without end.
   [Fact]
   public async Task ASpeakerThatNeverConfirmsAMute_IsSentAFewOnly()

@@ -391,10 +391,11 @@ public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
   // never completed (SharpCaster gives up on a response after 30 s).
   private static readonly TimeSpan EchoWindow = TimeSpan.FromSeconds(3);
 
-  // AUD-117. How long after a SET_MUTE completes a report of the opposite state is still taken as the state before it.
-  // The reports seen on the box came within a millisecond or so; the rest is margin. What it costs: a mute or unmute
-  // made on the speaker within this time after ours is not copied to the console.
-  private static readonly TimeSpan MuteSettleWindow = TimeSpan.FromSeconds(1);
+  // AUD-117, AUD-118. How long after a SET_MUTE or SET_VOLUME completes a report of the state before it is still taken
+  // as old. The reports seen on the box came within a few milliseconds; the rest is margin. What it costs: a mute or
+  // unmute made on the speaker within this time after ours, or a level set back to the one before ours, is not copied
+  // to the console.
+  private static readonly TimeSpan SettleWindow = TimeSpan.FromSeconds(1);
 
   /// <summary>AUD-117: no mute is repeated once this many are in the echo memory.</summary>
   private const int MaxMutesInEchoWindow = 3;
@@ -426,6 +427,9 @@ public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
   private sealed class EchoPush<T>(T value, long stamp)
   {
     public T Value { get; } = value;
+
+    /// <summary>What our baseline said the speaker held before this command. Set for levels only.</summary>
+    public T? Before { get; init; }
     public long Stamp { get; set; } = stamp;
     public bool InFlight { get; set; } = true;
   }
@@ -3530,8 +3534,8 @@ public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
     // AUD-81: also recorded in the recent-push memory, which recognises the confirmation
     // even when a later push has already moved the baseline on — for as long as the send is in
     // flight and EchoWindow after it completes (pre-merge review L3).
-    var echo = RecordVolumePush(volume);
     var previous = _lastSetVolume;
+    var echo = RecordVolumePush(volume, previous);
     _lastSetVolume = volume;
     try
     {
@@ -3781,14 +3785,14 @@ public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
     var consoleMuted = IsConsoleMutedNow();
 
     // AUD-117. The report contradicts a SET_MUTE of ours that is on its way or was acknowledged within
-    // MuteSettleWindow. The owner's Google Home Mini reports its old state within a millisecond or so of the
+    // SettleWindow. The owner's Google Home Mini reports its old state within a millisecond or so of the
     // acknowledgement (box log 2026-12-29). The speaker may also really have changed (a level sent just before the
     // mute unmutes it). The two look the same here, so the mute is never reported as a change made on the speaker.
     // One exception: after the mute was acknowledged, an unmute at the level of a recent push of ours, under a console
     // that is not muted, is left to the level-echo rule below, which releases the mute.
     var unmutedByOurLevel = !deviceMuted && volumeEcho && !consoleMuted;
     var crossesOurMute = deviceMuted != baselineMuted
-      && IsMutePushSettling(baselineMuted, unmutedByOurLevel ? TimeSpan.Zero : MuteSettleWindow);
+      && IsMutePushSettling(baselineMuted, unmutedByOurLevel ? TimeSpan.Zero : SettleWindow);
 
     // AUD-117. The output is stopping or stopped, or its connection is no longer the published one. The console is
     // leaving this speaker, so nothing it reports is copied to the console or remembered: copying its mute silenced
@@ -3827,6 +3831,24 @@ public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
     var muteEcho = !crossesOurMute && deviceMuted != baselineMuted && IsRecentMutePush(deviceMuted);
 
     var volumeChanged = !volumeEcho && Math.Abs(deviceVolume - _lastSetVolume) > 0.01f;
+
+    // AUD-118. The level the speaker had before a change of ours that is still settling: an old state, not a change made
+    // on the speaker. The owner's Google Home Mini sent one 22 ms after the console's first change (box log
+    // 2026-12-29), and the console copied it. Its mute is as old as its level, so neither is copied and the baseline
+    // keeps what we asked for. A mute that crosses ours is still handled below.
+    if (volumeChanged && IsLevelBeforeRecentPush(deviceVolume))
+    {
+      ConsoleLogger.LogInformation(
+        "Cast: speaker reported its old level {Volume:P0} while our change was settling — not copied to the console",
+        deviceVolume);
+      if (!crossesOurMute)
+      {
+        return;
+      }
+
+      volumeChanged = false;
+    }
+
     var muteChanged = !crossesOurMute && !muteEcho && deviceMuted != baselineMuted;
 
     if (volumeEcho)
@@ -4840,7 +4862,7 @@ public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
       // first, so the speaker ends at the console's level either way.
       // AUD-117: but not while a mute of ours is settling. The baseline may then say "unmuted" only because the
       // speaker reported its old state, and an unmute skipped on that leaves it muted. A needless one does no harm.
-      var muteIsSettling = !next.Muted && IsMutePushSettling(true, MuteSettleWindow);
+      var muteIsSettling = !next.Muted && IsMutePushSettling(true, SettleWindow);
       if (!muteIsSettling && next.Muted == Volatile.Read(ref _lastSetMute) && (next.Muted || !HasHeldConsoleVolume()))
       {
         if (!next.Muted && speakerMuteObserved)
@@ -5636,12 +5658,12 @@ public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
   }
 
   /// <summary>Records a level sent to the device, for <see cref="IsRecentVolumePush"/>.</summary>
-  private EchoPush<float> RecordVolumePush(float level)
+  private EchoPush<float> RecordVolumePush(float level, float before)
   {
     lock (_echoLock)
     {
       PruneEchoMemory_Locked();
-      var push = new EchoPush<float>(level, _timeProvider.GetTimestamp());
+      var push = new EchoPush<float>(level, _timeProvider.GetTimestamp()) { Before = before };
       _recentVolumePushes.Add(push);
       return push;
     }
@@ -5777,6 +5799,22 @@ public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
       return _recentMutePushes.LastOrDefault() is { } push
         && push.Value == muted
         && _timeProvider.GetElapsedTime(push.Stamp) < (push.InFlight ? EchoWindow : afterCompletion);
+    }
+  }
+
+  /// <summary>
+  /// AUD-118. Whether <paramref name="level"/> is the one the speaker held before a SET_VOLUME of ours that it may not
+  /// have applied yet: sent within <see cref="EchoWindow"/> and not acknowledged, or completed within
+  /// <see cref="SettleWindow"/>. Compared as the baseline is, not by the wider echo tolerance: the speaker repeats a
+  /// level it already had.
+  /// </summary>
+  private bool IsLevelBeforeRecentPush(float level)
+  {
+    lock (_echoLock)
+    {
+      return _recentVolumePushes.Exists(p =>
+        Math.Abs(level - p.Before) <= MinEchoLevelTolerance
+        && _timeProvider.GetElapsedTime(p.Stamp) < (p.InFlight ? EchoWindow : SettleWindow));
     }
   }
 
