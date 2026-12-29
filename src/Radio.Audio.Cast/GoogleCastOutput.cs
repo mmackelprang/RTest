@@ -390,6 +390,14 @@ public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
   // flight and is re-stamped at completion; EchoInFlightLimit only reclaims an entry whose send
   // never completed (SharpCaster gives up on a response after 30 s).
   private static readonly TimeSpan EchoWindow = TimeSpan.FromSeconds(3);
+
+  // AUD-117. How long after a SET_MUTE completes a report of the opposite state is still taken as the state before it.
+  // The reports seen on the box came within a millisecond or so; the rest is margin. What it costs: a mute or unmute
+  // made on the speaker within this time after ours is not copied to the console.
+  private static readonly TimeSpan MuteSettleWindow = TimeSpan.FromSeconds(1);
+
+  /// <summary>AUD-117: no mute is repeated once this many are in the echo memory.</summary>
+  private const int MaxMutesInEchoWindow = 3;
   private static readonly TimeSpan EchoInFlightLimit = TimeSpan.FromSeconds(35);
 
   // The least distance from a recent push (or beyond the range recent pushes span) at which a
@@ -3770,10 +3778,15 @@ public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
     // AUD-117. Read once: a send on another thread moves it.
     var baselineMuted = _lastSetMute;
 
-    // AUD-117. The report contradicts a SET_MUTE of ours that is on its way. It may be from before the speaker acted
-    // on it, or the speaker may have changed since (a level sent just before the mute unmutes it). The two look the
-    // same here, so the mute is never reported as a change made on the speaker.
-    var crossesOurMute = deviceMuted != baselineMuted && IsMutePushOnItsWay(baselineMuted);
+    // AUD-117. The report contradicts a SET_MUTE of ours that is on its way or was acknowledged within
+    // MuteSettleWindow. The owner's Google Home Mini reports its old state within a millisecond or so of the
+    // acknowledgement (box log 2026-12-29). The speaker may also really have changed (a level sent just before the
+    // mute unmutes it). The two look the same here, so the mute is never reported as a change made on the speaker.
+    // One exception: after the mute was acknowledged, an unmute at the level of a recent push of ours, under a console
+    // that is not muted, is left to the level-echo rule below, which releases the mute.
+    var unmutedByOurLevel = !deviceMuted && volumeEcho && !IsConsoleMutedNow();
+    var crossesOurMute = deviceMuted != baselineMuted
+      && IsMutePushSettling(baselineMuted, unmutedByOurLevel ? TimeSpan.Zero : MuteSettleWindow);
 
     // AUD-117. The output is stopping or stopped, or its connection is no longer the published one. The console is
     // leaving this speaker, so nothing it reports is copied to the console or remembered: copying its mute silenced
@@ -3793,8 +3806,16 @@ public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
     // Under a muted console, an unmute that crosses our mute is taken as real: the baseline follows it and the mute
     // is queued again. If the speaker's confirmation of the first one arrives before that turn, the baseline is
     // muted again and the second is skipped. In the other cases the baseline keeps what we asked for, so a console
-    // unmute waiting behind the mute is still sent.
-    var muteAgain = crossesOurMute && !deviceMuted && IsConsoleMutedNow();
+    // unmute waiting behind the mute is still sent. Bounded, so a speaker that never confirms is not sent mutes
+    // without end.
+    var muteAgain = crossesOurMute && !deviceMuted && IsConsoleMutedNow() && RecentMutesSent() < MaxMutesInEchoWindow;
+    if (crossesOurMute)
+    {
+      ConsoleLogger.LogInformation(
+        "Cast: speaker reported muted: {Muted} at {Volume:P0} while our {Command} was settling — not copied to the console{Again}",
+        deviceMuted, deviceVolume, baselineMuted ? "mute" : "unmute", muteAgain ? "; muting it again" : "");
+    }
+
     if (muteAgain)
     {
       _lastSetMute = false;
@@ -4684,7 +4705,7 @@ public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
 
   /// <summary>
   /// AUD-81 follow-up (D1.3): re-mutes the speaker of the console-muted connection after a level
-  /// push of ours unmuted it, or after it reported itself unmuted while a mute of ours was on its way
+  /// push of ours unmuted it, or after it reported itself unmuted while a mute of ours was settling
   /// (AUD-117). Queued on the console mute drain as a re-assert, which is sent only if
   /// the console is still muted when its turn comes — so a console unmute made meanwhile wins.
   /// Bounded like any console mute (<see cref="ConsoleCommandTimeout"/>); one Information line on
@@ -5740,16 +5761,27 @@ public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
   }
 
   /// <summary>
-  /// Whether the newest SET_MUTE of ours asks for <paramref name="muted"/>, is unanswered and was sent within
-  /// <see cref="EchoWindow"/>. Bounded so that a send that is never answered stops counting.
+  /// Whether the newest SET_MUTE of ours asks for <paramref name="muted"/> and the speaker may still report the state
+  /// before it: sent within <see cref="EchoWindow"/> and not acknowledged, or completed within
+  /// <paramref name="afterCompletion"/>. Bounded so that a send that is never answered stops counting.
   /// </summary>
-  private bool IsMutePushOnItsWay(bool muted)
+  private bool IsMutePushSettling(bool muted, TimeSpan afterCompletion)
   {
     lock (_echoLock)
     {
-      return _recentMutePushes.LastOrDefault() is { InFlight: true } push
+      return _recentMutePushes.LastOrDefault() is { } push
         && push.Value == muted
-        && _timeProvider.GetElapsedTime(push.Stamp) < EchoWindow;
+        && _timeProvider.GetElapsedTime(push.Stamp) < (push.InFlight ? EchoWindow : afterCompletion);
+    }
+  }
+
+  /// <summary>How many SET_MUTE true the echo memory holds: in flight, or completed within <see cref="EchoWindow"/>.</summary>
+  private int RecentMutesSent()
+  {
+    lock (_echoLock)
+    {
+      PruneEchoMemory_Locked();
+      return _recentMutePushes.Count(p => p.Value);
     }
   }
 
@@ -5985,8 +6017,8 @@ public class CastVolumeChangedEventArgs : EventArgs
   public bool VolumeChanged { get; init; } = true;
 
   /// <summary>
-  /// Whether <see cref="IsMuted"/> can be copied (AUD-117). False when the report crossed a mute or
-  /// unmute this application was sending at that moment, so it does not say where the speaker ends up.
+  /// Whether <see cref="IsMuted"/> can be copied (AUD-117). False when the report contradicts a mute or
+  /// unmute this application was sending, or had sent within the last second, so it does not say where the speaker ends up.
   /// </summary>
   public bool MuteKnown { get; init; } = true;
 }

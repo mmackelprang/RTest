@@ -1415,6 +1415,63 @@ public class GoogleCastOutputConsoleVolumeTests
     Assert.Equal(new[] { true, false }, h.MuteSends());
   }
 
+  // Owner's console, 2026-12-29: the speaker reported its old state just AFTER it acknowledged an unmute. The console
+  // muted itself again while the speaker played, and from then on every other press did nothing.
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public async Task AnOldStateReportedJustAfterOurCommandCompleted_IsNotTheSpeakersOwnChange(bool muting)
+  {
+    await using var h = NewHarness();
+    await h.ConnectAsync(reportedLevel: 0.40f, reportedMuted: !muting);
+    var target = h.Target();
+
+    Assert.True(await h.Output.SetDeviceMuteFromConsoleAsync(muting, target.Generation));
+    h.RaiseStatus(0.40, muted: !muting);
+    Assert.Equal(muting, h.Output.KnownSpeakerMuted);
+    h.RaiseStatus(0.40, muted: muting);
+
+    Assert.Empty(h.External);
+    Assert.Equal(muting, h.Output.KnownSpeakerMuted);
+  }
+
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public async Task AChangeMadeOnTheSpeakerASecondAfterOurs_IsReported(bool muting)
+  {
+    await using var h = NewHarness();
+    await h.ConnectAsync(reportedLevel: 0.40f, reportedMuted: !muting);
+    var target = h.Target();
+
+    Assert.True(await h.Output.SetDeviceMuteFromConsoleAsync(muting, target.Generation));
+    h.Time.Advance(TimeSpan.FromSeconds(1.1));
+    h.RaiseStatus(0.40, muted: !muting);
+
+    Assert.Equal(!muting, Assert.Single(h.External).IsMuted);
+  }
+
+  // A speaker that keeps answering "unmuted" must not be sent mutes without end.
+  [Fact]
+  public async Task ASpeakerThatNeverConfirmsAMute_IsSentAFewOnly()
+  {
+    await using var h = NewHarness();
+    await h.ConnectAsync(reportedLevel: 0.40f);
+    var consoleIs = AttachConsole(h, muted: true);
+    var target = h.Target();
+    h.ClearCommands();
+
+    await h.Output.SetDeviceMuteFromConsoleAsync(true, target.Generation);
+    for (var i = 0; i < 10; i++)
+    {
+      h.RaiseStatus(0.40, muted: false);
+      await h.Output.LastMuteReassertForTests;
+    }
+
+    Assert.Equal(3, h.MuteSends().Count);
+    Assert.True(consoleIs(true));
+  }
+
   // Our mute counts as on its way for three seconds only, so one that is never answered does not hide the speaker.
   [Fact]
   public async Task AnUnmuteLongAfterAnUnansweredMute_IsTheSpeakersOwn()

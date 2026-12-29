@@ -1022,7 +1022,7 @@ public class AudioStateUpdateService : BackgroundService
           e.Volume, e.IsInitialSync);
       }
 
-      // AUD-117: not when the report crossed a mute or unmute we were sending.
+      // AUD-117: not when the report contradicts a mute or unmute of ours that is still settling.
       if (e.MuteKnown && _audioManager.IsMuted != e.IsMuted)
       {
         _audioManager.IsMuted = e.IsMuted;
@@ -1030,6 +1030,10 @@ public class AudioStateUpdateService : BackgroundService
           "Synced mute from Cast device: {Muted} (initial: {IsInitial})",
           e.IsMuted, e.IsInitialSync);
       }
+
+      // AUD-117: whoever changed the volume or mute just before this was answered with their own value. If this puts
+      // back what was sent out last, the next check sees no change and they keep showing theirs, so make it send.
+      Volatile.Write(ref _lastVolume, null);
     }
     catch (Exception ex)
     {
