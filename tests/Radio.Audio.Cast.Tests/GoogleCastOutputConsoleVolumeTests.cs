@@ -1000,6 +1000,7 @@ public class GoogleCastOutputConsoleVolumeTests
     await h.Output.LastMuteReassertForTests;
     Assert.True(h.Output.IsSpeakerMutedByConsole); // the premise: still marked, though unmuted
     Assert.False(h.Output.KnownSpeakerMuted);
+    h.Time.Advance(TimeSpan.FromSeconds(1.1));      // the report is no longer one our mute could have crossed
     h.ClearCommands();
 
     await h.Output.SetDeviceMuteFromConsoleWithLevelAsync(false, target.Generation);
@@ -1277,6 +1278,290 @@ public class GoogleCastOutputConsoleVolumeTests
     h.RaiseStatus(0.40, muted: false);
     Assert.Single(h.External);
     Assert.Equal(new[] { false, true, false }, h.MuteSends());
+  }
+
+  // --- AUD-117: reports that cross a mute of ours, or arrive while closing ---
+  // Owner's console, 2026-12-29: a mute pressed while casting was undone 19 ms later by a report from the speaker,
+  // and later the console muted itself as it left the speaker, so the local speakers were silent.
+
+  /// <summary>Attaches a console whose mute follows the speaker's reports as AudioStateUpdateService's does.</summary>
+  private static Func<bool, bool> AttachConsole(CastConsoleTestHarness h, bool muted, ILogger? log = null)
+  {
+    var console = muted;
+    h.Output.AttachConsoleFollower(() => console, log ?? NullLogger.Instance);
+    h.Output.CastVolumeChanged += (_, e) =>
+    {
+      if (!e.IsInitialSync && e.MuteKnown)
+      {
+        console = e.IsMuted;
+      }
+    };
+    return expected => console == expected;
+  }
+
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public async Task AReportThatCrossesOurMuteOrUnmute_IsNotTheSpeakersOwnChange(bool muting)
+  {
+    await using var h = NewHarness();
+    await h.ConnectAsync(reportedLevel: 0.40f, reportedMuted: !muting);
+    var target = h.Target();
+    h.MuteGate = CastConsoleTestHarness.NewTcs();
+
+    var send = h.Output.SetDeviceMuteFromConsoleAsync(muting, target.Generation);
+    await h.MuteSendEntered.Task;
+    h.RaiseStatus(0.40, muted: !muting);
+    h.MuteGate.SetResult();
+
+    Assert.True(await send);
+    Assert.Empty(h.External);
+    Assert.Equal(muting, h.Output.KnownSpeakerMuted);
+  }
+
+  // The speaker really is unmuted here: a level of ours it rounded, too far to recognise, unmuted it after our mute
+  // reached it. Dropping the report would leave it playing under a muted console.
+  [Theory]
+  [InlineData(0.40)]
+  [InlineData(0.70)]
+  public async Task AnUnmuteThatCrossesTheConsolesMute_IsMutedAgain_AndTheConsoleStaysMuted(double level)
+  {
+    await using var h = NewHarness();
+    await h.ConnectAsync(reportedLevel: 0.40f);
+    var consoleIs = AttachConsole(h, muted: true);
+    var target = h.Target();
+    h.ClearCommands();
+    h.MuteGate = CastConsoleTestHarness.NewTcs();
+
+    var mute = h.Output.SetDeviceMuteFromConsoleAsync(true, target.Generation);
+    await h.MuteSendEntered.Task;
+    h.RaiseStatus(level, muted: false);
+    h.MuteGate.SetResult();
+    await mute;
+    await h.Output.LastMuteReassertForTests;
+
+    Assert.True(consoleIs(true));
+    Assert.True(h.DeviceMuted);
+    Assert.Equal(new[] { true, true }, h.MuteSends());
+    Assert.Equal(level > 0.5 ? 1 : 0, h.External.Count);
+    Assert.All(h.External, e => Assert.True(e.VolumeChanged && !e.MuteKnown));
+  }
+
+  [Fact]
+  public async Task AStaleReportFollowedByTheSpeakersConfirmation_SendsNoSecondMute()
+  {
+    await using var h = NewHarness();
+    await h.ConnectAsync(reportedLevel: 0.40f);
+    var log = new RecordingLogger();
+    var consoleIs = AttachConsole(h, muted: true, log);
+    var target = h.Target();
+    h.ClearCommands();
+    h.MuteGate = CastConsoleTestHarness.NewTcs();
+
+    var mute = h.Output.SetDeviceMuteFromConsoleAsync(true, target.Generation);
+    await h.MuteSendEntered.Task;
+    h.RaiseStatus(0.40, muted: false);
+    h.RaiseStatus(0.40, muted: true);
+    h.MuteGate.SetResult();
+    await mute;
+    await h.Output.LastMuteReassertForTests;
+
+    Assert.True(consoleIs(true));
+    Assert.DoesNotContain(log.Lines(), l => l.Line.Contains("muted it again"));
+    Assert.Empty(h.External);
+    Assert.Equal(new[] { true }, h.MuteSends());
+  }
+
+  [Fact]
+  public async Task AMuteThatFailsAfterACrossingReport_IsSentAgain()
+  {
+    await using var h = NewHarness();
+    await h.ConnectAsync(reportedLevel: 0.40f);
+    var consoleIs = AttachConsole(h, muted: true);
+    var target = h.Target();
+    h.ClearCommands();
+    h.MuteGate = CastConsoleTestHarness.NewTcs();
+    h.FailNextMute = new InvalidOperationException("no answer");
+
+    var mute = h.Output.SetDeviceMuteFromConsoleAsync(true, target.Generation);
+    await h.MuteSendEntered.Task;
+    h.RaiseStatus(0.40, muted: false);
+    h.MuteGate.SetResult();
+    await mute;
+    await h.Output.LastMuteReassertForTests;
+
+    Assert.True(consoleIs(true));
+    Assert.True(h.DeviceMuted);
+    Assert.Equal(new[] { true, true }, h.MuteSends());
+  }
+
+  [Fact]
+  public async Task AMuteThenUnmute_CrossedByALevelSetOnTheSpeaker_EndsWithBothUnmuted()
+  {
+    await using var h = NewHarness();
+    await h.ConnectAsync(reportedLevel: 0.40f);
+    var consoleIs = AttachConsole(h, muted: false); // already unmuted again when the report arrives
+    var target = h.Target();
+    h.ClearCommands();
+    h.MuteGate = CastConsoleTestHarness.NewTcs();
+
+    var mute = h.Output.SetDeviceMuteFromConsoleAsync(true, target.Generation);
+    await h.MuteSendEntered.Task;
+    var unmute = h.Output.SetDeviceMuteFromConsoleAsync(false, target.Generation);
+    h.RaiseStatus(0.70, muted: false);
+    h.MuteGate.SetResult();
+    await mute;
+    await unmute;
+
+    Assert.True(consoleIs(false));
+    Assert.False(h.DeviceMuted);
+    Assert.Equal(new[] { true, false }, h.MuteSends());
+  }
+
+  // The old state made the speaker look unmuted already, so the unmute was skipped and the speaker stayed muted.
+  [Fact]
+  public async Task AnUnmutePressedAfterAnOldReport_IsStillSent()
+  {
+    await using var h = NewHarness();
+    var consoleMuted = true;
+    h.Output.AttachConsoleFollower(() => consoleMuted, NullLogger.Instance);
+    await h.ConnectAsync(reportedLevel: 0.40f);
+    var target = h.Target();
+    h.ClearCommands();
+    h.MuteGate = CastConsoleTestHarness.NewTcs();
+
+    var mute = h.Output.SetDeviceMuteFromConsoleAsync(true, target.Generation);
+    await h.MuteSendEntered.Task;
+    h.RaiseStatus(0.40, muted: false);
+    consoleMuted = false;
+    var unmute = h.Output.SetDeviceMuteFromConsoleAsync(false, target.Generation);
+    h.MuteGate.SetResult();
+    await mute;
+
+    Assert.True(await unmute);
+    Assert.Equal(new[] { true, false }, h.MuteSends());
+    Assert.False(h.Output.IsSpeakerMutedByConsole);
+  }
+
+  // Owner's console, 2026-12-29: the speaker reported its old state just AFTER it acknowledged an unmute. The console
+  // muted itself again while the speaker played, and from then on every other press did nothing.
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public async Task AnOldStateReportedJustAfterOurCommandCompleted_IsNotTheSpeakersOwnChange(bool muting)
+  {
+    await using var h = NewHarness();
+    await h.ConnectAsync(reportedLevel: 0.40f, reportedMuted: !muting);
+    var target = h.Target();
+
+    Assert.True(await h.Output.SetDeviceMuteFromConsoleAsync(muting, target.Generation));
+    h.RaiseStatus(0.40, muted: !muting);
+    Assert.Equal(muting, h.Output.KnownSpeakerMuted);
+    h.RaiseStatus(0.40, muted: muting);
+
+    Assert.Empty(h.External);
+    Assert.Equal(muting, h.Output.KnownSpeakerMuted);
+  }
+
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public async Task AChangeMadeOnTheSpeakerASecondAfterOurs_IsReported(bool muting)
+  {
+    await using var h = NewHarness();
+    await h.ConnectAsync(reportedLevel: 0.40f, reportedMuted: !muting);
+    var target = h.Target();
+
+    Assert.True(await h.Output.SetDeviceMuteFromConsoleAsync(muting, target.Generation));
+    h.Time.Advance(TimeSpan.FromSeconds(1.1));
+    h.RaiseStatus(0.40, muted: !muting);
+
+    Assert.Equal(!muting, Assert.Single(h.External).IsMuted);
+  }
+
+  // A speaker that keeps answering "unmuted" must not be sent mutes without end.
+  [Fact]
+  public async Task ASpeakerThatNeverConfirmsAMute_IsSentAFewOnly()
+  {
+    await using var h = NewHarness();
+    await h.ConnectAsync(reportedLevel: 0.40f);
+    var consoleIs = AttachConsole(h, muted: true);
+    var target = h.Target();
+    h.ClearCommands();
+
+    await h.Output.SetDeviceMuteFromConsoleAsync(true, target.Generation);
+    for (var i = 0; i < 10; i++)
+    {
+      h.RaiseStatus(0.40, muted: false);
+      await h.Output.LastMuteReassertForTests;
+    }
+
+    Assert.Equal(3, h.MuteSends().Count);
+    Assert.True(consoleIs(true));
+  }
+
+  // Our mute counts as on its way for three seconds only, so one that is never answered does not hide the speaker.
+  [Fact]
+  public async Task AnUnmuteLongAfterAnUnansweredMute_IsTheSpeakersOwn()
+  {
+    await using var h = NewHarness();
+    await h.ConnectAsync(reportedLevel: 0.40f);
+    var target = h.Target();
+    h.MuteGate = CastConsoleTestHarness.NewTcs();
+
+    _ = h.Output.SetDeviceMuteFromConsoleAsync(true, target.Generation);
+    await h.MuteSendEntered.Task;
+    h.Time.Advance(TimeSpan.FromSeconds(3.5));
+    h.RaiseStatus(0.40, muted: false);
+
+    Assert.False(Assert.Single(h.External).IsMuted);
+  }
+
+  [Theory]
+  [InlineData(AudioOutputState.Stopping, 0.40, true)]
+  [InlineData(AudioOutputState.Stopping, 0.70, true)]
+  [InlineData(AudioOutputState.Stopping, 0.70, false)]
+  [InlineData(AudioOutputState.Stopped, 0.40, true)]
+  [InlineData(AudioOutputState.Stopped, 0.70, false)]
+  public async Task WhatASpeakerReportsWhileClosing_NeverReachesTheConsole(
+    AudioOutputState state, double level, bool muted)
+  {
+    await using var h = NewHarness();
+    await h.ConnectAsync(reportedLevel: 0.40f);
+    var remembered = h.Store.Volumes.GetValueOrDefault("cast-a");
+    typeof(AudioOutputBase).GetProperty(nameof(AudioOutputBase.State))!.SetValue(h.Output, state);
+
+    h.RaiseStatus(level, muted);
+
+    Assert.Empty(h.External);
+    Assert.Equal(remembered, h.Store.Volumes.GetValueOrDefault("cast-a"));
+    Assert.Equal(muted, h.Output.KnownSpeakerMuted);
+  }
+
+  [Theory]
+  [InlineData(true)]
+  [InlineData(false)]
+  public async Task TheSpeakersLastReport_WhileTheConsolesMuteIsReleased_NeverReachesTheConsole(bool stopFirst)
+  {
+    await using var h = NewHarness();
+    await h.ConnectAsync(reportedLevel: 0.40f);
+    var target = h.Target();
+    Assert.True(await h.Output.SetDeviceMuteFromConsoleAsync(true, target.Generation));
+    h.ClearCommands();
+    h.MuteGate = CastConsoleTestHarness.NewTcs();
+
+    var closing = stopFirst ? h.Output.StopAsync() : h.Output.DisconnectAsync();
+    await h.MuteSendEntered.Task;
+    h.RaiseStatus(0.70, muted: true); // crosses our unmute
+    h.MuteGate.SetResult();
+    await closing;
+
+    Assert.Empty(h.External);
+    Assert.Equal(new[] { "appstop", "unmute" }, h.Kinds());
+    if (stopFirst)
+    {
+      Assert.False(h.Output.KnownSpeakerMuted);
+    }
   }
 
   [Fact]
