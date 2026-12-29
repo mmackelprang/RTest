@@ -91,7 +91,7 @@ set: any failure is a real one** (2026-12-29). Tests that call a live internet s
 Cover Art Archive) are skipped unless `RADIO_LIVE_TESTS=1`; run them by hand when you change that code. The six
 `SrcVariableResamplerTests` are skipped on Windows, which has no `libsamplerate`.
 
-**The build has no warnings, and every warning is an error**, style rules included (`Directory.Build.props`, since
+**The build has no warnings, and every compiler and style warning is an error** (`Directory.Build.props`, since
 2026-12-29). Fix a new one; do not add it to an exception list. Older notes that give a baseline of 32, 46, 47 or 53
 warnings are from before this. Read the exit code: a warning now fails the build, so there is no count to compare
 and no need for `--no-incremental`.

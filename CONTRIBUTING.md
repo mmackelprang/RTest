@@ -7,7 +7,7 @@ dotnet build RadioConsole.sln -c Release > build.log 2>&1; echo "exit=$?"
 grep -E "^\s+[0-9]+ Warning\(s\)|^\s+[0-9]+ Error\(s\)" build.log
 ```
 
-**The build has no warnings, and every warning is an error**, style rules included (`Directory.Build.props`). Fix a
+**The build has no warnings, and every compiler and style warning is an error** (`Directory.Build.props`). Fix a
 new one; do not add it to an exception list.
 
 ## Test

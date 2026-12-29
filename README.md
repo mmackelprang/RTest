@@ -92,7 +92,7 @@ Prerequisites: the .NET 10 SDK (pinned in `global.json`). For Cast MP3 streaming
 `libmp3lame` (`sudo apt install libmp3lame-dev`).
 
 ```bash
-# Build (Release; warnings are counted against a baseline, see CONTRIBUTING.md)
+# Build (Release; any compiler or style warning fails the build)
 dotnet build RadioConsole.sln -c Release
 
 # Test: redirect to a file and read the exit code; do not pipe into tail

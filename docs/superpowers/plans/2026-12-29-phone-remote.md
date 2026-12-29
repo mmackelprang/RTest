@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Work on branch `feat/phone-remote`, cut from `docs/phone-remote-design`, in a worktree outside the repository. Never commit to `main`. Queue row `UI-40`.
-- 2-space indent, file-scoped namespaces, nullable on. Release build stays at **32 warnings, 0 errors**, measured with `--no-incremental`.
+- 2-space indent, file-scoped namespaces, nullable on. Release build has no warnings or errors.
 - Touch targets at least 48 px. Colours, fonts and source accents come from `design-system.css` variables.
 - Current Chrome on Android first; current Safari on iPhone should work. Any phone on the WiFi, no sign-in.
 - No song, search or phone data logged at Information in `Radio.Web`.
@@ -191,7 +191,7 @@ AVeryLongTitle_IsKeptToTwoLines              // class rm-clamp-2 on the title
 
 ### Task 5: The wake-up check — STOP HERE for the owner
 
-- [ ] **Step 1:** `gate full` if available, otherwise the Release build (32/0) and every non-E2E test project. Record the result.
+- [ ] **Step 1:** `gate full` if available, otherwise the Release build (no warnings) and every non-E2E test project. Record the result.
 - [ ] **Step 2:** Ask the owner to approve a deploy. Deploy, then confirm both `/api/health/version` answers match the commit.
 - [ ] **Step 3:** The owner opens `/remote`, adds it to the home screen, and locks the phone for 1 minute, 15 minutes and overnight. Each time, time from unlock to a volume change that works.
 - [ ] **Step 4: Decide.** 2 seconds or less each time: go on to Part 2. Longer: improve `remote.js` once and repeat; if it still misses, take the numbers and the fallback (the separate light page) to the owner and build nothing more.
