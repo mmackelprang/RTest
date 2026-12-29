@@ -125,6 +125,7 @@ a multi-room setup as projects, but it is a blog post, not a licence.
 | "The Spotify player isn't running" | `systemctl --user status soloist` and `journalctl --user -u soloist` |
 | It stopped after about three months | Each build works for 90 days. `systemctl --user status soloist-update.timer`; run `~/.local/bin/soloist-update` |
 | It plays but there is no sound | `pactl list short sinks` should list `spotify_sink`. If it doesn't, PipeWire hasn't restarted since set-up |
+| It plays, but mute and volume do nothing | The player is linked straight to the speakers. `pw-link -l` should show `spotify:output_FL` going to `spotify_sink`. Restart it with `systemctl --user restart soloist`, and check that the installed `soloist.service` sets `node.dont-reconnect` |
 | Quieter than other sources | Raise its gain in the now-playing panel (dB value at the lower right) |
 | "Radio Console" isn't in the phone's device list | Same Wi-Fi? Is `soloist` running? |
 | Song radio stops after one song | Autoplay is off in your Spotify settings |

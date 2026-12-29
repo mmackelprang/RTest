@@ -10,6 +10,9 @@ StartLimitIntervalSec=0
 [Service]
 # The control socket has no password, so it must stay on 127.0.0.1.
 ExecStart=%h/.local/bin/soloist --device-name "Radio Console" --audio-device spotify_sink --initial-volume 100 --ws 127.0.0.1:9090
+# Keep the player on spotify_sink. Without this, WirePlumber can move it to the default output (the
+# soundbar) and keep it there; its sound then bypasses the console, so mute and volume do nothing.
+Environment="PIPEWIRE_PROPS={ node.dont-reconnect = true }"
 Restart=always
 RestartSec=10
 RestartSteps=5
