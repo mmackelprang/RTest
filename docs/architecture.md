@@ -73,6 +73,13 @@ Radio.Web             Blazor Server UI (Radzen); never touches hardware directly
   `AudioManager`'s tests still reach engine internals). Logger categories `Radio.Audio.SoundFlow.*`, at Information
   as before.
 
+- **Phone remote (`UI-40`).** `/remote` is a page of `Radio.Web` with its own document head, scripts and layout
+  (`RemoteHead`, `RemoteScripts`, `RemoteLayout`), so none of the console's own page behaviour (dimming, sleep, the
+  on-screen keyboard) runs on a phone. One scoped `RemoteConsole` per phone reads the state and follows the hub.
+  `RemoteCircuitMarker` leaves phones out of the count that stops a voicemail when the last page closes. It uses the
+  same API as the console, with three additions: `POST /api/radio/station/{direction}`,
+  `POST /api/files/play-folder` and `POST /api/playlists/{id}/play`. See [phone-remote.md](phone-remote.md).
+
 ### Audio pipeline
 
 ```
@@ -519,6 +526,7 @@ Options 1-5 combined should reduce Cast latency from ~25s to ~5-10s with minimal
 | QueueChanged | "Queue" group | Queue add/remove/reorder |
 | RadioStateChanged | "RadioState" group | Frequency/band/signal change |
 | VolumeChanged | All clients | Volume/mute/balance change |
+| CastDeviceChanged | All clients | A different Cast speaker is connected, or none |
 
 ### Metadata → Cast Flow
 

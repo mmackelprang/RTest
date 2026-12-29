@@ -38,7 +38,7 @@ internal static partial class SpotifySongMatch
   // Without spaces, so that "Pt.1" is "Pt. 1".
   private static string Joined(string title) => Normalize(title).Replace(" ", "");
 
-  private static bool IsName(string? text) => !string.IsNullOrWhiteSpace(text) && !NotNames.Contains(text.Trim());
+  internal static bool IsName(string? text) => !string.IsNullOrWhiteSpace(text) && !NotNames.Contains(text.Trim());
 
   private static HashSet<string> Artists(string names) => ArtistSeparator().Split(names)
     .Append(names)

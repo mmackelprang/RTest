@@ -1,0 +1,22 @@
+@* One line of a list: a name, a smaller line under it when there is one, and what a tap does. *@
+<button type="button" class="rm-row" disabled="@Disabled" @onclick="OnTap">
+  @if (Icon is not null)
+  {
+    <RadzenIcon Icon="@Icon" />
+  }
+  <span class="rm-row-text">
+    <span class="rm-row-name rm-clamp-1">@Name</span>
+    @if (!string.IsNullOrWhiteSpace(Detail))
+    {
+      <small class="rm-clamp-1">@Detail</small>
+    }
+  </span>
+</button>
+
+@code {
+  [Parameter, EditorRequired] public string Name { get; set; } = "";
+  [Parameter] public string? Detail { get; set; }
+  [Parameter] public string? Icon { get; set; }
+  [Parameter] public bool Disabled { get; set; }
+  [Parameter] public EventCallback OnTap { get; set; }
+}

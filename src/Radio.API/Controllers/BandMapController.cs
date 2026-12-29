@@ -53,7 +53,7 @@ public class BandMapController : ControllerBase
     // stored (one swept with another dongle, say): the BAND view shows it as out of range.
     BandMap? map = _bandMap.UnavailableReason(bandType) == null ? _bandMap.GetMap(code) : null;
     BandMapResponseDto dto = BandMapResponseDto.From(map, _bandMap.GetAge(map), _bandMap.GetStatus(), _bandMap.GetSeekStations(code));
-    return Ok(WithAxis(dto with { Band = code }, bandType, map));
+    return Ok(WithAxis(dto with { Band = code, FoundStationsHz = _bandMap.GetFoundStationsHz(code) }, bandType, map));
   }
 
   /// <summary>

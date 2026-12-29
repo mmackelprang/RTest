@@ -1,0 +1,35 @@
+@using Radio.Web.Services.Remote
+@inherits RemoteButtons
+@inject AudioApiService Audio
+
+@* Previous, play/pause and next, as far as the input has them. *@
+@if (Console.Playback is { } playback)
+{
+  <div class="rm-transport">
+    @if (playback.CanPrevious)
+    {
+      <button type="button" class="rm-round" aria-label="Previous" disabled="@Off" @onclick="Previous"><RadzenIcon Icon="skip_previous" /></button>
+    }
+    <button type="button" class="rm-round is-main" aria-label="@(playback.IsPlaying ? "Pause" : "Play")" disabled="@Off" @onclick="PlayPause">
+      <RadzenIcon Icon="@(playback.IsPlaying ? "pause" : "play_arrow")" />
+    </button>
+    @if (playback.CanNext)
+    {
+      <button type="button" class="rm-round" aria-label="Next" disabled="@Off" @onclick="Next"><RadzenIcon Icon="skip_next" /></button>
+    }
+  </div>
+}
+
+@code {
+  private Task Previous() => Console.RunAsync(async ct => await Audio.PreviousAsync(ct) is not null, "Couldn't go back.");
+
+  private Task Next() => Console.RunAsync(async ct => await Audio.NextAsync(ct) is not null, "Couldn't skip.");
+
+  private Task PlayPause()
+  {
+    var isPlaying = Console.Playback!.IsPlaying;
+    return Console.RunAsync(
+      async ct => await Audio.UpdatePlaybackStateAsync(new(isPlaying ? "Pause" : "Play", null, null, null), ct) is not null,
+      isPlaying ? "Couldn't pause." : "Couldn't play.");
+  }
+}

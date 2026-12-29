@@ -80,6 +80,13 @@ public class PlaylistApiService
   }
 
   /// <summary>
+  /// UI-40: plays a playlist from the song at <paramref name="startIndex"/>, and sets the shuffle setting.
+  /// </summary>
+  /// <returns>Whether music is playing; when not, the server's reason if it gave one.</returns>
+  public Task<(bool Ok, string? Error)> PlayAsync(string id, int startIndex, bool shuffle, CancellationToken ct = default) =>
+    PlayRequest.SendAsync(_httpClient, $"/api/playlists/{Uri.EscapeDataString(id)}/play", new { startIndex, shuffle }, _logger, ct);
+
+  /// <summary>
   /// Loads a playlist into the queue. Returns the server's loaded/skipped counts, or null when the request failed.
   /// </summary>
   /// <remarks>

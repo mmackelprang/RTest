@@ -268,6 +268,35 @@ public sealed class DevicesControllerCastConnectTests : IAsyncDisposable
     _config.Verify(c => c.SetValueAsync(
       It.IsAny<string>(), "AudioPreferences:DefaultCastDeviceId", DeviceId, It.IsAny<CancellationToken>()), times);
 
+  // Connecting to a speaker moves the sound without touching the device manager's selection, which stays the
+  // local output. The list said "Soundbar" on a phone while the sound came from a Cast speaker (UI-40 owner check).
+  [Theory]
+  [InlineData("soundbar", "google-cast", "google-cast")]
+  [InlineData("google-cast", "soundbar", "soundbar")]
+  [InlineData("soundbar", "default", "soundbar")]
+  [InlineData("soundbar", null, "soundbar")]
+  public async Task GetOutputDevices_MarksActive_WhereTheSoundGoes(string selected, string? engineOutput, string expected)
+  {
+    var devices = new Mock<IAudioDeviceManager>();
+    devices.Setup(d => d.GetSelectedOutputDeviceId()).Returns(selected);
+    devices.Setup(d => d.GetOutputDevicesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(
+    [
+      new AudioDeviceInfo { Id = "soundbar", Name = "Soundbar", Type = AudioDeviceType.Output },
+      new AudioDeviceInfo { Id = "google-cast", Name = "Cast", Type = AudioDeviceType.Output }
+    ]);
+    var (engine, _) = CreateEngine();
+    if (engineOutput is not null)
+    {
+      await engine.SetActiveOutputAsync(engineOutput);
+    }
+
+    var result = await CreateController(audioEngine: engine, deviceManager: devices.Object).GetOutputDevices();
+
+    var list = Assert.IsType<List<AudioDeviceDto>>(Assert.IsType<OkObjectResult>(result.Result).Value);
+    Assert.Equal(expected, Assert.Single(list, d => d.IsActive).Id);
+    Assert.Equal(selected, Assert.Single(list, d => d.IsDefault).Id);
+  }
+
   /// <summary>
   /// A bare engine (never initialised, so no native device) with mocked Cast and HTTP outputs
   /// attached to its output gate. Both start Ready; the Cast mock reports Streaming once started.
@@ -307,14 +336,14 @@ public sealed class DevicesControllerCastConnectTests : IAsyncDisposable
   }
 
   private DevicesController CreateController(
-    IAudioManager? audioManager = null, SoundFlowAudioEngine? audioEngine = null)
+    IAudioManager? audioManager = null, SoundFlowAudioEngine? audioEngine = null, IAudioDeviceManager? deviceManager = null)
   {
     var prefs = new Mock<IOptionsMonitor<AudioPreferences>>();
     prefs.SetupGet(p => p.CurrentValue).Returns(new AudioPreferences());
 
     return new DevicesController(
       NullLogger<DevicesController>.Instance,
-      new Mock<IAudioDeviceManager>().Object,
+      deviceManager ?? new Mock<IAudioDeviceManager>().Object,
       _config.Object,
       prefs.Object,
       Options.Create(new AudioOutputOptions()),

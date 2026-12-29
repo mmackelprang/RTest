@@ -1,0 +1,74 @@
+@using Radio.Web.Services.Remote
+@inject RemoteConsole Console
+@inject SourcesApiService Sources
+@implements IDisposable
+
+@* What the console is listening to, and the sheet to change it. *@
+<button type="button" class="rm-chip" aria-haspopup="dialog" disabled="@(!Console.CanControl)" @onclick="OpenAsync">
+  <span class="rm-dot" style="@($"background: var({SourceTypeHelper.GetAccentVar(Type)})")"></span>
+  <span><small>Input</small><span class="rm-clamp-1">@RemoteNames.Input(Type)</span></span>
+</button>
+
+<RemoteSheet Title="Input" IsOpen="_isOpen" OnClose="() => _isOpen = false">
+  @if (_inputs.Count == 0)
+  {
+    <p class="rm-note">@(_isLoading ? "Loading…" : "Couldn't read the inputs.")</p>
+  }
+  @foreach (var type in _inputs)
+  {
+    <button type="button" class="rm-choice" @key="type" aria-pressed="@(type == Type ? "true" : "false")" disabled="@Console.IsBusy" @onclick="() => ChooseAsync(type)">
+      <RadzenIcon Icon="@SourceTypeHelper.GetIcon(type)" /><span>@RemoteNames.Input(type)</span>
+      @if (type == _switchingTo)
+      {
+        <small>Switching…</small>
+      }
+    </button>
+  }
+</RemoteSheet>
+
+@code {
+  private IReadOnlyList<string> _inputs = [];
+  private bool _isOpen;
+  private bool _isLoading;
+  private string? _switchingTo;
+
+  private string Type => Console.Source?.Type ?? "";
+
+  protected override void OnInitialized() => Console.Changed += OnConsoleChanged;
+
+  private async Task OpenAsync()
+  {
+    _isOpen = true;
+    _isLoading = true;
+    try
+    {
+      // Read each time: Spotify is only offered while it is turned on.
+      _inputs = (await Sources.GetSourcesAsync())?.Select(s => s.Type).ToList() ?? [];
+    }
+    finally
+    {
+      _isLoading = false;
+    }
+  }
+
+  private async Task ChooseAsync(string type)
+  {
+    if (Console.IsBusy)
+    {
+      return;
+    }
+
+    if (type != Type)
+    {
+      _switchingTo = type;
+      await Console.RunAsync(ct => Sources.SwitchSourceAsync(type, ct), $"Couldn't switch to {RemoteNames.Input(type)}.");
+      _switchingTo = null;
+    }
+
+    _isOpen = false;
+  }
+
+  private void OnConsoleChanged() => _ = InvokeAsync(StateHasChanged);
+
+  public void Dispose() => Console.Changed -= OnConsoleChanged;
+}

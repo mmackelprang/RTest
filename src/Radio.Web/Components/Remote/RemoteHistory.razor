@@ -1,0 +1,146 @@
+@using System.Globalization
+@using Radio.Web.Components.Shared
+@using Radio.Web.Components.Shared.Spotify
+@using Radio.Web.Services.Remote
+@inject RemoteConsole Console
+@inject PlayHistoryApiService History
+@inject SpotifySongRadio SongRadio
+@inject TimeProvider Time
+@inject IJSRuntime JS
+@implements IDisposable
+
+@* The History tab: what the console heard and played, or Spotify's own list. *@
+@if (_isSpotifyOn)
+{
+  <RemoteHalves Label="History of" First="Console" Second="Spotify" IsSecond="_showSpotify" OnChoose="ChooseAsync" />
+}
+@if (_isReady)
+{
+  <fieldset class="rm-history" disabled="@(!Console.CanControl)">
+    @if (_isSpotifyOn && _showSpotify)
+    {
+      <RemoteSpotifyHistory />
+    }
+    else if (_couldNotRead && _songs.Count == 0)
+    {
+      <RemoteTrouble Message="Couldn't read the history." OnRetry="LoadMoreAsync" />
+    }
+    else if (_songs.Count == 0)
+    {
+      <p class="rm-note" role="status">@(_hasMore ? "Loading…" : "Nothing has been played yet.")</p>
+    }
+    else
+    {
+      <RemoteList Items="_lines" Context="line" HasMore="_hasMore" OnMore="LoadMoreAsync">
+        <RowTemplate>
+          @if (line.Song is { } song)
+          {
+            <div class="rm-heard-row">
+              <RadzenIcon Icon="@SourceTypeHelper.GetIcon(song.Source)" />
+              <span class="rm-row-text">
+                <span class="rm-row-name rm-clamp-1">@(song.Title ?? song.SourceDetails ?? song.Source)</span>
+                <small class="rm-clamp-1">@(string.IsNullOrWhiteSpace(song.Artist) ? "" : song.Artist + " · ")@RemoteDays.Clock(song.PlayedAt, Time)</small>
+              </span>
+              @if (_isSpotifyOn && SpotifySongMatch.IsSong(song.Title, song.Artist, song.SourceDetails))
+              {
+                <SongRadioButton @key="song.Id" Title="@song.Title" Artist="@song.Artist" SourceDetails="@song.SourceDetails" />
+              }
+            </div>
+          }
+          else
+          {
+            <h2 class="rm-day">@line.Day</h2>
+          }
+        </RowTemplate>
+      </RemoteList>
+    }
+  </fieldset>
+}
+
+@code {
+  private const int PageSize = 50;
+
+  private readonly CancellationTokenSource _gone = new();
+  private readonly List<PlayHistoryEntryDto> _songs = [];
+  private IReadOnlyList<(string? Day, PlayHistoryEntryDto? Song)> _lines = [];
+  private int _read;
+  private bool _hasMore = true;
+  private bool _isReading;
+  private bool _couldNotRead;
+  private bool _isReady;
+  private bool _isSpotifyOn;
+  private bool _showSpotify;
+  private string? _playing;
+
+  protected override async Task OnInitializedAsync()
+  {
+    _playing = Console.NowPlaying?.Title;
+    Console.Changed += OnConsoleChanged;
+    _showSpotify = await JS.InvokeAsync<string?>("radioRemote.getPreference", "history-half") == "spotify";
+    _isSpotifyOn = await SongRadio.IsOfferedAsync() ?? false;
+    _isReady = true;
+    await LoadMoreAsync();
+  }
+
+  private async Task ChooseAsync(bool spotify)
+  {
+    _showSpotify = spotify;
+    await JS.InvokeVoidAsync("radioRemote.setPreference", "history-half", spotify ? "spotify" : "console");
+  }
+
+  private async Task LoadMoreAsync()
+  {
+    if (_isReading || !_hasMore)
+    {
+      return;
+    }
+
+    _isReading = true;
+    var page = await History.GetHistoryAsync(PageSize, _read, _gone.Token);
+    _isReading = false;
+    _couldNotRead = page is null;
+    if (page is null)
+    {
+      // With songs already showing, the list just ends here; the tab reads it afresh when next opened.
+      _hasMore = _songs.Count == 0;
+      return;
+    }
+
+    _read += page.Items.Count;
+    _hasMore = page.Items.Count > 0 && page.TotalCount > _read;
+    // A song played since moves the rest down one, so the last one read can come again.
+    Show(_songs.Concat(page.Items));
+  }
+
+  // The buttons follow the console, and a new song is added to the top while the tab is open.
+  private void OnConsoleChanged()
+  {
+    _ = InvokeAsync(StateHasChanged);
+    if (Console.NowPlaying?.Title is { } title && title != _playing)
+    {
+      _playing = title;
+      _ = InvokeAsync(async () =>
+      {
+        if (await History.GetHistoryAsync(PageSize, 0, _gone.Token) is { } latest && !_gone.IsCancellationRequested)
+        {
+          Show(latest.Items.Concat(_songs));
+          StateHasChanged();
+        }
+      });
+    }
+  }
+
+  private void Show(IEnumerable<PlayHistoryEntryDto> songs)
+  {
+    var all = songs.DistinctBy(s => s.Id).ToList();
+    _songs.Clear();
+    _songs.AddRange(all);
+    _lines = RemoteDays.Group(_songs, s => s.PlayedAt, Time);
+  }
+
+  public void Dispose()
+  {
+    Console.Changed -= OnConsoleChanged;
+    _gone.Cancel();
+  }
+}

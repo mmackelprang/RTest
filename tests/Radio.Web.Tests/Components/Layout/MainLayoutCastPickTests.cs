@@ -108,6 +108,21 @@ public class MainLayoutCastPickTests : TestContext
     await cut.Find(CastPill).ClickAsync(new MouseEventArgs());
   }
 
+  [Fact]
+  public async Task TheConsolesChip_FollowsASpeakerChosenElsewhere()
+  {
+    var local = new AudioDeviceDto { Id = "local-1", Name = "Soundbar", Type = "Output", IsDefault = true };
+    var cast = new AudioDeviceDto { Id = "google-cast", Name = "Cast", Type = "Output", IsActive = true };
+    var cut = RenderLayout(new RoutedApiHandler().Get(OutputPath, new List<AudioDeviceDto> { local, cast }).Get(DefaultCastPath, SavedDefault));
+    cut.WaitForAssertion(() => Assert.Contains(cut.FindAll(".cluster-value"), c => c.TextContent.Contains("Test speaker")), TimeSpan.FromSeconds(30));
+    var speakerB = SavedDefault with { Id = "b", Name = "Speaker B" };
+
+    await Services.GetRequiredService<AudioStateHubService>().OnCastDeviceChangedMessageAsync(speakerB);
+
+    cut.WaitForAssertion(() => Assert.Contains(cut.FindAll(".cluster-value"), c => c.TextContent.Contains("Speaker B")), TimeSpan.FromSeconds(30));
+    Assert.Equal(speakerB, cut.FindComponent<CastDeviceDropdown>().Instance.ConnectedDevice);
+  }
+
   // AUD-97 (owner, 2026-10-02): after a restart with Cast restored, the panel showed the Soundbar.
   // /output/default answers the hardware default sink whatever is playing; the list's IsActive flag
   // is the truth, so page load must read that.

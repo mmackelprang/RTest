@@ -1,0 +1,47 @@
+@using Radio.Web.Services.Remote
+@inject RemoteConsole Console
+@inject PlaylistApiService PlaylistApi
+
+@* One saved playlist of the owner's own files. *@
+@if (_isLoading)
+{
+  <p class="rm-note" role="status">Loading…</p>
+}
+else if (_songs is null)
+{
+  <RemoteTrouble Message="Couldn't read this playlist." OnRetry="LoadAsync" />
+}
+else if (_songs.Count == 0)
+{
+  <p class="rm-note">There's nothing in this playlist.</p>
+}
+else
+{
+  <RemoteStart OnStart="shuffle => PlayAsync(0, Place.Title, shuffle)" />
+  <RemoteList Items="_songs" Context="song">
+    <RowTemplate>
+      <RemoteRow Name="@song.Name" Detail="@song.Artist" Disabled="@(!Console.CanControl || Console.IsBusy)" OnTap="() => PlayAsync(song.Index, song.Name, false)" />
+    </RowTemplate>
+  </RemoteList>
+}
+
+@code {
+  [Parameter, EditorRequired] public RemotePlaylistPlace Place { get; set; } = default!;
+
+  private bool _isLoading = true;
+  private IReadOnlyList<(int Index, string Name, string? Artist)>? _songs;
+
+  protected override Task OnInitializedAsync() => LoadAsync();
+
+  private async Task LoadAsync()
+  {
+    _isLoading = true;
+    _songs = (await PlaylistApi.GetByIdAsync(Place.Playlist.Id))?.Items
+      .Select((song, i) => (i, string.IsNullOrWhiteSpace(song.Title) ? RemoteFolder.SongName(song.FilePath) : song.Title, song.Artist))
+      .ToList();
+    _isLoading = false;
+  }
+
+  private Task PlayAsync(int from, string name, bool shuffle) => Console.StartMusicAsync(name, shuffle,
+    ct => PlaylistApi.PlayAsync(Place.Playlist.Id, from, shuffle, ct));
+}

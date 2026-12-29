@@ -140,6 +140,21 @@ public class PlayFileRequestDto
 }
 
 /// <summary>
+/// Request DTO for playing a folder's own songs (UI-40).
+/// </summary>
+public class PlayFolderRequestDto
+{
+  /// <summary>Gets or sets the folder: absolute, or relative to the media root.</summary>
+  public required string Path { get; set; }
+
+  /// <summary>Gets or sets the full path of the song to start at. Null starts at the first.</summary>
+  public string? StartPath { get; set; }
+
+  /// <summary>Gets or sets whether to shuffle. The console's shuffle setting is set to this.</summary>
+  public bool Shuffle { get; set; }
+}
+
+/// <summary>
 /// Response DTO for play file operation.
 /// </summary>
 public class PlayFileResponseDto

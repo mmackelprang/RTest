@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Radio.API.Extensions;
+using Radio.API.Services;
 using Radio.Core.Interfaces;
 using Radio.Core.Interfaces.Audio;
 
@@ -230,26 +231,8 @@ public class PlaylistsController : ControllerBase
         return NotFound();
       }
 
-      var primarySource = _audioManager?.ActiveSource ?? _audioEngine.GetActivePrimaryAudioSource();
-      if (primarySource is not IPlayQueue playQueue)
-      {
-        // Active source doesn't support a queue — switch to file player
-        if (_audioManager != null)
-        {
-          _logger.LogInformation("Active source is not a queue, switching to file player for playlist load");
-          primarySource = await _audioManager.GetOrCreateSourceAsync(
-            AudioSourceType.FilePlayer, switchToSource: true, ct);
-        }
-
-        if (primarySource is not IPlayQueue fileQueue)
-        {
-          return BadRequest(new { error = "No queue-capable audio source available" });
-        }
-
-        playQueue = fileQueue;
-      }
-
-      // Check the files before touching the queue. A playlist whose files have all moved (e.g. saved under a
+      // Check the files before touching the queue or the input (UI-40: the input used to switch first, so a playlist
+      // with no files left stopped the radio). A playlist whose files have all moved (e.g. saved under a
       // mount point that no longer exists) used to clear the queue and then add nothing, leaving the owner with an
       // empty queue behind a "loaded" message. If none exist, the current queue is left as it is.
       var ordered = items.OrderBy(i => i.Position).ToList();
@@ -279,6 +262,25 @@ public class PlaylistsController : ControllerBase
         });
       }
 
+      var primarySource = _audioManager?.ActiveSource ?? _audioEngine.GetActivePrimaryAudioSource();
+      if (primarySource is not IPlayQueue playQueue)
+      {
+        // Active source doesn't support a queue — switch to file player
+        if (_audioManager != null)
+        {
+          _logger.LogInformation("Active source is not a queue, switching to file player for playlist load");
+          primarySource = await _audioManager.GetOrCreateSourceAsync(
+            AudioSourceType.FilePlayer, switchToSource: true, ct);
+        }
+
+        if (primarySource is not IPlayQueue fileQueue)
+        {
+          return BadRequest(new { error = "No queue-capable audio source available" });
+        }
+
+        playQueue = fileQueue;
+      }
+
       await playQueue.ClearQueueAsync(ct);
 
       var loaded = 0;
@@ -304,6 +306,38 @@ public class PlaylistsController : ControllerBase
     {
       _logger.LogError(ex, "Failed to load playlist {Id}", id);
       return StatusCode(500, new { error = "Failed to load playlist" });
+    }
+  }
+
+  /// <summary>
+  /// Plays a playlist from one of its songs, replacing the file player's queue (UI-40).
+  /// </summary>
+  /// <response code="200">Music is playing.</response>
+  /// <response code="404">If there is no such playlist.</response>
+  /// <response code="409">If none of its files can be found. Nothing was changed.</response>
+  [HttpPost("{id}/play")]
+  [ProducesResponseType(typeof(FileListPlayResult), StatusCodes.Status200OK)]
+  [ProducesResponseType(StatusCodes.Status404NotFound)]
+  [ProducesResponseType(StatusCodes.Status409Conflict)]
+  public async Task<IActionResult> Play(
+    string id, [FromBody] PlayPlaylistRequestDto request, [FromServices] IFileListPlayer player, CancellationToken ct)
+  {
+    try
+    {
+      var (playlist, items) = await _playlistRepository.GetByIdAsync(id, ct);
+      if (playlist == null)
+      {
+        return NotFound();
+      }
+
+      FileListPlayResult result = await player.PlayAsync(
+        items.OrderBy(i => i.Position).Select(i => i.FilePath).ToList(), request.StartIndex, request.Shuffle, ct);
+      return result.Playing > 0 ? Ok(result) : Conflict(new { error = "None of these files can be found." });
+    }
+    catch (Exception ex) when (ex is not OperationCanceledException)
+    {
+      _logger.LogError(ex, "Failed to play playlist {Id}", id);
+      return StatusCode(500, new { error = "The playlist could not be played" });
     }
   }
 }
@@ -337,4 +371,14 @@ public class CreatePlaylistRequest
 {
   public string Name { get; set; } = string.Empty;
   public string? Description { get; set; }
+}
+
+/// <summary>Body of <c>POST /api/playlists/{id}/play</c>.</summary>
+public class PlayPlaylistRequestDto
+{
+  /// <summary>The song to start at, counted from 0 in the playlist's own order.</summary>
+  public int StartIndex { get; set; }
+
+  /// <summary>Whether to shuffle. The console's shuffle setting is set to this.</summary>
+  public bool Shuffle { get; set; }
 }

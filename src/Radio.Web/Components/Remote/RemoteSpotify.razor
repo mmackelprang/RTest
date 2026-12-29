@@ -1,0 +1,169 @@
+@using Radio.Core.Interfaces
+@using Radio.Core.Models.Audio
+@using Radio.Web.Components.Shared.Spotify
+@using Radio.Web.Services.Remote
+@inject RemoteConsole Console
+@inject SpotifyApiService Spotify
+@inject TimeProvider Time
+@implements IDisposable
+
+@* The start of Spotify: search, the account's own lists, and what it played lately. *@
+@if (_isLoading)
+{
+  <p class="rm-note" role="status">Loading…</p>
+}
+else if (_status is { Enabled: false })
+{
+  <p class="rm-note" role="status">Spotify is turned off on the console.</p>
+}
+else if (_status is not { SignedIn: true })
+{
+  <RemoteSpotifyTrouble Message="@_error" SignInNeeded="@(_status is not null)" OnRetry="LoadAsync" />
+}
+else
+{
+  <div class="rm-search">
+    <input type="search" class="rm-find-box" placeholder="Search Spotify" aria-label="Search Spotify" autocomplete="off" autocapitalize="off" spellcheck="false"
+           value="@_query" @oninput="SearchAsync" />
+    <SpotifyLogo />
+  </div>
+  @if (_query.Trim() == "")
+  {
+    <div class="rm-tiles">
+      @foreach (var (icon, name, open) in Tiles)
+      {
+        <button type="button" class="rm-key" @onclick="() => Trail.Open(open(name))"><RadzenIcon Icon="@icon" /><span>@name</span></button>
+      }
+    </div>
+    @Section("Recently played", _recent)
+  }
+  else if (_error is not null)
+  {
+    <RemoteSpotifyTrouble Message="@_error" SignInNeeded="_signInNeeded" OnRetry="FindAsync" />
+  }
+  else if (_found is not { } found)
+  {
+    <p class="rm-note" role="status">Searching…</p>
+  }
+  else if (found.Tracks.Count + found.Artists.Count + found.Albums.Count + found.Playlists.Count == 0)
+  {
+    <p class="rm-note" role="status">No results for “@_query.Trim()”.</p>
+  }
+  else
+  {
+    @Section("Songs", found.Tracks)
+    @Section("Artists", found.Artists)
+    @Section("Albums", found.Albums)
+    @Section("Playlists", found.Playlists)
+  }
+}
+
+@code {
+  private static readonly (string Icon, string Name, Func<string, RemotePlace> Open)[] Tiles =
+  [
+    ("queue_music", "Playlists", name => new RemoteSpotifyListPlace(name, SpotifyList.Playlists)),
+    ("album", "Albums", name => new RemoteSpotifyListPlace(name, SpotifyList.Albums)),
+    ("person", "Artists", name => new RemoteSpotifyListPlace(name, SpotifyList.Artists)),
+    ("favorite", "Liked songs", name => new RemoteSpotifyListPlace(name, SpotifyList.LikedSongs)),
+    ("sensors", "Stations", _ => new RemoteStationsPlace()),
+    ("trending_up", "Top songs", name => new RemoteSpotifyListPlace(name, SpotifyList.TopTracks))
+  ];
+
+  [Parameter, EditorRequired] public RemoteTrail Trail { get; set; } = default!;
+
+  private readonly CancellationTokenSource _gone = new();
+  private CancellationTokenSource _search = new();
+  private bool _isLoading = true;
+  private SpotifyStatusDto? _status;
+  private IReadOnlyList<SpotifyItem> _recent = [];
+  private string _query = "";
+  private SpotifySearchResults? _found;
+  private string? _error;
+  private bool _signInNeeded;
+
+  protected override Task OnInitializedAsync() => LoadAsync();
+
+  private async Task LoadAsync()
+  {
+    _isLoading = true;
+    try
+    {
+      var status = await Spotify.GetStatusAsync(_gone.Token);
+      (_status, _error) = (status.Value, status.Error);
+      if (_status is { Enabled: true, SignedIn: true })
+      {
+        _recent = (await Spotify.GetListAsync(SpotifyList.Recent, 0, _gone.Token)).Value?.Items ?? [];
+      }
+
+      _isLoading = false;
+    }
+    catch (OperationCanceledException)
+    {
+      // No longer showing.
+    }
+  }
+
+  // Waits for a pause in the typing, as the console does: the search quota is small.
+  private async Task SearchAsync(ChangeEventArgs e)
+  {
+    _query = e.Value?.ToString() ?? "";
+    var ct = NewSearch();
+    if (_query.Trim() == "")
+    {
+      return;
+    }
+
+    try
+    {
+      await Task.Delay(SpotifyBrowser.SearchDelay, Time, ct);
+      await FindAsync(ct);
+    }
+    catch (OperationCanceledException)
+    {
+      // Another key was pressed.
+    }
+  }
+
+  private Task FindAsync() => FindAsync(NewSearch());
+
+  private CancellationToken NewSearch()
+  {
+    _search.Cancel();
+    _search = CancellationTokenSource.CreateLinkedTokenSource(_gone.Token);
+    (_found, _error) = (null, null);
+    return _search.Token;
+  }
+
+  private async Task FindAsync(CancellationToken ct)
+  {
+    var result = await Spotify.SearchAsync(_query.Trim(), ct);
+    ct.ThrowIfCancellationRequested();
+    (_found, _error, _signInNeeded) = (result.Value, result.Error, result.SignInNeeded);
+  }
+
+  // A song on its own goes on with others like it: there is no list here for it to go on through.
+  private Task ChooseAsync(SpotifyItem item)
+  {
+    if (item.Type == "track")
+    {
+      return Console.StartMusicAsync(item.Title, false, async ct => RemoteSpotifyTrouble.Outcome(await Spotify.PlayAsync(new(item.Uri), ct)));
+    }
+
+    Trail.Open(new RemoteSpotifyItemPlace(item));
+    return Task.CompletedTask;
+  }
+
+  private RenderFragment Section(string title, IReadOnlyList<SpotifyItem> items) => __builder =>
+  {
+    @if (items.Count > 0)
+    {
+      <h2 class="rm-heading">@title</h2>
+      @foreach (var item in items)
+      {
+        <SpotifyRow Item="item" OnChoose="() => ChooseAsync(item)" />
+      }
+    }
+  };
+
+  public void Dispose() => _gone.Cancel();
+}

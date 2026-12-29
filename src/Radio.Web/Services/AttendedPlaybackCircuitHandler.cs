@@ -173,8 +173,20 @@ public sealed class AttendedPlaybackCircuitHandler : CircuitHandler
   /// is guarded properly now. The realistic loss from a throw here is bounded and worth saying so:
   /// this circuit is already closing, so what is lost is the stop, not a working session.
   /// </remarks>
-  public override async Task OnCircuitClosedAsync(
-    Circuit circuit, CancellationToken cancellationToken)
+  public override Task OnCircuitClosedAsync(Circuit circuit, CancellationToken cancellationToken) =>
+    OneFewerAsync();
+
+  /// <summary>
+  /// Leaves out a page that opened but cannot attend a playback (<see cref="Remote.RemoteCircuitMarker"/>).
+  /// Reaching zero this way stops a live playback just as a close does: the page that was attending it may
+  /// have gone in the moment between the phone's page opening and saying what it is.
+  /// </summary>
+  internal Task DiscountOneAsync() => OneFewerAsync();
+
+  /// <summary>Undoes <see cref="DiscountOneAsync"/> just before that page's own close is counted.</summary>
+  internal void CountOneAgain() => Interlocked.Increment(ref _openCircuits);
+
+  private async Task OneFewerAsync()
   {
     try
     {

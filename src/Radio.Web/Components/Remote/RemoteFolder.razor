@@ -1,0 +1,76 @@
+@using Radio.Core.Utilities
+@using Radio.Web.Services.Remote
+@inject RemoteConsole Console
+@inject FileApiService Files
+
+@* One folder of the owner's music: an artist's albums, an album's songs, or both. *@
+@if (_isLoading)
+{
+  <p class="rm-note" role="status">Loading…</p>
+}
+else if (_trouble is not null)
+{
+  <RemoteTrouble Message="@_trouble" OnRetry="LoadAsync" />
+}
+else if (_rows.Count == 0)
+{
+  <p class="rm-note">There's no music in here.</p>
+}
+else
+{
+  @if (_rows.Any(r => !r.IsFolder))
+  {
+    <RemoteStart OnStart="shuffle => PlayAsync(null, shuffle)" />
+  }
+  <RemoteList Items="_rows" Context="row">
+    <RowTemplate>
+      @if (row.IsFolder)
+      {
+        <RemoteRow Icon="folder" Name="@row.Name" OnTap="() => Trail.Open(new RemoteFolderPlace(row.Name, row.Path))" />
+      }
+      else
+      {
+        <RemoteRow Name="@row.Name" Disabled="@(!Console.CanControl || Console.IsBusy)" OnTap="() => PlayAsync(row, false)" />
+      }
+    </RowTemplate>
+  </RemoteList>
+}
+
+@code {
+  private sealed record Row(string Name, string Path, bool IsFolder);
+
+  [Parameter, EditorRequired] public RemoteTrail Trail { get; set; } = default!;
+  [Parameter, EditorRequired] public RemoteFolderPlace Place { get; set; } = default!;
+
+  private bool _isLoading = true;
+  private string? _trouble;
+  private IReadOnlyList<Row> _rows = [];
+
+  protected override Task OnInitializedAsync() => LoadAsync();
+
+  // The song list comes first because it opens no files: the folder listing reads every song's tags, which takes
+  // seconds over the network. That listing is asked for only when there are folders to show.
+  private async Task LoadAsync()
+  {
+    _isLoading = true;
+    var (songs, error) = await Files.GetFolderTracksAsync(Place.Path, includeSubfolders: false, checkReadable: false);
+    var folders = songs is { SubfolderCount: > 0 } ? Folders(await Files.BrowseAsync(Place.Path)) : [];
+    _trouble = songs is null ? error : folders is null ? "Couldn't read this folder." : null;
+    _rows = _trouble is null
+      ? [.. folders!.Select(f => new Row(f.Name, f.Path, true)), .. songs!.Paths.Select(p => new Row(SongName(p), p, false))]
+      : [];
+    _isLoading = false;
+  }
+
+  private Task PlayAsync(Row? from, bool shuffle) => Console.StartMusicAsync(from?.Name ?? Place.Title, shuffle,
+    ct => Files.PlayFolderAsync(Place.Path, from?.Path, shuffle, ct));
+
+  /// <summary>A song's name when only its file is known.</summary>
+  internal static string SongName(string path) => Path.GetFileNameWithoutExtension(path);
+
+  /// <summary>The folders in a listing, in reading order, without hidden ones. Null when there was no listing.</summary>
+  internal static IReadOnlyList<FileItemDto>? Folders(FileListDto? listing) => listing?.Items
+    .Where(i => i.IsDirectory && !i.Name.StartsWith('.'))
+    .OrderBy(i => i.Name, NaturalStringComparer.Instance)
+    .ToList();
+}

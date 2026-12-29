@@ -1,0 +1,165 @@
+/* The phone remote (/remote). Loaded only there; colours and fonts are design-system.css's. */
+
+/* design-system.css sizes the page to the console's 1920 x 720 panel. */
+html.rm, html.rm body { width: 100%; height: 100dvh; overflow: hidden; overscroll-behavior: none; }
+html.rm body { -webkit-tap-highlight-color: transparent; }
+:where(html.rm) button { font: inherit; color: inherit; touch-action: manipulation; }
+
+.rm-page {
+  height: 100dvh; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+}
+.rm-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--sp-3) var(--sp-4); }
+
+/* ─── Tabs ─── */
+.rm-tabs { display: flex; background: var(--surface-raised); border-top: 1px solid var(--surface-separator); padding-bottom: env(safe-area-inset-bottom); }
+.rm-tab {
+  flex: 1; min-height: 60px; border: 0; background: none; color: var(--text-medium);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px;
+}
+.rm-tab[aria-current] { color: var(--accent-primary); }
+.rm-tab .rzi { font-size: 24px; }
+html.rm button:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
+
+/* ─── Volume: always there, above the tabs ─── */
+.rm-volume { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) var(--sp-4) var(--sp-1) var(--sp-2); background: var(--surface-raised); border-top: 1px solid var(--surface-separator); }
+.rm-volume input {
+  flex: 1; min-width: 0; height: 48px; margin: 0; background: none; appearance: none; -webkit-appearance: none;
+  touch-action: none; --rm-rest: rgba(255, 255, 255, 0.18);
+  --rm-track: linear-gradient(to right, var(--accent-primary) var(--rm-fill), var(--rm-rest) var(--rm-fill));
+}
+.rm-volume input::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: var(--rm-track); }
+.rm-volume input::-moz-range-track { height: 8px; border-radius: 4px; background: var(--rm-track); }
+.rm-volume input::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -10px; border: 0; border-radius: 50%; background: var(--text-high); }
+.rm-volume input::-moz-range-thumb { width: 28px; height: 28px; border: 0; border-radius: 50%; background: var(--text-high); }
+.rm-volume input.is-muted { --rm-track: var(--rm-rest); }
+.rm-volume-value { width: 3ch; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-medium); }
+
+/* ─── Buttons ─── */
+.rm-icon-btn { flex: none; width: 48px; height: 48px; border: 0; border-radius: 50%; background: none; display: grid; place-items: center; }
+.rm-icon-btn .rzi { font-size: 26px; }
+.rm-btn { min-height: 48px; padding: 0 var(--sp-5); border: 1px solid var(--surface-separator); border-radius: 24px; background: var(--surface-overlay); }
+.rm-btn.is-primary { background: var(--accent-primary); border-color: var(--accent-primary); color: var(--surface-base); font-weight: 600; }
+html.rm button:active:not(:disabled) { opacity: 0.6; }
+html.rm :is(button, input):disabled { opacity: 0.4; }
+
+/* ─── Messages ─── */
+.rm-notice { padding: var(--sp-3) var(--sp-4); background: var(--surface-overlay); color: var(--text-high); text-align: center; }
+.rm-empty { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-3); text-align: center; color: var(--text-medium); }
+.rm-empty > .rzi { font-size: 48px; }
+.rm-empty p { margin: 0; font-size: 18px; color: var(--text-high); }
+
+/* ─── Playing ─── */
+.rm-playing { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; gap: var(--sp-3); text-align: center; }
+.rm-chips { width: 100%; align-self: start; }
+.rm-chip { min-height: 52px; min-width: 0; padding: var(--sp-1) var(--sp-3); border: 0; border-radius: 12px; background: var(--surface-overlay); text-align: left; font-weight: 600; display: flex; align-items: center; gap: var(--sp-3); }
+.rm-chip > span:last-child { min-width: 0; line-height: 1.25; }
+.rm-chip small { display: block; font-size: 12px; font-weight: 400; color: var(--text-medium); }
+.rm-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; }
+.rm-art { width: min(72vw, 40dvh, 320px); aspect-ratio: 1; display: grid; place-items: center; overflow: hidden; border-radius: 4px; background: var(--surface-raised); color: var(--text-low); }
+.rm-art img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.rm-art .rzi { font-size: 96px; }
+.rm-song { width: 100%; display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); }
+.rm-paused { height: 24px; display: flex; align-items: center; gap: var(--sp-1); font-weight: 600; color: var(--accent-primary); }
+.rm-paused .rzi { font-size: 22px; }
+.rm-title { font-size: 22px; font-weight: 600; line-height: 1.25; color: var(--text-high); overflow-wrap: anywhere; }
+.rm-title a { color: inherit; text-decoration: none; }
+.rm-artist { min-height: 1.4em; color: var(--text-medium); }
+.rm-clamp-1, .rm-clamp-2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+.rm-clamp-2 { -webkit-line-clamp: 2; }
+.rm-transport { display: flex; align-items: center; justify-content: center; gap: var(--sp-5); }
+.rm-round { width: 60px; height: 60px; border: 0; border-radius: 50%; background: var(--surface-overlay); display: grid; place-items: center; }
+.rm-round .rzi { font-size: 30px; }
+.rm-round.is-main { width: 76px; height: 76px; background: var(--text-high); color: var(--surface-base); }
+.rm-round.is-main .rzi { font-size: 40px; }
+
+/* ─── Radio ─── */
+.rm-radio { width: 100%; display: flex; flex-direction: column; gap: var(--sp-4); }
+.rm-frequency { min-height: 64px; padding: 0 var(--sp-3); border: 0; background: none; font: 700 clamp(44px, 14vw, 64px)/1.1 var(--font-mono); color: var(--source-radio); }
+.rm-frequency small { font-size: 18px; }
+.rm-station { min-height: 1.4em; color: var(--text-high); }
+.rm-heard { color: var(--text-medium); }
+.rm-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
+.rm-wide { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: var(--sp-2); min-height: 56px; color: var(--text-medium); }
+.rm-key { min-height: 56px; min-width: 0; padding: var(--sp-1) var(--sp-2); border: 2px solid transparent; border-radius: 14px; background: var(--surface-overlay); color: var(--text-high); font-weight: 600; display: flex; align-items: center; justify-content: center; gap: var(--sp-2); }
+.rm-presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: var(--sp-2); }
+.rm-preset { overflow-wrap: anywhere; line-height: 1.2; }
+.rm-key[aria-pressed=true] { border-color: var(--source-radio); }
+.rm-heading { margin: 0 0 var(--sp-2); font-size: 13px; font-weight: 500; text-align: left; color: var(--text-medium); }
+
+/* ─── Music: a place opened lies over the one before, each with its own scrolling ─── */
+html.rm [hidden] { display: none !important; }
+.rm-body.is-levels { padding: 0; overflow: hidden; }
+.rm-level { height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--sp-4) var(--sp-4); }
+.rm-top { position: sticky; top: 0; z-index: 1; margin: 0 calc(-1 * var(--sp-4)); padding: var(--sp-1) var(--sp-4) var(--sp-1) var(--sp-1); display: flex; align-items: center; background: var(--surface-base); }
+.rm-top h1 { margin: 0; font-size: 20px; font-weight: 600; }
+.rm-halves { display: grid; grid-template-columns: 1fr 1fr; margin: var(--sp-3) 0; padding: 4px; border-radius: 28px; background: var(--surface-raised); }
+.rm-halves button { min-height: 48px; border: 0; border-radius: 24px; background: none; color: var(--text-medium); font-weight: 600; }
+.rm-halves button[aria-pressed=true] { background: var(--surface-overlay); color: var(--text-high); }
+.rm-level .rm-heading { margin: var(--sp-4) 0 var(--sp-1); }
+.rm-start { margin: var(--sp-2) 0; }
+.rm-row { width: 100%; height: 56px; padding: 0 var(--sp-2) 0 0; border: 0; border-bottom: 1px solid var(--surface-separator); background: none; text-align: left; display: flex; align-items: center; gap: var(--sp-3); overflow: hidden; }
+.rm-row > .rzi { flex: none; color: var(--text-medium); }
+.rm-row-text { flex: 1; min-width: 0; line-height: 1.3; }
+.rm-row-name { overflow-wrap: anywhere; }
+.rm-row small { color: var(--text-medium); font-size: 13px; }
+.rm-find-box { width: 100%; height: 48px; margin: var(--sp-1) 0; padding: 0 var(--sp-4); border: 0; border-radius: 24px; background: var(--surface-overlay); color: var(--text-high); font: inherit; font-size: 16px; }
+.rm-find-box::placeholder { color: var(--text-medium); }
+/* Spotify's rows are the console's, at a phone's size. */
+.rm-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
+.rm-tiles .rm-key { justify-content: flex-start; text-align: left; padding: 0 var(--sp-4); }
+.rm-search { display: flex; align-items: center; gap: var(--sp-3); }
+.rm-search .rm-find-box { flex: 1; min-width: 0; margin: 0 0 var(--sp-2); }
+html.rm .sp-logo { flex: none; min-height: 48px; }
+.rm-top h1 { flex: 1; min-width: 0; }
+.rm-cover { display: flex; align-items: center; gap: var(--sp-4); color: var(--text-medium); }
+.rm-cover > div { min-width: 0; overflow-wrap: anywhere; }
+.rm-cover a { display: inline-flex; align-items: center; min-height: 48px; color: var(--accent-primary); }
+.rm-cover-art { width: 96px; height: 96px; }
+.rm-cover-art .rzi { font-size: 40px; }
+html.rm .sp-row { height: 56px; min-height: 0; padding: 0; border-left: 0; border-bottom: 1px solid var(--surface-separator); }
+html.rm .sp-icon-btn { width: 48px; height: 48px; }
+html.rm .sp-row:hover { background: none; }
+html.rm .rz-dialog-titlebar-close { min-width: 48px; min-height: 48px; }
+.rm-day { height: 56px; margin: 0; padding-bottom: var(--sp-2); display: flex; align-items: flex-end; font-size: 14px; font-weight: 600; color: var(--text-medium); }
+.rm-heard-row { display: flex; align-items: center; height: 56px; gap: var(--sp-3); border-bottom: 1px solid var(--surface-separator); }
+.rm-heard-row > .rzi { flex: none; width: 28px; text-align: center; color: var(--text-medium); }
+.rm-heard-row small { display: block; color: var(--text-medium); font-size: 13px; }
+.rm-history { min-width: 0; margin: 0; padding: 0; border: 0; }
+.rm-history-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); font-size: 13px; color: var(--text-medium); }
+.rm-trouble { padding: var(--sp-6) 0; text-align: center; }
+
+/* ─── A sheet: slides up from the bottom ─── */
+.rm-sheet {
+  width: 100%; max-width: 560px; max-height: 85dvh; margin: auto auto 0; padding: var(--sp-5) var(--sp-3) calc(var(--sp-4) + env(safe-area-inset-bottom));
+  border: 0; text-align: left; border-radius: 20px 20px 0 0; background: var(--surface-raised); color: var(--text-high); overflow-y: auto; overscroll-behavior: contain;
+}
+.rm-sheet[open] { animation: rm-slide 180ms ease-out; }
+.rm-sheet::backdrop { background: rgba(0, 0, 0, 0.6); }
+@keyframes rm-slide { from { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) { .rm-sheet[open] { animation: none; } }
+.rm-sheet h2 { margin: 0 var(--sp-3) var(--sp-3); font-size: 18px; }
+.rm-choice { width: 100%; min-height: 56px; padding: var(--sp-2) var(--sp-3); border: 0; border-radius: 12px; background: none; text-align: left; font-weight: 600; display: flex; align-items: center; gap: var(--sp-3); }
+.rm-choice > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.rm-note { margin: 0; padding: var(--sp-3); color: var(--text-medium); }
+.rm-sheet .rm-heading { margin: var(--sp-3) var(--sp-3) 0; }
+.rm-choice small { color: var(--text-medium); font-weight: 400; }
+.rm-choice[aria-pressed=true] { background: color-mix(in srgb, var(--accent-primary) 20%, transparent); color: var(--accent-primary); }
+
+/* ─── Connection lost: covers the controls, because none of them would do anything ─── */
+.rm-lost { display: none; position: fixed; inset: 0; z-index: 99999; width: 100%; height: 100%; max-width: none; max-height: none; border: 0; background: rgba(13, 13, 15, 0.92); color: var(--text-high); }
+.rm-lost.components-reconnect-show, .rm-lost.components-reconnect-failed, .rm-lost.components-reconnect-rejected, .rm-lost.rm-lost-now {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-2); text-align: center; padding: var(--sp-6);
+}
+.rm-lost span { color: var(--text-medium); }
+
+/* Turned sideways there is little height: keep the tabs, but slim. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .rm-page { max-width: none; }
+  .rm-tab { min-height: 48px; flex-direction: row; gap: var(--sp-2); }
+  .rm-playing { display: grid; grid-template-columns: auto 1fr; justify-items: center; align-items: center; }
+  .rm-chips { grid-column: 1 / -1; }
+  .rm-radio { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; align-items: center; }
+  .rm-radio > :nth-child(3) { grid-column: 1 / -1; }
+  .rm-art { grid-row: 2 / span 2; width: min(50dvh, 30vw); }
+}

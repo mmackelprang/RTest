@@ -1,0 +1,117 @@
+@page "/remote"
+@layout Radio.Web.Components.Layout.RemoteLayout
+@using Radio.Web.Components.Remote
+@using Radio.Web.Services.Remote
+@inject IJSRuntime JS
+@inject RemoteConsole Console
+@implements IAsyncDisposable
+
+@* The phone remote (docs/superpowers/specs/2026-12-29-phone-remote-design.md). *@
+<div class="rm-page">
+  @if (!Console.IsReachable)
+  {
+    <div class="rm-notice" role="alert">Can't reach the console. Trying again…</div>
+  }
+
+  @if (_tab != Tab.Music)
+  {
+  <main class="rm-body" aria-label="@_tab" @key="_tab">
+    @if (_tab == Tab.Playing && Console.IsReachable && Console.IsAsleep)
+    {
+      <div class="rm-empty">
+        <RadzenIcon Icon="bedtime" />
+        <p>The console is asleep</p>
+        <button type="button" class="rm-btn is-primary" disabled="@Console.IsBusy" @onclick="Console.WakeAsync">Wake</button>
+      </div>
+    }
+    else if (_tab == Tab.Playing && Console.Playback is not null)
+    {
+      <RemotePlaying />
+    }
+    else if (_tab == Tab.History)
+    {
+      <RemoteHistory />
+    }
+  </main>
+  }
+  @if (_hasOpenedMusic)
+  {
+    @* Kept while another tab shows, so that a look at what is playing doesn't lose the place. *@
+    <main class="rm-body is-levels" aria-label="Music" hidden="@(_tab != Tab.Music)" @key="_trail"><RemoteMusic Trail="_trail" /></main>
+  }
+
+  <RemoteVolume Value="Console.VolumePercent" IsMuted="Console.IsMuted" Disabled="!Console.CanControl"
+                OnSet="Console.SetVolumeAsync" OnToggleMute="Console.ToggleMuteAsync" />
+
+  <nav class="rm-tabs" aria-label="Remote">
+    @foreach (var (tab, icon) in Tabs)
+    {
+      <button type="button" class="rm-tab" aria-current="@(tab == _tab ? "page" : null)" @onclick="() => ShowAsync(tab)">
+        <RadzenIcon Icon="@icon" /><span>@tab</span>
+      </button>
+    }
+  </nav>
+</div>
+
+@code {
+  internal enum Tab { Playing, Music, History }
+
+  private static readonly (Tab, string)[] Tabs =
+    [(Tab.Playing, "play_arrow"), (Tab.Music, "music_note"), (Tab.History, "history")];
+
+  private Tab _tab = Tab.Playing;
+  private readonly RemoteTrail _trail = new();
+  private bool _hasOpenedMusic;
+  private DotNetObjectReference<RemotePage>? _self;
+
+  protected override Task OnInitializedAsync()
+  {
+    Console.Changed += OnConsoleChanged;
+    _trail.Changed += OnTrailChanged;
+    return Console.StartAsync();
+  }
+
+  private Task ShowAsync(Tab tab)
+  {
+    _tab = tab;
+    _hasOpenedMusic |= tab == Tab.Music;
+    return TellDepthAsync();
+  }
+
+  private void OnTrailChanged() => _ = InvokeAsync(async () =>
+  {
+    StateHasChanged();
+    await TellDepthAsync();
+  });
+
+  // How many times the phone's own Back button should come here before it leaves the page.
+  private async Task TellDepthAsync() =>
+    await JS.InvokeVoidAsync("radioRemote.setDepth", _tab == Tab.Music ? _trail.Places.Count : 0);
+
+  private void OnConsoleChanged() => _ = InvokeAsync(StateHasChanged);
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender)
+    {
+      _self = DotNetObjectReference.Create(this);
+      await JS.InvokeVoidAsync("radioRemote.register", _self);
+    }
+  }
+
+  /// <summary>Asked by remote.js when the phone wakes: an answer proves the connection is not a dead one.</summary>
+  [JSInvokable]
+  public bool Ping() => true;
+
+  /// <summary>The phone's own Back button, from remote.js.</summary>
+  [JSInvokable]
+  public void Back() => _trail.Back();
+
+  public ValueTask DisposeAsync()
+  {
+    Console.Changed -= OnConsoleChanged;
+    _trail.Changed -= OnTrailChanged;
+    _self?.Dispose();
+    return ValueTask.CompletedTask;
+  }
+}

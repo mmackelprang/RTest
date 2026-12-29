@@ -616,6 +616,30 @@ Plays a specific audio file. If the File Player source is not currently active, 
 
 ---
 
+### POST /api/files/play-folder
+
+Replaces the file player's queue with a folder's own songs, not those of its subfolders, and plays. Switches to the
+File Player when needed.
+
+**Request Body:** `{ "path": "music/Artist/Album", "startPath": "/srv/music/Artist/Album/03 - Song.mp3", "shuffle": false }`.
+`path` is absolute, or relative to the media root. `startPath` is the full path of the song to start at; it is optional, and
+ignored when shuffling. The console's shuffle
+setting is set to `shuffle`.
+
+**Response:** 200 OK `{ "playing": 12, "missing": 0 }`: how many songs are queued, and how many were left out
+because their file is gone.
+
+**Error Responses:**
+- `400 Bad Request` - The folder is outside the media root
+- `409 Conflict` - None of the files can be found. Nothing changes: the current source plays on
+
+### POST /api/playlists/{id}/play
+
+The same for a saved playlist. **Request Body:** `{ "startIndex": 0, "shuffle": false }`, where `startIndex` counts the
+playlist's own songs, missing ones included. Response and errors are as above, and `404 Not Found` for an unknown playlist.
+
+---
+
 ### POST /api/files/queue
 
 Adds one or more audio files to the playback queue. If the File Player source is not currently active, returns an error.
@@ -815,6 +839,20 @@ Sets the frequency step size (sub-band).
 **Error Responses:**
 - `400 Bad Request` - Radio not active or invalid step value
 - `500 Internal Server Error` - Failed to set frequency step
+
+---
+
+### POST /api/radio/station/{direction}
+
+Jumps once to the nearest station already found on this band, `up` or `down`, going round at the ends, and stays there.
+It uses the band's map however old it is, and stops a scan that is running. `GET /api/radio/bandmap` lists the stations as
+`foundStationsHz`.
+
+**Response:** 200 OK, the radio state.
+
+**Error Responses:**
+- `400 Bad Request` - The radio is not the active source, or the direction is neither
+- `409 Conflict` - No other station has been found on this band yet
 
 ---
 

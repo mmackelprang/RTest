@@ -357,6 +357,21 @@ public class RadioApiService
     }
   }
 
+  /// <summary>Jumps once to the nearest found station up or down the band, and stays there.</summary>
+  public async Task<bool> JumpStationAsync(bool up, CancellationToken cancellationToken = default)
+  {
+    try
+    {
+      var response = await _httpClient.PostAsync($"/api/radio/station/{(up ? "up" : "down")}", null, cancellationToken);
+      return response.IsSuccessStatusCode;
+    }
+    catch (Exception ex)
+    {
+      _logger.LogError(ex, "Failed to jump to the next station");
+      return false;
+    }
+  }
+
   public async Task<bool> LoadPresetAsync(string id, CancellationToken cancellationToken = default)
   {
     try

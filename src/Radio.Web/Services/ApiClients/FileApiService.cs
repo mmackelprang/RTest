@@ -60,6 +60,14 @@ public class FileApiService
     }
   }
 
+  /// <summary>
+  /// UI-40: plays a folder's own songs, from <paramref name="startPath"/> or the first, and sets the shuffle setting.
+  /// </summary>
+  /// <returns>Whether music is playing; when not, the server's reason if it gave one.</returns>
+  public Task<(bool Ok, string? Error)> PlayFolderAsync(
+    string path, string? startPath, bool shuffle, CancellationToken cancellationToken = default) =>
+    PlayRequest.SendAsync(_httpClient, "/api/files/play-folder", new { path, startPath, shuffle }, _logger, cancellationToken);
+
   public async Task<(bool Success, string? Error)> AddFileToQueueAsync(string filePath, CancellationToken cancellationToken = default)
   {
     try

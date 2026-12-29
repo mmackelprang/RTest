@@ -18,7 +18,7 @@
 
 ---
 
-## Shipped rows (144)
+## Shipped rows (146)
 
 ### GV-1 — GV Messages PR1 — Foundation + IA shell.
 
@@ -3823,3 +3823,31 @@ The plan claimed the **Stop button, doorbell preemption, `MaxPlaybackSeconds` (A
 **Detail: [`queue/UI-39.md`](UI-39.md)**
 
 ✅ **SHIPPED 2026-12-28 in [#855](https://github.com/mmackelprang/RTest/pull/855) (owner: *"a button to play a Spotify radio station based on a particular song"*) — one button per song in the console's own history, on Home and `/history`.** Starts at once on a clear match, asks if there is none. — [detail](UI-39.md)
+
+### UI-40 — a phone remote for the console
+
+| Field | Value |
+|---|---|
+| Status | ✅ [#856](https://github.com/mmackelprang/RTest/pull/856). Owner's check passed 2026-12-29 on `2a9c0eca`. |
+| Plan | [plan](../../docs/superpowers/plans/2026-12-29-phone-remote.md) |
+| Spec / handoff | [design](../../docs/superpowers/specs/2026-12-29-phone-remote-design.md) |
+| Depends on | — |
+| Branch | `feat/phone-remote` |
+
+**Detail: [`queue/UI-40.md`](UI-40.md)**
+
+✅ **SHIPPED 2026-12-29 in [#856](https://github.com/mmackelprang/RTest/pull/856) (owner: *"a phone app that will let me control grandpa's console from my phone"*) — `/remote`, a page of the console's web app for phones on the house WiFi.** Volume, transport, input, output, radio, music and history. — [detail](UI-40.md)
+
+### AUD-117 — a Cast speaker's report muted the console
+
+| Field | Value |
+|---|---|
+| Status | ✅ [#857](https://github.com/mmackelprang/RTest/pull/857) (`414122e6`). Owner's check passed 2026-12-29 on `2a9c0eca`. |
+| Plan | _no plan_ |
+| Spec / handoff | — |
+| Depends on | — |
+| Branch | `fix/cast-close-mutes-console` |
+
+**Detail: [`queue/AUD-117.md`](AUD-117.md)**
+
+✅ **SHIPPED 2026-12-29 in [#857](https://github.com/mmackelprang/RTest/pull/857) (owner: *"switching from cast to soundbar loses audio"*) — a speaker's answer to the console's own mute is no longer copied back as if it were made on the speaker.** — [detail](AUD-117.md)

@@ -3,9 +3,11 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using Radio.API.Extensions;
 using Radio.API.Models;
+using Radio.API.Services;
 using Radio.Core.Configuration;
 using Radio.Core.Interfaces.Audio;
 using Radio.Core.Models.Audio;
+using Radio.Core.Utilities;
 using Radio.Infrastructure.Audio.Sources.Primary;
 
 namespace Radio.API.Controllers;
@@ -356,6 +358,66 @@ public class FilesController : ControllerBase
       _logger.LogError(ex, "Error playing audio file: {Path}", request.Path);
       return StatusCode(500, new { error = "Failed to play audio file", details = ex.Message });
     }
+  }
+
+  /// <summary>
+  /// Plays a folder's own songs (not its subfolders'), replacing the file player's queue (UI-40).
+  /// </summary>
+  /// <response code="200">Music is playing.</response>
+  /// <response code="400">If the folder is outside the allowed directories.</response>
+  /// <response code="404">If the folder does not exist.</response>
+  /// <response code="409">If the folder holds no songs. Nothing was changed.</response>
+  [HttpPost("play-folder")]
+  [ProducesResponseType(typeof(FileListPlayResult), StatusCodes.Status200OK)]
+  [ProducesResponseType(StatusCodes.Status400BadRequest)]
+  [ProducesResponseType(StatusCodes.Status404NotFound)]
+  [ProducesResponseType(StatusCodes.Status409Conflict)]
+  public async Task<IActionResult> PlayFolder(
+    [FromBody] PlayFolderRequestDto request,
+    [FromServices] IFileListPlayer player,
+    CancellationToken cancellationToken = default)
+  {
+    // The listing applies the same guards and time limit as "Add folder". Unreadable files are not looked for: the
+    // file player skips a song it cannot open, and opening each one first is a NAS round trip a song.
+    IActionResult listed = await ListFolderTracks(request.Path, includeSubfolders: false, checkReadable: false, cancellationToken);
+    if (listed is not OkObjectResult { Value: FolderTracksDto folder })
+    {
+      return listed;
+    }
+
+    try
+    {
+      FileListPlayResult result = await player.PlayAsync(
+        folder.Paths, StartIndex(folder.Paths, request.StartPath), request.Shuffle, cancellationToken);
+      return result.Playing > 0 ? Ok(result) : Conflict(new { error = "None of these files can be found." });
+    }
+    catch (Exception ex) when (ex is not OperationCanceledException)
+    {
+      _logger.LogError(ex, "Failed to play the folder {Path}", request.Path);
+      return StatusCode(StatusCodes.Status500InternalServerError, new { error = "The folder could not be played" });
+    }
+  }
+
+  /// <summary>
+  /// Where a song is in a folder's list. The list is in name order and holds only files that exist, so a song that has
+  /// gone gives the one that follows its name; none following gives the list's length, which the player reads as "the last".
+  /// </summary>
+  private static int StartIndex(List<string> paths, string? startPath)
+  {
+    if (string.IsNullOrEmpty(startPath))
+    {
+      return 0;
+    }
+
+    int exact = paths.IndexOf(startPath);
+    if (exact >= 0)
+    {
+      return exact;
+    }
+
+    string name = Path.GetFileName(startPath);
+    int next = paths.FindIndex(p => NaturalStringComparer.Instance.Compare(Path.GetFileName(p), name) >= 0);
+    return next >= 0 ? next : paths.Count;
   }
 
   /// <summary>

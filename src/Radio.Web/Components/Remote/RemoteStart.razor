@@ -1,0 +1,19 @@
+@using Radio.Web.Services.Remote
+@inherits RemoteButtons
+
+@* Play and Shuffle, at the top of an album or a playlist. *@
+<div class="rm-pair rm-start">
+  <button type="button" class="rm-key" disabled="@Off" @onclick="() => OnStart.InvokeAsync(false)"><RadzenIcon Icon="play_arrow" />Play</button>
+  @if (CanShuffle)
+  {
+    <button type="button" class="rm-key" disabled="@Off" @onclick="() => OnStart.InvokeAsync(true)"><RadzenIcon Icon="shuffle" />@ShuffleText</button>
+  }
+</div>
+
+@code {
+  /// <summary>Called with whether to shuffle.</summary>
+  [Parameter] public EventCallback<bool> OnStart { get; set; }
+
+  [Parameter] public bool CanShuffle { get; set; } = true;
+  [Parameter] public string ShuffleText { get; set; } = "Shuffle";
+}

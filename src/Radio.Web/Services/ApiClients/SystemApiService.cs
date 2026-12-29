@@ -66,6 +66,20 @@ public class SystemApiService
     }
   }
 
+  /// <summary>Whether the console is asleep; null when it could not be asked.</summary>
+  public async Task<SleepStateDto?> GetSleepAsync(CancellationToken cancellationToken = default)
+  {
+    try
+    {
+      return await _httpClient.GetFromJsonAsync<SleepStateDto>("/api/system/sleep", JsonOptions, cancellationToken);
+    }
+    catch (Exception ex)
+    {
+      _logger.LogDebug(ex, "Failed to read the sleep state");
+      return null;
+    }
+  }
+
   public async Task<bool> SetSleepAsync(bool sleep, CancellationToken cancellationToken = default)
   {
     try

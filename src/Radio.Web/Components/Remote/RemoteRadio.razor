@@ -1,0 +1,232 @@
+@using System.Globalization
+@using System.Text.RegularExpressions
+@using Radio.Core.Models
+@using Radio.Web.Components.Shared
+@using Radio.Web.Services.Hub
+@using Radio.Web.Services.Remote
+@inject RemoteConsole Console
+@inject RadioApiService Radio
+@inject AudioStateHubService Hub
+@inject TimeProvider Time
+@implements IDisposable
+
+@* Tuning and presets. *@
+@if (_state is { } state)
+{
+  var song = RemoteNames.Song(Console.NowPlaying);
+  <div class="rm-radio">
+    <div>
+      <button type="button" class="rm-frequency" aria-haspopup="dialog" aria-label="@($"{Frequency(state.Frequency, state.Band)}{FrequencyFormatter.FrequencyUnit(state.Band)}, {state.Band}. Change band")" @onclick="OpenBandsAsync">
+        @Frequency(state.Frequency, state.Band) <small>@state.Band</small>
+      </button>
+      <div class="rm-station rm-clamp-1">@(string.IsNullOrWhiteSpace(state.RdsStationNameStable) ? state.RdsStationName : state.RdsStationNameStable)</div>
+      @if (song.Title is not null)
+      {
+        <div class="rm-heard rm-clamp-1">@song.Title@(song.Artist is null ? "" : " · " + song.Artist)</div>
+      }
+    </div>
+
+    <div class="rm-pair">
+      @if (_map is { Sweep: { IsSweeping: true } sweep })
+      {
+        <div class="rm-wide" role="status">Finding stations… @((int)(sweep.Progress * 100))%</div>
+      }
+      else if (_map?.FoundStationsHz.Count > 0)
+      {
+        <button type="button" class="rm-key" aria-label="Previous station" disabled="@Off" @onclick="() => JumpAsync(false)"><RadzenIcon Icon="skip_previous" />Station</button>
+        <button type="button" class="rm-key" aria-label="Next station" disabled="@Off" @onclick="() => JumpAsync(true)">Station<RadzenIcon Icon="skip_next" /></button>
+      }
+      else if (_map?.Mappable == true)
+      {
+        <div class="rm-wide">
+          <button type="button" class="rm-key rm-find" disabled="@Off" @onclick="FindStationsAsync">Find stations</button>
+          The radio goes quiet for @(state.Band == "FM" ? "about 20 seconds" : "a while").
+        </div>
+      }
+      <button type="button" class="rm-key rm-step" disabled="@Off" aria-label="@($"Down {FrequencyFormatter.FormatStep(state.Step)}")" @onclick="() => StepAsync(false)">− @Frequency(state.Step, state.Band)</button>
+      <button type="button" class="rm-key rm-step" disabled="@Off" aria-label="@($"Up {FrequencyFormatter.FormatStep(state.Step)}")" @onclick="() => StepAsync(true)">+ @Frequency(state.Step, state.Band)</button>
+    </div>
+
+    @if (_presets.Count > 0)
+    {
+      <div>
+        <h2 class="rm-heading">Presets</h2>
+        <div class="rm-presets">
+          @foreach (var preset in _presets)
+          {
+            <button type="button" class="rm-key rm-preset" @key="preset.Id" disabled="@Off" aria-pressed="@(IsTuned(preset, state) ? "true" : "false")" @onclick="() => LoadAsync(preset)"><span class="rm-clamp-2">@PresetLabel(preset)</span></button>
+          }
+        </div>
+      </div>
+    }
+  </div>
+
+  <RemoteSheet Title="Band" IsOpen="_choosingBand" OnClose="() => _choosingBand = false">
+    @foreach (var band in _bands)
+    {
+      <button type="button" class="rm-choice" aria-pressed="@(band.Type == state.Band ? "true" : "false")" disabled="@Off" @onclick="() => SetBandAsync(band)">
+        <span>@band.Name</span><small>@band.Range</small>
+      </button>
+    }
+  </RemoteSheet>
+}
+
+@code {
+  private static readonly TimeSpan SweepPollEvery = TimeSpan.FromSeconds(1);
+  private static readonly Regex GeneratedName = new(
+    @"^(?:(?:FM|AM|SW|AIR|WB|VHF)\b)?[\s\-–:·]*(?<name>.*?)[\s\-–:·]*\d+(?:\.\d+)?\s*[MmKk][Hh]z$", RegexOptions.Compiled);
+
+  private readonly CancellationTokenSource _life = new();
+  private RadioStateDto? _state;
+  private BandMapResponseDto? _map;
+  private IReadOnlyList<RadioPresetDto> _presets = [];
+  private IReadOnlyList<RadioBandModel> _bands = [];
+  private bool _choosingBand;
+  private bool _following;
+
+  private bool Off => !Console.CanControl || Console.IsBusy;
+
+  /// <summary>What a preset's button says: the name it was given, or its frequency when it has only a generated one.</summary>
+  internal static string PresetLabel(RadioPresetDto preset)
+  {
+    var name = (preset.Name ?? "").Trim();
+    if (GeneratedName.Match(name) is { Success: true } generated)
+    {
+      name = generated.Groups["name"].Value;
+    }
+
+    return name == "" || name == preset.Band ? Frequency(preset.Frequency, preset.Band) : name;
+  }
+
+  // As short as it can be said: "105.1", "97.745", "1010".
+  private static string Frequency(double hz, string band) =>
+    FrequencyFormatter.ToDisplayUnits(hz, band).ToString("0.###", CultureInfo.InvariantCulture);
+
+  private static bool IsTuned(RadioPresetDto preset, RadioStateDto state) =>
+    preset.Band == state.Band && Math.Abs(preset.Frequency - state.Frequency) <= state.Step / 2;
+
+  protected override async Task OnInitializedAsync()
+  {
+    Console.Changed += OnConsoleChanged;
+    Hub.RadioStateChanged += OnRadioStateChangedAsync;
+    var presets = Radio.GetPresetsForPollAsync(_life.Token);
+    var bands = Radio.GetBandsForPollAsync(_life.Token);
+    await ReadAsync();
+    _presets = await presets ?? [];
+    _bands = (await bands).Where(b => b.IsReceivable).ToList();
+  }
+
+  private async Task ReadAsync()
+  {
+    if ((await Radio.ReadStateAsync(_life.Token)).State is { } state)
+    {
+      _state = state;
+    }
+
+    await ReadMapAsync();
+  }
+
+  private async Task ReadMapAsync()
+  {
+    _map = await Radio.GetBandMapAsync(cancellationToken: _life.Token) ?? _map;
+    if (_map?.Sweep.IsSweeping == true && !_following)
+    {
+      _ = InvokeAsync(FollowSweepAsync);
+    }
+  }
+
+  // Also follows a sweep the console started for itself.
+  private async Task FollowSweepAsync()
+  {
+    _following = true;
+    try
+    {
+      while (_map?.Sweep.IsSweeping == true)
+      {
+        await Task.Delay(SweepPollEvery, Time, _life.Token);
+        await ReadMapAsync();
+        StateHasChanged();
+      }
+    }
+    catch (OperationCanceledException)
+    {
+      // The page has gone.
+    }
+    finally
+    {
+      _following = false;
+    }
+  }
+
+  private Task JumpAsync(bool up) => DoAsync(ct => Radio.JumpStationAsync(up, ct), "Couldn't find another station.");
+
+  private Task StepAsync(bool up) =>
+    DoAsync(ct => up ? Radio.FrequencyUpAsync(ct) : Radio.FrequencyDownAsync(ct), "Couldn't tune.");
+
+  private Task LoadAsync(RadioPresetDto preset) =>
+    DoAsync(ct => Radio.LoadPresetAsync(preset.Id, ct), $"Couldn't tune to {PresetLabel(preset)}.");
+
+  private async Task SetBandAsync(RadioBandModel band)
+  {
+    await DoAsync(ct => Radio.SetBandAsync(band.Type, ct), $"Couldn't change to {band.Name}.");
+    _choosingBand = false;
+  }
+
+  private async Task OpenBandsAsync()
+  {
+    if (_bands.Count == 0)
+    {
+      _bands = (await Radio.GetBandsForPollAsync(_life.Token)).Where(b => b.IsReceivable).ToList();
+    }
+
+    _choosingBand = true;
+  }
+
+  private Task FindStationsAsync()
+  {
+    var failed = "Couldn't look for stations.";
+    return DoAsync(async ct =>
+    {
+      var result = await Radio.RequestBandScanAsync(cancellationToken: ct);
+      failed = result.Error ?? failed;
+      return result.Accepted;
+    }, () => failed);
+  }
+
+  private Task DoAsync(Func<CancellationToken, Task<bool>> action, string failed) => DoAsync(action, () => failed);
+
+  private async Task DoAsync(Func<CancellationToken, Task<bool>> action, Func<string> failed)
+  {
+    await Console.RunAsync(action, async () =>
+      (await Radio.ReadStateAsync(_life.Token)).Status == RadioStateReadStatus.NotActive
+        ? "The console isn't on the radio any more."
+        : failed());
+    await ReadAsync();
+  }
+
+  private Task OnRadioStateChangedAsync(RadioStateDto state) => InvokeAsync(async () =>
+  {
+    var last = _state;
+    _state = state;
+    if (last?.Band != state.Band)
+    {
+      await ReadMapAsync();
+    }
+
+    // Signal readings arrive several times a second and nothing here shows them.
+    if (last is null || last with { SignalStrength = null, RssiDbu = 0, AppliedGain = 0, Clip = false, RdsRelevantChanged = true, RdsRadioText = null }
+      != state with { SignalStrength = null, RssiDbu = 0, AppliedGain = 0, Clip = false, RdsRelevantChanged = true, RdsRadioText = null })
+    {
+      StateHasChanged();
+    }
+  });
+
+  private void OnConsoleChanged() => _ = InvokeAsync(StateHasChanged);
+
+  public void Dispose()
+  {
+    Console.Changed -= OnConsoleChanged;
+    Hub.RadioStateChanged -= OnRadioStateChangedAsync;
+    _life.Cancel();
+  }
+}

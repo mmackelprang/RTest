@@ -29,7 +29,7 @@ namespace Radio.Web.Tests.Services;
 /// NOT go 1 → 2 → 1, it goes 1 → 0 → 1. Every test below asserts the handler's arithmetic, which is
 /// correct; none can see that Blazor feeds it the wrong sequence.
 /// </remarks>
-public class AttendedPlaybackCircuitHandlerTests
+public partial class AttendedPlaybackCircuitHandlerTests
 {
   [Fact]
   public async Task TwoCircuitsOpenAndOneClosing_StopsNothing()

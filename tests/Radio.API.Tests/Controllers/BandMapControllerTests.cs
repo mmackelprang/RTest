@@ -61,6 +61,23 @@ public sealed class BandMapControllerTests : IDisposable, IClassFixture<CustomWe
     return new BandMapController(_service);
   }
 
+  [Fact]
+  public void Get_ListsTheFoundStations_WhateverTheMapsAge()
+  {
+    RTLSDRCore.Sweep.BandSweepPlan plan = RTLSDRCore.Sweep.BandSweepPlans.For(RTLSDRCore.Enums.BandType.FM, null)!;
+    new BandMapStore(_root, NullLogger.Instance).Save(new BandMap
+    {
+      Band = "FM", RangeMinHz = plan.DisplayMinHz, RangeMaxHz = plan.DisplayMaxHz, ChannelSpacingHz = plan.ChannelSpacingHz,
+      ScannedAtUtc = _time.GetUtcNow().AddDays(-3),
+      Channels = plan.Channels.Select(hz => new BandMapChannel(hz, hz is 92_300_000 or 105_100_000 ? -30f : -60f)).ToArray(),
+      Trigger = BandSweepTriggers.Request, Path = BandSweepPaths.Idle,
+    });
+
+    var dto = Assert.IsType<BandMapResponseDto>(Assert.IsType<OkObjectResult>(CreateController().Get("FM").Result).Value);
+
+    Assert.Equal(new long[] { 92_300_000, 105_100_000 }, dto.FoundStationsHz);
+  }
+
   /// <summary>
   /// Waits on the service's own state: a started sweep reports IsSweeping until its result
   /// (map, outcome) has been recorded. The bound only limits a broken test.

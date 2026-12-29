@@ -522,11 +522,19 @@ builder.Services.AddSingleton<AttendedPlaybackCircuitHandler>();
 builder.Services.AddSingleton<CircuitHandler>(sp =>
   sp.GetRequiredService<AttendedPlaybackCircuitHandler>());
 
+// The phone remote (/remote) is left out of that count. Scoped and aliased, so that the page and the
+// framework share one instance per circuit.
+builder.Services.AddScoped<Radio.Web.Services.Remote.RemoteCircuitMarker>();
+builder.Services.AddScoped<CircuitHandler>(sp =>
+  sp.GetRequiredService<Radio.Web.Services.Remote.RemoteCircuitMarker>());
+
 // Register application services
 builder.Services.AddScoped<Radio.Web.Services.QueuePersistenceService>();
 builder.Services.AddScoped<Radio.Web.Services.DeviceDisplayStateService>();
 builder.Services.AddScoped<Radio.Web.Services.CentrePanelViewService>();
 builder.Services.AddScoped<Radio.Web.Services.SpotifySongRadio>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<Radio.Web.Services.Remote.RemoteConsole>();
 
 // Task #6 — Messages-feed contact-name resolution. Scoped so the per-circuit
 // cache (seeded from the merged contact set, backed by a deduped PBAP lookup)
