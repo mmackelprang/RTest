@@ -28,7 +28,8 @@ else
   }
   @if (_items.Count > 0 && (Opened is not null || _items[0].Item.Type == "track" && Place is not RemoteStationsPlace))
   {
-    <RemoteStart CanShuffle="@(Opened?.Type != "artist")" OnStart="PlayAllAsync" />
+    @* One of the account's own lists plays up to 50 songs from where it starts, so not all of a long one is shuffled. *@
+    <RemoteStart CanShuffle="@(Opened?.Type != "artist")" ShuffleText="@(Opened is null ? "Shuffle latest" : "Shuffle")" OnStart="PlayAllAsync" />
   }
   <RemoteList Items="_items" Context="row" HasMore="@(_next is not null && _failed is null)" OnMore="LoadAsync">
     <RowTemplate>

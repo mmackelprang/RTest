@@ -141,6 +141,21 @@ public class RemoteSpotifyTests : TestContext
     Played().Should().Be(new SpotifyPlayRequest("spotify:track:2", List: "LikedSongs", Offset: 1, Shuffle: false));
   }
 
+  /// <summary>Only the newest 50 are played, so the button may not promise all of them. The console says the same.</summary>
+  [Fact]
+  public void LikedSongs_ShuffleSaysItIsOnlyTheLatest()
+  {
+    List(SpotifyList.LikedSongs, null, Song("1", "Gold"));
+    var page = Spotify();
+    Tile(page, "Liked songs").Click();
+    page.WaitForAssertion(() => Rows(page).Should().Equal("Gold"));
+
+    Start(page, "Shuffle latest").Click();
+
+    page.WaitForAssertion(() => Said().Should().ContainSingle());
+    Played().Should().Be(new SpotifyPlayRequest("spotify:track:1", List: "LikedSongs", Shuffle: true));
+  }
+
   [Fact]
   public void AnArtist_OpensTheirAlbums()
   {
