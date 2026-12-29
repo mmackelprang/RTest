@@ -1,0 +1,48 @@
+@page "/remote"
+@layout Radio.Web.Components.Layout.RemoteLayout
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+@* The phone remote (docs/superpowers/specs/2026-12-29-phone-remote-design.md). *@
+<div class="rm-page">
+  <main class="rm-body" aria-label="@_tab" @key="_tab">
+  </main>
+
+  <nav class="rm-tabs" aria-label="Remote">
+    @foreach (var (tab, icon) in Tabs)
+    {
+      <button type="button" class="rm-tab" aria-current="@(tab == _tab ? "page" : null)" @onclick="() => _tab = tab">
+        <RadzenIcon Icon="@icon" /><span>@tab</span>
+      </button>
+    }
+  </nav>
+</div>
+
+@code {
+  internal enum Tab { Playing, Music, History }
+
+  private static readonly (Tab, string)[] Tabs =
+    [(Tab.Playing, "play_arrow"), (Tab.Music, "music_note"), (Tab.History, "history")];
+
+  private Tab _tab = Tab.Playing;
+  private DotNetObjectReference<RemotePage>? _self;
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender)
+    {
+      _self = DotNetObjectReference.Create(this);
+      await JS.InvokeVoidAsync("radioRemote.register", _self);
+    }
+  }
+
+  /// <summary>Asked by remote.js when the phone wakes: an answer proves the connection is not a dead one.</summary>
+  [JSInvokable]
+  public bool Ping() => true;
+
+  public ValueTask DisposeAsync()
+  {
+    _self?.Dispose();
+    return ValueTask.CompletedTask;
+  }
+}
