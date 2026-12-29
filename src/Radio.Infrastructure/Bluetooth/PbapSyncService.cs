@@ -198,7 +198,10 @@ public class PbapSyncService : BackgroundService, IPbapSyncService
     };
 
     using var proc = Process.Start(psi);
-    if (proc == null) return;
+    if (proc == null)
+    {
+      return;
+    }
 
     var output = await proc.StandardOutput.ReadToEndAsync(ct);
     await proc.WaitForExitAsync(ct);

@@ -490,7 +490,10 @@ public abstract class USBAudioSourceBase : PrimaryAudioSourceBase
 
   private void OnGeneratorStalled(string sourceId)
   {
-    if (sourceId != _playbackId) return;
+    if (sourceId != _playbackId)
+    {
+      return;
+    }
     if (Interlocked.CompareExchange(ref _recoveryInProgress, 1, 0) != 0)
     {
       Logger.LogDebug("{SourceName}: stall recovery already in progress, skipping", Name);

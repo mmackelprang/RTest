@@ -3,19 +3,12 @@
 ## Build
 
 ```bash
-dotnet build RadioConsole.sln -c Release --no-incremental > build.log 2>&1; echo "exit=$?"
+dotnet build RadioConsole.sln -c Release > build.log 2>&1; echo "exit=$?"
 grep -E "^\s+[0-9]+ Warning\(s\)|^\s+[0-9]+ Error\(s\)" build.log
 ```
 
-**The gate is equality with the warning baseline, not zero warnings.** The baseline is **32 warnings and 0
-errors on both Windows and Linux**, all `IDE0011`, measured `--no-incremental`. Windows was 46 until `ARCH-2`
-(2026-12-02), because `Radio.Infrastructure` built a second, Windows-specific target framework there and its
-warnings were counted twice; a commit from before that change still measures 46. A change must not raise the
-count.
-
-**Measure with `--no-incremental`.** An incremental build reports `0 Warning(s)`, because MSBuild does not
-re-emit warnings for projects it did not rebuild. That result looks like an improvement, but the count is
-simply unmeasured.
+**The build has no warnings, and every warning is an error**, style rules included (`Directory.Build.props`). Fix a
+new one; do not add it to an exception list.
 
 ## Test
 

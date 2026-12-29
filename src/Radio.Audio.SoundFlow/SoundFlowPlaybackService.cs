@@ -1043,7 +1043,9 @@ public class SoundFlowPlaybackService : IDisposable
         foreach (var (sourceId, component) in snapshot)
         {
           if (component is not BufferedSoundGenerator<float> generator)
+          {
             continue;
+          }
 
           if (generator.IsDisposed)
           {
@@ -1061,7 +1063,9 @@ public class SoundFlowPlaybackService : IDisposable
 
           // Skip first check (no previous baseline)
           if (previousOutput == 0)
+          {
             continue;
+          }
 
           var outputDelta = currentOutput - previousOutput;
           var isReceiving = currentReceived > 0;

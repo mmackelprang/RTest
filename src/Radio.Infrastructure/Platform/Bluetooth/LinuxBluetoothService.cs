@@ -261,11 +261,19 @@ internal sealed class LinuxBluetoothService : IBluetoothService, ICaptureStreamS
   {
     get
     {
-      if (!_started) return BluetoothPipelineStatus.Inactive;
+      if (!_started)
+      {
+        return BluetoothPipelineStatus.Inactive;
+      }
       var connected = ConnectedDevice;
-      if (connected == null) return BluetoothPipelineStatus.Degraded;
+      if (connected == null)
+      {
+        return BluetoothPipelineStatus.Degraded;
+      }
       if (_nativeStream != null || _captureProcess is { HasExited: false })
+      {
         return BluetoothPipelineStatus.Healthy;
+      }
       // AUD-11: the capture target left PipeWire (or the stream was audited onto the wrong node) and we
       // tore the stream down on purpose. Checked BEFORE _captureIntentionallyStopped because the two
       // are different facts with the same shape, and collapsing them into Degraded is what made this
@@ -275,7 +283,10 @@ internal sealed class LinuxBluetoothService : IBluetoothService, ICaptureStreamS
         return BluetoothPipelineStatus.WaitingForCaptureNode;
       }
       // Capture was intentionally stopped (user switched sources) — not broken
-      if (_captureIntentionallyStopped) return BluetoothPipelineStatus.Degraded;
+      if (_captureIntentionallyStopped)
+      {
+        return BluetoothPipelineStatus.Degraded;
+      }
       return BluetoothPipelineStatus.Broken;
     }
   }
@@ -377,7 +388,9 @@ internal sealed class LinuxBluetoothService : IBluetoothService, ICaptureStreamS
         // Don't recover if capture was intentionally stopped (user switched sources).
         // The flag is cleared when GetAudioCaptureDeviceAsync is called again.
         if (_captureIntentionallyStopped)
+        {
           continue;
+        }
 
         // AUD-10: a capture parked because its node left the registry is waiting for the node to
         // come back, and the re-bind is driven by NodeAppeared — the recreated node lives ~4 s, far
@@ -682,7 +695,9 @@ internal sealed class LinuxBluetoothService : IBluetoothService, ICaptureStreamS
         foreach (var obj in existingObjects)
         {
           if (!obj.Value.ContainsKey(Linux.BluezConstants.DeviceInterface))
+          {
             continue;
+          }
 
           // AUD-30: a connection on RotaryPhone's adapter is not ours to wait for.
           if (!AcceptObjectForAdapter(obj.Key, "pre-existing connection check"))

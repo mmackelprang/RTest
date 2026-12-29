@@ -250,8 +250,14 @@ public class AudioVisualizationHubService : IAsyncDisposable
         try { await Task.Delay(TimeSpan.FromSeconds(delaySec), ct); }
         catch (OperationCanceledException) { return; }
 
-        if (ct.IsCancellationRequested || _hubConnection == null) return;
-        if (_hubConnection.State != HubConnectionState.Disconnected) return; // someone else got it
+        if (ct.IsCancellationRequested || _hubConnection == null)
+        {
+          return;
+        }
+        if (_hubConnection.State != HubConnectionState.Disconnected)
+        {
+          return; // someone else got it
+        }
 
         try
         {

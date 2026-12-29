@@ -47,7 +47,9 @@ internal sealed class BluetoothMgmtMonitor : BackgroundService
   internal static int ParseHciIndex(string? adapterName)
   {
     if (string.IsNullOrEmpty(adapterName) || !adapterName.StartsWith("hci"))
+    {
       return -1;
+    }
     return int.TryParse(adapterName.AsSpan(3), out var index) ? index : -1;
   }
 

@@ -28,7 +28,9 @@ public class PbapController : ControllerBase
   {
     deviceAddress ??= _bluetoothService.ConnectedDevice?.Address;
     if (string.IsNullOrEmpty(deviceAddress))
+    {
       return BadRequest("No device address specified and no device currently connected");
+    }
 
     var result = await _syncService.SyncContactsAsync(deviceAddress, ct);
     return Ok(result);
@@ -38,7 +40,9 @@ public class PbapController : ControllerBase
   public async Task<IActionResult> GetContacts([FromQuery] string deviceAddress, CancellationToken ct)
   {
     if (string.IsNullOrEmpty(deviceAddress))
+    {
       return BadRequest("deviceAddress is required");
+    }
 
     var contacts = await _contactRepo.GetContactsAsync(deviceAddress, ct);
     return Ok(contacts);
@@ -61,13 +65,17 @@ public class PbapController : ControllerBase
   {
     var normalized = PhoneNumberNormalizer.Normalize(phoneNumber ?? "");
     if (normalized.Length == 0)
+    {
       return NotFound("No contact found");
+    }
 
     var match = await _contactRepo.FindByPhoneNumberAnyDeviceAsync(
       normalized, _bluetoothService.ConnectedDevice?.Address, ct);
 
     if (match == null)
+    {
       return NotFound("No contact found");
+    }
 
     return Ok(new { match.DisplayName, PhoneNumber = phoneNumber, match.IsExactMatch });
   }

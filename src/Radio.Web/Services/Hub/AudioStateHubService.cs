@@ -360,7 +360,10 @@ public class AudioStateHubService : IAsyncDisposable
   /// </summary>
   private async Task SubscribeToGroupsAsync(CancellationToken cancellationToken)
   {
-    if (_hubConnection == null) return;
+    if (_hubConnection == null)
+    {
+      return;
+    }
     try
     {
       await _hubConnection.InvokeAsync("SubscribeToRadioState", cancellationToken);
@@ -393,8 +396,14 @@ public class AudioStateHubService : IAsyncDisposable
         try { await Task.Delay(TimeSpan.FromSeconds(delaySec), ct); }
         catch (OperationCanceledException) { return; }
 
-        if (ct.IsCancellationRequested || _hubConnection == null) return;
-        if (_hubConnection.State != HubConnectionState.Disconnected) return;
+        if (ct.IsCancellationRequested || _hubConnection == null)
+        {
+          return;
+        }
+        if (_hubConnection.State != HubConnectionState.Disconnected)
+        {
+          return;
+        }
 
         try
         {

@@ -23,7 +23,9 @@ internal static class BluetoothMgmtEventParser
   public static int GetControllerIndex(ReadOnlySpan<byte> data)
   {
     if (data.Length < 4)
+    {
       return -1;
+    }
     return BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(2));
   }
 
