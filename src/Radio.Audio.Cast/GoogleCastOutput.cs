@@ -3775,8 +3775,9 @@ public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
     // The baseline follows the device. Anything else is compared with the baseline as before.
     var volumeEcho = IsRecentVolumePush(deviceVolume);
 
-    // AUD-117. Read once: a send on another thread moves it.
+    // AUD-117. Both read once, so one report is judged by one answer: other threads change them.
     var baselineMuted = _lastSetMute;
+    var consoleMuted = IsConsoleMutedNow();
 
     // AUD-117. The report contradicts a SET_MUTE of ours that is on its way or was acknowledged within
     // MuteSettleWindow. The owner's Google Home Mini reports its old state within a millisecond or so of the
@@ -3784,7 +3785,7 @@ public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
     // mute unmutes it). The two look the same here, so the mute is never reported as a change made on the speaker.
     // One exception: after the mute was acknowledged, an unmute at the level of a recent push of ours, under a console
     // that is not muted, is left to the level-echo rule below, which releases the mute.
-    var unmutedByOurLevel = !deviceMuted && volumeEcho && !IsConsoleMutedNow();
+    var unmutedByOurLevel = !deviceMuted && volumeEcho && !consoleMuted;
     var crossesOurMute = deviceMuted != baselineMuted
       && IsMutePushSettling(baselineMuted, unmutedByOurLevel ? TimeSpan.Zero : MuteSettleWindow);
 
@@ -3808,7 +3809,7 @@ public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
     // muted again and the second is skipped. In the other cases the baseline keeps what we asked for, so a console
     // unmute waiting behind the mute is still sent. Bounded, so a speaker that never confirms is not sent mutes
     // without end.
-    var muteAgain = crossesOurMute && !deviceMuted && IsConsoleMutedNow() && RecentMutesSent() < MaxMutesInEchoWindow;
+    var muteAgain = crossesOurMute && !deviceMuted && consoleMuted && RecentMutesSent() < MaxMutesInEchoWindow;
     if (crossesOurMute)
     {
       ConsoleLogger.LogInformation(
@@ -3849,7 +3850,7 @@ public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
     // back to the published connection when no connection is marked. Only the baseline follows the
     // device (_lastSetMute = false): no _externalChangeSerial bump, no queued target dropped, no
     // "changed externally" line. Then:
-    //   - the console is muted (IsConsoleMutedNow — the console is muted before any console mute is
+    //   - the console is muted (consoleMuted — the console is muted before any console mute is
     //     sent, so a mute still on its way is covered): the mute is re-asserted, once for this
     //     status, through the console mute drain (dropped if the console is unmuted by its turn);
     //   - otherwise the console is unmuted, so the speaker's unmute matches it: whatever this
@@ -3884,13 +3885,13 @@ public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
     // of a recent push of ours, is now re-muted as well — which matches the console.
     // The echo memory is not narrowed to the latest mute command instead: an out-of-order or late
     // reply to an earlier unmute would then read as external and could unmute the console.
-    if (!deviceMuted && volumeEcho && (muteChanged || (muteEcho && IsConsoleMutedNow())))
+    if (!deviceMuted && volumeEcho && (muteChanged || (muteEcho && consoleMuted)))
     {
       // The baseline tells the truth (the device is unmuted), so the mute drain does send the
       // mute rather than skipping it as "already muted".
       _lastSetMute = false;
       Volatile.Write(ref _speakerMuteObserved, true);
-      if (IsConsoleMutedNow())
+      if (consoleMuted)
       {
         _logger.LogDebug(
           "Cast: speaker reported unmuted at {Volume:P0}, the echo of our own level push, under a muted console — re-asserting the mute",
