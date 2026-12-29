@@ -1,0 +1,39 @@
+@inject IJSRuntime JS
+
+@* A panel that slides up from the bottom. The browser's own dialog does the rest: focus goes in and comes back,
+   and a tap outside, a swipe down, Escape or the phone's Back button closes it (remote.js). *@
+<dialog class="rm-sheet" @ref="_dialog" aria-label="@Title" @onclose="ClosedAsync">
+  @if (IsOpen)
+  {
+    <h2>@Title</h2>
+    @ChildContent
+  }
+</dialog>
+
+@code {
+  [Parameter] public string? Title { get; set; }
+  [Parameter] public bool IsOpen { get; set; }
+  [Parameter] public EventCallback OnClose { get; set; }
+  [Parameter] public RenderFragment? ChildContent { get; set; }
+
+  private ElementReference _dialog;
+  private bool _isShown;
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (IsOpen != _isShown)
+    {
+      _isShown = IsOpen;
+      await JS.InvokeVoidAsync(IsOpen ? "radioRemote.openSheet" : "radioRemote.closeSheet", _dialog);
+    }
+  }
+
+  private async Task ClosedAsync()
+  {
+    _isShown = false;
+    if (IsOpen)
+    {
+      await OnClose.InvokeAsync();
+    }
+  }
+}

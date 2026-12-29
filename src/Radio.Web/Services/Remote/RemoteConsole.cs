@@ -101,7 +101,11 @@ public sealed class RemoteConsole : IAsyncDisposable
   /// Runs one action and reports whether it worked. While one is running others are ignored, so quick taps do a
   /// thing once. On failure it says <paramref name="failed"/> and shows how things really are. Never throws.
   /// </summary>
-  public async Task<bool> RunAsync(Func<CancellationToken, Task<bool>> action, string failed)
+  public Task<bool> RunAsync(Func<CancellationToken, Task<bool>> action, string failed) =>
+    RunAsync(action, () => Task.FromResult(failed));
+
+  /// <summary>As the other, for a message that depends on why it failed.</summary>
+  public async Task<bool> RunAsync(Func<CancellationToken, Task<bool>> action, Func<Task<string>> failed)
   {
     if (Interlocked.Exchange(ref _running, 1) == 1)
     {
@@ -125,14 +129,14 @@ public sealed class RemoteConsole : IAsyncDisposable
 
     if (!worked && !_life.IsCancellationRequested)
     {
-      Say(failed);
+      Say(await failed());
     }
 
     await RefreshAsync();
     return worked;
   }
 
-  /// <summary>Sets the volume, 0 to 100. Not one of <see cref="RunAsync"/>'s actions: a drag's last value must always be sent.</summary>
+  /// <summary>Sets the volume, 0 to 100. Not run one at a time like the other actions: a drag's last value must always be sent.</summary>
   public async Task SetVolumeAsync(int percent)
   {
     if (await _audio.SetVolumeAsync(percent / 100f, _life.Token) is null)

@@ -8,6 +8,7 @@
   const LATE_MS = 250;
   const SPARE_CONNECTIONS = 6;
   const FAST_RETRIES = 20;
+  const SWIPE_PX = 80;
 
   let page = null;
   let reloading = false;
@@ -68,8 +69,34 @@
     }
   }
 
+  // Shown by the browser itself, which also closes it on Escape and the phone's Back button. A tap outside or a
+  // swipe down is added here.
+  function openSheet(sheet) {
+    if (!sheet.dataset.ready) {
+      sheet.dataset.ready = 'true';
+      let from = null;
+      sheet.addEventListener('click', e => { if (e.target === sheet) sheet.close(); });
+      sheet.addEventListener('touchstart', e => { from = sheet.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
+      sheet.addEventListener('touchmove', e => {
+        const down = from === null ? 0 : e.touches[0].clientY - from;
+        sheet.style.translate = down > 0 ? '0 ' + down + 'px' : '';
+      }, { passive: true });
+      const end = e => {
+        const down = from === null || !e.changedTouches.length ? 0 : e.changedTouches[0].clientY - from;
+        from = null;
+        sheet.style.translate = '';
+        if (e.type === 'touchend' && down > SWIPE_PX) sheet.close();
+      };
+      sheet.addEventListener('touchend', end);
+      sheet.addEventListener('touchcancel', end);
+    }
+    if (!sheet.open) sheet.showModal();
+  }
+
   window.radioRemote = {
     register: function (reference) { page = reference; },
+    openSheet: openSheet,
+    closeSheet: function (sheet) { if (sheet.open) sheet.close(); },
     getPreference: function (key) { try { return localStorage.getItem('remote-' + key); } catch { return null; } },
     setPreference: function (key, value) { try { localStorage.setItem('remote-' + key, value); } catch { /* private tab */ } }
   };
@@ -79,8 +106,16 @@
   });
   window.addEventListener('online', check);
 
+  // An open sheet is above everything else on the page, so the message has to join it up there.
+  function showLost() {
+    const lost = overlay();
+    const wanted = ['show', 'failed', 'rejected'].some(s => lost.classList.contains('components-reconnect-' + s)) || lost.classList.contains('rm-lost-now');
+    if (wanted !== lost.matches(':popover-open')) lost.togglePopover(wanted);
+  }
+
   // Refused (the console restarted, or was away too long) and given up both need a fresh page.
   new MutationObserver(function () {
+    showLost();
     const classes = overlay().classList;
     if (classes.contains('components-reconnect-rejected') || classes.contains('components-reconnect-failed')) reload();
   }).observe(overlay(), { attributes: true, attributeFilter: ['class'] });

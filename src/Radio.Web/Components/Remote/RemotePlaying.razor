@@ -7,38 +7,45 @@
 <div class="rm-playing">
   <div class="rm-input"><span class="rm-dot" style="@($"background: var({SourceTypeHelper.GetAccentVar(Type)})")"></span>@RemoteNames.Input(Type)</div>
 
-  <div class="rm-art">
-    @if (Cover is { } cover && cover != _failedCover)
-    {
-      <img src="@cover" alt="" referrerpolicy="no-referrer" @onerror="() => _failedCover = cover" />
-    }
-    else
-    {
-      <RadzenIcon Icon="@SourceTypeHelper.GetIcon(Type)" />
-    }
-  </div>
-
-  <div class="rm-song">
-    <div class="rm-title rm-clamp-2">
-      @if (IsSpotify && Song.Title is not null)
+  @if (SourceTypeHelper.IsRadioFamily(Type))
+  {
+    <RemoteRadio />
+  }
+  else
+  {
+    <div class="rm-art">
+      @if (Cover is { } cover && cover != _failedCover)
       {
-        <SpotifyLink Href="@SpotifyUrl">@Song.Title</SpotifyLink>
+        <img src="@cover" alt="" referrerpolicy="no-referrer" @onerror="() => _failedCover = cover" />
       }
       else
       {
-        @(Song.Title ?? (HasNoSongs ? RemoteNames.Input(Type) : "Nothing playing"))
+        <RadzenIcon Icon="@SourceTypeHelper.GetIcon(Type)" />
       }
     </div>
-    <div class="rm-artist rm-clamp-1">@Song.Artist</div>
-    @if (IsSpotify)
-    {
-      <SpotifyLogo />
-    }
-  </div>
 
-  @if (!HasNoButtons)
-  {
-    <RemoteTransport />
+    <div class="rm-song">
+      <div class="rm-title rm-clamp-2">
+        @if (IsSpotify && Song.Title is not null)
+        {
+          <SpotifyLink Href="@SpotifyUrl">@Song.Title</SpotifyLink>
+        }
+        else
+        {
+          @(Song.Title ?? (HasNoSongs ? RemoteNames.Input(Type) : "Nothing playing"))
+        }
+      </div>
+      <div class="rm-artist rm-clamp-1">@Song.Artist</div>
+      @if (IsSpotify)
+      {
+        <SpotifyLogo />
+      }
+    </div>
+
+    @if (!HasNoButtons)
+    {
+      <RemoteTransport />
+    }
   }
 </div>
 
@@ -49,9 +56,9 @@
   private bool IsSpotify => SourceTypeHelper.IsSpotify(Type);
   private (string? Title, string? Artist) Song => RemoteNames.Song(Console.NowPlaying);
 
-  // A record or a broadcast is playing whether or not its song has been recognised, and has no "next".
+  // A record is playing whether or not its song has been recognised, and has no "next".
   private bool HasNoSongs => HasNoButtons || Type == "Bluetooth";
-  private bool HasNoButtons => Type == "Vinyl" || SourceTypeHelper.IsRadioFamily(Type);
+  private bool HasNoButtons => Type == "Vinyl";
 
   private string? Cover =>
     Console.NowPlaying?.AlbumArtUrl is { Length: > 0 } url && url != "/images/default-album-art.png" ? url : null;

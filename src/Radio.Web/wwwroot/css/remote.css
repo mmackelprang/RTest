@@ -68,8 +68,37 @@ html.rm :is(button, input):disabled { opacity: 0.4; }
 .rm-round.is-main { width: 76px; height: 76px; background: var(--text-high); color: var(--surface-base); }
 .rm-round.is-main .rzi { font-size: 40px; }
 
+/* ─── Radio ─── */
+.rm-radio { width: 100%; display: flex; flex-direction: column; gap: var(--sp-4); }
+.rm-frequency { min-height: 64px; padding: 0 var(--sp-3); border: 0; background: none; font: 700 clamp(44px, 14vw, 64px)/1.1 var(--font-mono); color: var(--source-radio); }
+.rm-frequency small { font-size: 18px; }
+.rm-station { min-height: 1.4em; color: var(--text-high); }
+.rm-heard { color: var(--text-medium); }
+.rm-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
+.rm-wide { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: var(--sp-2); min-height: 56px; color: var(--text-medium); }
+.rm-key { min-height: 56px; min-width: 0; padding: var(--sp-1) var(--sp-2); border: 2px solid transparent; border-radius: 14px; background: var(--surface-overlay); color: var(--text-high); font-weight: 600; display: flex; align-items: center; justify-content: center; gap: var(--sp-2); }
+.rm-presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: var(--sp-2); }
+.rm-preset { overflow-wrap: anywhere; line-height: 1.2; }
+.rm-key[aria-pressed=true] { border-color: var(--source-radio); }
+.rm-heading { margin: 0 0 var(--sp-2); font-size: 13px; font-weight: 500; text-align: left; color: var(--text-medium); }
+
+/* ─── A sheet: slides up from the bottom ─── */
+.rm-sheet {
+  width: 100%; max-width: 560px; max-height: 85dvh; margin: auto auto 0; padding: var(--sp-5) var(--sp-3) calc(var(--sp-4) + env(safe-area-inset-bottom));
+  border: 0; border-radius: 20px 20px 0 0; background: var(--surface-raised); color: var(--text-high); overflow-y: auto; overscroll-behavior: contain;
+}
+.rm-sheet[open] { animation: rm-slide 180ms ease-out; }
+.rm-sheet::backdrop { background: rgba(0, 0, 0, 0.6); }
+@keyframes rm-slide { from { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) { .rm-sheet[open] { animation: none; } }
+.rm-sheet h2 { margin: 0 var(--sp-3) var(--sp-3); font-size: 18px; }
+.rm-choice { width: 100%; min-height: 56px; padding: var(--sp-2) var(--sp-3); border: 0; border-radius: 12px; background: none; text-align: left; font-weight: 600; display: flex; align-items: center; gap: var(--sp-3); }
+.rm-choice > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.rm-choice small { color: var(--text-medium); font-weight: 400; }
+.rm-choice[aria-pressed=true] { background: color-mix(in srgb, var(--accent-primary) 20%, transparent); color: var(--accent-primary); }
+
 /* ─── Connection lost: covers the controls, because none of them would do anything ─── */
-.rm-lost { display: none; position: fixed; inset: 0; z-index: 99999; background: rgba(13, 13, 15, 0.92); color: var(--text-high); }
+.rm-lost { display: none; position: fixed; inset: 0; z-index: 99999; width: 100%; height: 100%; max-width: none; max-height: none; border: 0; background: rgba(13, 13, 15, 0.92); color: var(--text-high); }
 .rm-lost.components-reconnect-show, .rm-lost.components-reconnect-failed, .rm-lost.components-reconnect-rejected, .rm-lost.rm-lost-now {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-2); text-align: center; padding: var(--sp-6);
 }
