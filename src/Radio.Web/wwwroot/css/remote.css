@@ -21,6 +21,33 @@ html.rm body { -webkit-tap-highlight-color: transparent; }
 .rm-tab .rzi { font-size: 24px; }
 html.rm button:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
 
+/* ─── Volume: always there, above the tabs ─── */
+.rm-volume { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) var(--sp-4) var(--sp-1) var(--sp-2); background: var(--surface-raised); border-top: 1px solid var(--surface-separator); }
+.rm-volume input {
+  flex: 1; min-width: 0; height: 48px; margin: 0; background: none; appearance: none; -webkit-appearance: none;
+  touch-action: none; --rm-track: linear-gradient(to right, var(--accent-primary) var(--rm-fill), var(--surface-overlay) var(--rm-fill));
+}
+.rm-volume input::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: var(--rm-track); }
+.rm-volume input::-moz-range-track { height: 8px; border-radius: 4px; background: var(--rm-track); }
+.rm-volume input::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -10px; border: 0; border-radius: 50%; background: var(--text-high); }
+.rm-volume input::-moz-range-thumb { width: 28px; height: 28px; border: 0; border-radius: 50%; background: var(--text-high); }
+.rm-volume input.is-muted { --rm-track: var(--surface-overlay); }
+.rm-volume-value { width: 3ch; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-medium); }
+
+/* ─── Buttons ─── */
+.rm-icon-btn { flex: none; width: 48px; height: 48px; border: 0; border-radius: 50%; background: none; display: grid; place-items: center; }
+.rm-icon-btn .rzi { font-size: 26px; }
+.rm-btn { min-height: 48px; padding: 0 var(--sp-5); border: 1px solid var(--surface-separator); border-radius: 24px; background: var(--surface-overlay); }
+.rm-btn.is-primary { background: var(--accent-primary); border-color: var(--accent-primary); color: var(--surface-base); font-weight: 600; }
+html.rm button:active:not(:disabled) { opacity: 0.6; }
+html.rm :is(button, input):disabled { opacity: 0.4; }
+
+/* ─── Messages ─── */
+.rm-notice { padding: var(--sp-3) var(--sp-4); background: var(--surface-overlay); color: var(--text-high); text-align: center; }
+.rm-empty { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-3); text-align: center; color: var(--text-medium); }
+.rm-empty > .rzi { font-size: 48px; }
+.rm-empty p { margin: 0; font-size: 18px; color: var(--text-high); }
+
 /* ─── Connection lost: covers the controls, because none of them would do anything ─── */
 .rm-lost { display: none; position: fixed; inset: 0; z-index: 99999; background: rgba(13, 13, 15, 0.92); color: var(--text-high); }
 .rm-lost.components-reconnect-show, .rm-lost.components-reconnect-failed, .rm-lost.components-reconnect-rejected, .rm-lost.rm-lost-now {

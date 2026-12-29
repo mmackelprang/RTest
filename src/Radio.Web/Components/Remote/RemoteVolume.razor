@@ -1,0 +1,63 @@
+@inject TimeProvider Time
+
+@* The volume bar. While a finger is on it, it shows the finger's value and nothing else's; a drag is sent as at
+   most one volume every 150 ms, and always ends by sending the last. *@
+<div class="rm-volume">
+  <button type="button" class="rm-icon-btn" disabled="@Disabled" aria-label="@(IsMuted ? "Unmute" : "Mute")" @onclick="OnToggleMute">
+    <RadzenIcon Icon="@(IsMuted ? "volume_off" : "volume_up")" />
+  </button>
+  <input type="range" min="0" max="100" step="1" aria-label="Volume" class="@(IsMuted ? "is-muted" : null)" disabled="@Disabled"
+         style="@($"--rm-fill: {Shown}%")"
+         @bind:get="Shown" @bind:set="Drag" @bind:event="oninput"
+         @onchange="LetGo" @onpointerup="LetGo" @onpointercancel="LetGo" @ontouchend="LetGo" />
+  <span class="rm-volume-value">@Shown</span>
+</div>
+
+@code {
+  internal static readonly TimeSpan SendEvery = TimeSpan.FromMilliseconds(150);
+
+  [Parameter] public int Value { get; set; }
+  [Parameter] public bool IsMuted { get; set; }
+  [Parameter] public bool Disabled { get; set; }
+  [Parameter] public EventCallback<int> OnSet { get; set; }
+  [Parameter] public EventCallback OnToggleMute { get; set; }
+
+  private int _wanted;
+  private int? _unsent;
+  private bool _held;
+  private bool _sending;
+
+  private int Shown => _held || _sending ? _wanted : Value;
+
+  private void Drag(int value)
+  {
+    _held = true;
+    _wanted = value;
+    _unsent = value;
+    if (!_sending)
+    {
+      _ = SendAsync();
+    }
+  }
+
+  private void LetGo() => _held = false;
+
+  private async Task SendAsync()
+  {
+    _sending = true;
+    try
+    {
+      while (_unsent is { } value)
+      {
+        _unsent = null;
+        await OnSet.InvokeAsync(value);
+        await Task.Delay(SendEvery, Time);
+      }
+    }
+    finally
+    {
+      _sending = false;
+      await InvokeAsync(StateHasChanged);
+    }
+  }
+}

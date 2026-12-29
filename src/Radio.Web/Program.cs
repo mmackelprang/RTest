@@ -533,6 +533,8 @@ builder.Services.AddScoped<Radio.Web.Services.QueuePersistenceService>();
 builder.Services.AddScoped<Radio.Web.Services.DeviceDisplayStateService>();
 builder.Services.AddScoped<Radio.Web.Services.CentrePanelViewService>();
 builder.Services.AddScoped<Radio.Web.Services.SpotifySongRadio>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<Radio.Web.Services.Remote.RemoteConsole>();
 
 // Task #6 — Messages-feed contact-name resolution. Scoped so the per-circuit
 // cache (seeded from the merged contact set, backed by a deduped PBAP lookup)

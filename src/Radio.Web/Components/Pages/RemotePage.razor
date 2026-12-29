@@ -1,12 +1,31 @@
 @page "/remote"
 @layout Radio.Web.Components.Layout.RemoteLayout
+@using Radio.Web.Components.Remote
+@using Radio.Web.Services.Remote
 @inject IJSRuntime JS
+@inject RemoteConsole Console
 @implements IAsyncDisposable
 
 @* The phone remote (docs/superpowers/specs/2026-12-29-phone-remote-design.md). *@
 <div class="rm-page">
+  @if (!Console.IsReachable)
+  {
+    <div class="rm-notice" role="alert">Can't reach the console. Trying again…</div>
+  }
+
   <main class="rm-body" aria-label="@_tab" @key="_tab">
+    @if (_tab == Tab.Playing && Console.IsReachable && Console.IsAsleep)
+    {
+      <div class="rm-empty">
+        <RadzenIcon Icon="bedtime" />
+        <p>The console is asleep</p>
+        <button type="button" class="rm-btn is-primary" disabled="@Console.IsBusy" @onclick="Console.WakeAsync">Wake</button>
+      </div>
+    }
   </main>
+
+  <RemoteVolume Value="Console.VolumePercent" IsMuted="Console.IsMuted" Disabled="!Console.CanControl"
+                OnSet="Console.SetVolumeAsync" OnToggleMute="Console.ToggleMuteAsync" />
 
   <nav class="rm-tabs" aria-label="Remote">
     @foreach (var (tab, icon) in Tabs)
@@ -27,6 +46,14 @@
   private Tab _tab = Tab.Playing;
   private DotNetObjectReference<RemotePage>? _self;
 
+  protected override Task OnInitializedAsync()
+  {
+    Console.Changed += OnConsoleChanged;
+    return Console.StartAsync();
+  }
+
+  private void OnConsoleChanged() => _ = InvokeAsync(StateHasChanged);
+
   protected override async Task OnAfterRenderAsync(bool firstRender)
   {
     if (firstRender)
@@ -42,6 +69,7 @@
 
   public ValueTask DisposeAsync()
   {
+    Console.Changed -= OnConsoleChanged;
     _self?.Dispose();
     return ValueTask.CompletedTask;
   }

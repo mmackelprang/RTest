@@ -1,0 +1,61 @@
+using System.Net;
+using System.Text.Json;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
+using Radio.Web.Models;
+using Radio.Web.Services.ApiClients;
+using Radio.Web.Services.Hub;
+using Radio.Web.Services.Remote;
+using Radio.Web.Tests.TestHelpers;
+using Radzen;
+
+namespace Radio.Web.Tests.Services.Remote;
+
+/// <summary>A <see cref="RemoteConsole"/> over scripted API answers and a hub that never connects.</summary>
+internal sealed class RemoteConsoleRig
+{
+  public RoutedApiHandler Api { get; } = new();
+  public FakeTimeProvider Time { get; } = new();
+  public NotificationService Notifications { get; } = new();
+  public AudioStateHubService Hub { get; } = new(
+    NullLogger<AudioStateHubService>.Instance, new ConfigurationBuilder().Build(), transport: new OfflineHubTransport());
+  public RemoteConsole Console { get; }
+
+  public RemoteConsoleRig()
+  {
+    Playing(new() { SourceType = "Spotify", Title = "Gold", Artist = "Spandau Ballet" });
+    State();
+    Source("Spotify");
+    Sleeping(false);
+    Console = new RemoteConsole(new AudioApiService(Client(), NullLogger<AudioApiService>.Instance),
+      new SourcesApiService(Client(), NullLogger<SourcesApiService>.Instance),
+      new SystemApiService(Client(), NullLogger<SystemApiService>.Instance), Hub, Notifications, Time);
+  }
+
+  public HttpClient Client() => new(Api, disposeHandler: false) { BaseAddress = new Uri(HermeticTestRig.ApiBaseUrl) };
+
+  public void State(bool isPlaying = true, float volume = 0.4f, bool muted = false, bool canNext = true, bool canPrevious = true)
+  {
+    var state = JsonSerializer.Serialize(new PlaybackStateDto(isPlaying, !isPlaying, volume, muted, 0, null, null,
+      true, true, true, false, canNext, canPrevious, true, true, true, true, false, "Off"));
+    Api.Route(HttpMethod.Get, "/api/audio", HttpStatusCode.OK, state);
+    Api.Route(HttpMethod.Post, "/api/audio", HttpStatusCode.OK, state);
+  }
+
+  public void Playing(NowPlayingDto song) => Api.Get("/api/audio/nowplaying", song);
+  public void Source(string type) => Api.Get("/api/sources/primary", new AudioSourceDto { Id = type, Name = type, Type = type, IsRadio = type == "Radio" });
+  public void Sleeping(bool asleep) => Api.Get("/api/system/sleep", new { isSleeping = asleep, wakeState = asleep ? "Asleep" : "Awake" });
+  public void Silent() => Api.Route(HttpMethod.Get, "/api/sources/primary", HttpStatusCode.BadGateway, null);
+  public int Count(HttpMethod method, string path) => Api.Requests.Count(r => r.Method == method && r.Path == path);
+
+  public static async Task Until(Func<bool> condition)
+  {
+    for (var i = 0; i < 500 && !condition(); i++)
+    {
+      await Task.Delay(10);
+    }
+
+    Assert.True(condition(), "never happened");
+  }
+}
