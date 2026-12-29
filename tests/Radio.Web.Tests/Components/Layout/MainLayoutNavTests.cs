@@ -51,6 +51,7 @@ public class MainLayoutNavTests : TestContext
     Services.AddSingleton<EncoderFaultAnnouncer>();
     Services.AddSingleton<VisualizerTelemetryService>();
     Services.AddSingleton(new EncoderHudService());
+    Services.AddSingleton(TimeProvider.System);
     Services.AddSingleton(sp => new BellHealthService(
       sp.GetRequiredService<IServiceScopeFactory>(), NullLogger<BellHealthService>.Instance, 15));
 
@@ -145,6 +146,26 @@ public class MainLayoutNavTests : TestContext
     Assert.Contains(
       JSInterop.Invocations,
       i => i.Identifier == "radioSleepManager.wake" && Equals(i.Arguments[0], "mount"));
+  }
+
+  /// <summary>UI-41: the RC pill opens the phone remote's QR code, which a tap outside closes.</summary>
+  [Fact]
+  public void RcPill_OpensTheRemoteQrDialog_ThatATapOutsideCloses()
+  {
+    var cut = RenderLayout();
+    var opened = new List<(Type Component, DialogOptions Options)>();
+    Services.GetRequiredService<DialogService>().OnOpen += (_, type, _, options) => opened.Add((type, options));
+
+    var pill = cut.Find("button[aria-label='Show a code to control the console from a phone']");
+    Assert.Equal("RC", pill.QuerySelector(".nav-pill-label")!.TextContent.Trim());
+    Assert.Contains("settings_remote", pill.TextContent);
+    pill.Click();
+
+    var dialog = Assert.Single(opened);
+    Assert.Equal(typeof(Radio.Web.Components.Dialogs.RemoteQrDialog), dialog.Component);
+    Assert.True(dialog.Options.CloseDialogOnOverlayClick);
+    // design-system.css lifts this class above the top bar.
+    Assert.Equal("remote-qr-dialog", dialog.Options.CssClass);
   }
 
   private sealed class StubOptionsMonitor<T> : IOptionsMonitor<T>

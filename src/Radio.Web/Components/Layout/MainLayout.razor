@@ -20,6 +20,7 @@
 @inject Radio.Web.Services.ConsolePlaybackState ConsolePlayback
 @inject EventPlaybackApiService EventPlaybackApi
 @inject NotificationService NotificationService
+@inject DialogService DialogService
 @inject Radio.Web.Services.EncoderFaultAnnouncer EncoderAnnouncer
 @inject Radio.Web.Services.EncoderHudService EncoderHud
 @inject IConfiguration Configuration
@@ -237,6 +238,12 @@
             </span>
           }
         </a>
+        @* UI-41: a QR code that opens the phone remote. *@
+        <button type="button" class="nav-pill" @onclick="ShowRemoteQrAsync"
+                title="Phone remote" aria-label="Show a code to control the console from a phone">
+          <RadzenIcon Icon="settings_remote" />
+          <span class="nav-pill-label">RC</span>
+        </button>
         @* The distortion-marker pill was DEBUG-gated in PR 2 and is now hosted
            inside the DevTray (PR 6 / §P2·2). Topbar stays clean — production
            and dev chrome are identical until the 3-tap gesture activates. *@
@@ -1324,6 +1331,15 @@
       }
     });
   }
+
+  private Task ShowRemoteQrAsync() =>
+    DialogService.OpenAsync<Radio.Web.Components.Dialogs.RemoteQrDialog>("Control from your phone",
+      new Dictionary<string, object?>
+      {
+        [nameof(Radio.Web.Components.Dialogs.RemoteQrDialog.Address)] =
+          Radio.Web.Services.Remote.RemoteAddress.Find(NavigationManager.BaseUri)
+      }!,
+      new DialogOptions { ShowClose = true, Width = "440px", CloseDialogOnOverlayClick = true, CssClass = "remote-qr-dialog" });
 
   private async Task HandleSleepButtonAsync()
   {
