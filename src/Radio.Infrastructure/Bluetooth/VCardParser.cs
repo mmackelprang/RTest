@@ -9,7 +9,9 @@ public static class VCardParser
   public static List<PbapContact> Parse(string vcfContent)
   {
     if (string.IsNullOrWhiteSpace(vcfContent))
+    {
       return new List<PbapContact>();
+    }
 
     var contacts = new List<PbapContact>();
 
@@ -52,7 +54,10 @@ public static class VCardParser
         continue;
       }
 
-      if (!inCard) continue;
+      if (!inCard)
+      {
+        continue;
+      }
 
       if (trimmed.StartsWith("FN:", StringComparison.OrdinalIgnoreCase)
         || trimmed.StartsWith("FN;", StringComparison.OrdinalIgnoreCase))
@@ -65,7 +70,9 @@ public static class VCardParser
         var raw = ExtractFieldValue(trimmed);
         var normalized = PhoneNumberNormalizer.Normalize(raw);
         if (!string.IsNullOrEmpty(normalized))
+        {
           currentNumbers.Add(normalized);
+        }
       }
     }
 
@@ -76,7 +83,10 @@ public static class VCardParser
   {
     // Format: FIELD;PARAMS:VALUE or FIELD:VALUE
     var colonIdx = line.IndexOf(':');
-    if (colonIdx < 0) return string.Empty;
+    if (colonIdx < 0)
+    {
+      return string.Empty;
+    }
 
     var value = line[(colonIdx + 1)..].Trim();
     var fieldPart = line[..colonIdx].ToUpperInvariant();

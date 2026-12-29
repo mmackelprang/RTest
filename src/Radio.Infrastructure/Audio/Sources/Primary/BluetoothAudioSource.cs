@@ -782,7 +782,10 @@ public class BluetoothAudioSource : USBAudioSourceBase
 
   private void OnGeneratorStalled(string sourceId)
   {
-    if (sourceId != _playbackId && sourceId != Id) return;
+    if (sourceId != _playbackId && sourceId != Id)
+    {
+      return;
+    }
     if (Interlocked.CompareExchange(ref _recoveryInProgress, 1, 0) != 0)
     {
       Logger.LogDebug("BluetoothAudioSource: stall recovery already in progress, skipping");

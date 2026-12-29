@@ -91,38 +91,10 @@ set: any failure is a real one** (2026-12-29). Tests that call a live internet s
 Cover Art Archive) are skipped unless `RADIO_LIVE_TESTS=1`; run them by hand when you change that code. The six
 `SrcVariableResamplerTests` are skipped on Windows, which has no `libsamplerate`.
 
-⚠ **The Release build baseline is 32 warnings, 0 errors on both Windows and Linux** — all
-`IDE0011`, the same 32 file:line locations on each. *(Windows measured `--no-incremental` 2026-12-02 on
-the `ARCH-2` branch, SDK 10.0.400; Linux 32/0 since 2026-09-28.)*
-
-**Windows was 46 until `ARCH-2` (2026-12-02), and a commit from before it still measures 46.** The 14
-extra were not separate warnings: `Radio.Infrastructure` built two target frameworks on Windows
-(`net10.0` + `net10.0-windows10.0.19041.0`), so each of its 14 cross-platform `IDE0011` sites was
-reported once per TFM. `ARCH-2` moved the WinRT Bluetooth code into `src/Radio.Bluetooth.Windows` and
-made Infrastructure `net10.0` on every host. Measured on `main` `fc65ab7` against the branch: all 14
-warnings that disappeared were the `net10.0-windows` twin of a `net10.0` warning at the same
-file:line; the remaining 32 locations are identical, and the new project adds none. *(History: 47 →
-46 on 2026-09-28, when `ENC-22` deleted `SleepService.SetDisplayPowerAsync` and its one `IDE0011`;
-the Windows figure was first measured, as 47, on 2026-09-06 while shipping `OPS-2`; the Linux figure
-twice on 2026-09-28, SDK 10.0.401 and 10.0.112, `main` at `d1674e4d`. Notes citing **53** are older
-still.)* The number matters because the gate is *equality with the baseline*, not an absolute: a
-Builder holding the wrong figure for its host either waves through new warnings or chases ones that
-were never there.
-
-⛔ **AND YOU MUST BUILD `--no-incremental` TO MEASURE IT. An incremental Release build reports
-`0 Warning(s)`.** Measured 2026-09-09 while shipping `UI-8`: the incremental run said zero, and
-`--no-incremental` restored the true **47/0**. MSBuild does not re-emit warnings for projects it did
-not rebuild, so an unchanged project contributes nothing to the count.
-
-⚠ **This is worse than an ordinary wrong number, because zero looks like success.** The gate is
-*equality with the baseline*, so a Builder seeing `0 Warning(s)` does not think "my instrument is
-cold" — it thinks the baseline improved, and every real warning after that is invisible against a
-floor of zero. **A clean-looking gate is exactly what a broken one looks like here.**
-
-```bash
-dotnet build RadioConsole.sln -c Release --no-incremental > /tmp/build.log 2>&1; echo "exit=$?"
-grep -E "^\s+[0-9]+ Warning\(s\)" /tmp/build.log   # the per-project summary lines
-```
+**The build has no warnings, and every compiler and style warning is an error** (`Directory.Build.props`, since
+2026-12-29). Fix a new one; do not add it to an exception list. Older notes that give a baseline of 32, 46, 47 or 53
+warnings are from before this. Read the exit code: a warning now fails the build, so there is no count to compare
+and no need for `--no-incremental`.
 
 ### ⚠ Two agents must never share one working tree — it put a red commit on `main` on 2026-09-08
 
@@ -714,8 +686,8 @@ arrived within 200 ms" — is safe, and sometimes unavoidable. Say which one a t
 ## The merge gate — CI is advisory, your local gates are the truth
 
 **`main` branch protection is OFF. CI does not block a merge and is not supposed to.** The
-merge-blocking truth is the Builder's own local gates: `dotnet build -c Release` at the **32-warning,
-0-error** baseline on both Windows and Linux (Windows was 46 before `ARCH-2` — see *Build & Test Commands*), and `dotnet test` with no failures.
+merge-blocking truth is the Builder's own local gates: `dotnet build -c Release` with no warnings
+or errors, and `dotnet test` with no failures.
 
 This is stated in five workflow files — `build.yml:12`, `audit-configuration.yml:13`,
 `pages-docs.yml:11`, `todo-to-issues.yml:39`, and `llm-review.yml:20` — and **until 2026-09-09 it was

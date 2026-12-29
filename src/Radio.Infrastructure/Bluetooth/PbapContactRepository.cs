@@ -30,7 +30,10 @@ public class PbapContactRepository : IPbapContactRepository
 
   private SqliteConnection GetConnection()
   {
-    if (_sharedConnection != null) return _sharedConnection;
+    if (_sharedConnection != null)
+    {
+      return _sharedConnection;
+    }
     var conn = new SqliteConnection(_connectionString);
     conn.Open();
     return conn;
@@ -39,7 +42,10 @@ public class PbapContactRepository : IPbapContactRepository
   private void ReturnConnection(SqliteConnection conn)
   {
     // Don't dispose shared test connections
-    if (conn != _sharedConnection) conn.Dispose();
+    if (conn != _sharedConnection)
+    {
+      conn.Dispose();
+    }
   }
 
   public async Task InitializeAsync()
@@ -133,7 +139,9 @@ public class PbapContactRepository : IPbapContactRepository
         cmd.Parameters.AddWithValue("@phone", normalizedNumber);
         var result = await cmd.ExecuteScalarAsync(ct);
         if (result is string name)
+        {
           return new PbapContact { DisplayName = name, PhoneNumbers = new() { normalizedNumber } };
+        }
       }
 
       // Local-entry tier (owner ruling 2026-10-03, PHN-14): only a stored 7-digit number (no area code) may

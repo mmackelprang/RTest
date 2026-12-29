@@ -2,7 +2,7 @@
 
 The project's instructions for AI coding assistants live in two places. Read them before making changes:
 
-- [`CLAUDE.md`](../CLAUDE.md): build and test gates (including the Release warning baseline and the
+- [`CLAUDE.md`](../CLAUDE.md): build and test gates (including the no-warnings rule and the
   `dotnet test | tail` trap), code style, the merge gate, git traps, and the operational notes for the
   deployed box.
 - [`docs/README.md`](../docs/README.md): the index of current documentation (architecture, configuration,
