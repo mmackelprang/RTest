@@ -1022,7 +1022,8 @@ public class AudioStateUpdateService : BackgroundService
           e.Volume, e.IsInitialSync);
       }
 
-      if (_audioManager.IsMuted != e.IsMuted)
+      // AUD-117: not when the report crossed a mute or unmute we were sending.
+      if (e.MuteKnown && _audioManager.IsMuted != e.IsMuted)
       {
         _audioManager.IsMuted = e.IsMuted;
         _logger.LogInformation(

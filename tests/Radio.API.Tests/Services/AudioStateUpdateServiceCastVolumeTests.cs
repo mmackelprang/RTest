@@ -87,10 +87,28 @@ public class AudioStateUpdateServiceCastVolumeTests
     svc.Dispose();
   }
 
+  // AUD-117: a level set on the speaker while a mute of ours is on its way says nothing about the mute.
+  [Fact]
+  public void ALevelChangeWhoseMuteIsNotKnown_CopiesTheLevel_ButNeverTheMute()
+  {
+    var audio = new Mock<IAudioManager>();
+    audio.SetupGet(a => a.MasterVolume).Returns(ExistingMasterVolume);
+    audio.SetupGet(a => a.IsMuted).Returns(true);
+
+    var svc = CreateServiceWithAudioManager(audio.Object, new CapturingLoggerProvider());
+
+    RaiseCastVolumeChanged(svc, ArrivingVolume, muted: false, initial: false, muteKnown: false);
+
+    audio.VerifySet(a => a.MasterVolume = ArrivingVolume, Times.Once);
+    audio.VerifySet(a => a.IsMuted = It.IsAny<bool>(), Times.Never);
+    svc.Dispose();
+  }
+
   // --- helpers ---
 
   private static void RaiseCastVolumeChanged(
-    AudioStateUpdateService svc, float volume, bool muted, bool initial, bool volumeChanged = true)
+    AudioStateUpdateService svc, float volume, bool muted, bool initial, bool volumeChanged = true,
+    bool muteKnown = true)
   {
     var method = typeof(AudioStateUpdateService).GetMethod(
       "OnCastVolumeChanged",
@@ -101,7 +119,8 @@ public class AudioStateUpdateServiceCastVolumeTests
       null,
       new CastVolumeChangedEventArgs
       {
-        Volume = volume, IsMuted = muted, IsInitialSync = initial, VolumeChanged = volumeChanged
+        Volume = volume, IsMuted = muted, IsInitialSync = initial, VolumeChanged = volumeChanged,
+        MuteKnown = muteKnown
       }
     });
   }

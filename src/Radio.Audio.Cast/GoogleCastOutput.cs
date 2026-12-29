@@ -3712,8 +3712,8 @@ public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
 
     var deviceVolume = (float)(status.Volume.Level ?? 0);
     var deviceMuted = status.Volume.Muted ?? false;
-    // LOW-2: every branch below leaves _lastSetMute holding what the device just said, and sets
-    // _speakerMuteObserved only AFTER that baseline write (round-4 L-a). That guarantee holds for a
+    // LOW-2: every branch below that sets _speakerMuteObserved has left _lastSetMute holding what the
+    // device just said, and sets the flag only AFTER that baseline write (round-4 L-a). That guarantee holds for a
     // reader that reads the flag FIRST and the baseline second, which is what its one reader, the
     // L3 skip in DrainConsoleMuteAsync, does: it then never pairs a true flag with the
     // per-connection "not muted" reset.
@@ -3767,29 +3767,44 @@ public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
     // The baseline follows the device. Anything else is compared with the baseline as before.
     var volumeEcho = IsRecentVolumePush(deviceVolume);
 
-    // AUD-117. A speaker that is being closed can still report itself muted. The console is moving to another
-    // output, so copying that would silence the one it moves to. Only the baseline follows.
-    if (deviceMuted && !_lastSetMute && State == AudioOutputState.Stopping)
+    // AUD-117. Read once: a send on another thread moves it.
+    var baselineMuted = _lastSetMute;
+
+    // AUD-117. The report contradicts a SET_MUTE of ours that is on its way. It may be from before the speaker acted
+    // on it, or the speaker may have changed since (a level sent just before the mute unmutes it). The two look the
+    // same here, so the mute is never reported as a change made on the speaker.
+    var crossesOurMute = deviceMuted != baselineMuted && IsMutePushOnItsWay(baselineMuted);
+
+    // AUD-117. The output is stopping or stopped, or its connection is no longer the published one. The console is
+    // leaving this speaker, so nothing it reports is copied to the console or remembered: copying its mute silenced
+    // the output the console moved to. What this gives up: a level set on the speaker in that time is not remembered.
+    if (State is AudioOutputState.Stopping or AudioOutputState.Stopped || Volatile.Read(ref _publishedGeneration) < 0)
     {
       _lastSetVolume = deviceVolume;
-      _lastSetMute = true;
-      Volatile.Write(ref _speakerMuteObserved, true);
+      if (!crossesOurMute)
+      {
+        _lastSetMute = deviceMuted;
+        Volatile.Write(ref _speakerMuteObserved, true);
+      }
+
       return;
     }
 
-    // AUD-117. While a SET_MUTE of ours is on its way, a report of the opposite mute is from before the speaker
-    // acted on it. Taken for a change made on the speaker, it undid the console's mute and left the two opposed.
-    // What this gives up: someone muting or unmuting on the speaker in that moment is not reported. An unmute at
-    // the level of one of our own pushes is left to the level-echo rule below, which re-asserts the mute.
-    if (deviceMuted != _lastSetMute && (deviceMuted || !volumeEcho) && IsMutePushOnItsWay(_lastSetMute))
+    // Under a muted console, an unmute that crosses our mute is taken as real: the baseline follows it and the mute
+    // is queued again. If the speaker's confirmation of the first one arrives before that turn, the baseline is
+    // muted again and the second is skipped. In the other cases the baseline keeps what we asked for, so a console
+    // unmute waiting behind the mute is still sent.
+    var muteAgain = crossesOurMute && !deviceMuted && IsConsoleMutedNow();
+    if (muteAgain)
     {
-      deviceMuted = _lastSetMute;
+      _lastSetMute = false;
+      Volatile.Write(ref _speakerMuteObserved, true);
     }
 
-    var muteEcho = deviceMuted != _lastSetMute && IsRecentMutePush(deviceMuted);
+    var muteEcho = !crossesOurMute && deviceMuted != baselineMuted && IsRecentMutePush(deviceMuted);
 
     var volumeChanged = !volumeEcho && Math.Abs(deviceVolume - _lastSetVolume) > 0.01f;
-    var muteChanged = !muteEcho && deviceMuted != _lastSetMute;
+    var muteChanged = !crossesOurMute && !muteEcho && deviceMuted != baselineMuted;
 
     if (volumeEcho)
     {
@@ -3875,14 +3890,25 @@ public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
 
     if (!volumeChanged && !muteChanged)
     {
-      // _lastSetMute == deviceMuted here: either it already was (no mute change), or muteEcho set it.
-      Volatile.Write(ref _speakerMuteObserved, true);
+      if (muteAgain)
+      {
+        ReassertConsoleMute();
+      }
+      else if (!crossesOurMute)
+      {
+        // The baseline equals deviceMuted here: either it already did (no mute change), or muteEcho set it.
+        Volatile.Write(ref _speakerMuteObserved, true);
+      }
+
       return;
     }
 
     _lastSetVolume = deviceVolume;
-    _lastSetMute = deviceMuted;
-    Volatile.Write(ref _speakerMuteObserved, true);
+    if (!crossesOurMute)
+    {
+      _lastSetMute = deviceMuted;
+      Volatile.Write(ref _speakerMuteObserved, true);
+    }
 
     // AUD-81 (pre-merge review M1). On EVERY reported change — a mute-only one too — the
     // speaker's own report becomes the connection's level, and console targets still queued are
@@ -3938,13 +3964,19 @@ public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
         Volume = deviceVolume,
         IsMuted = deviceMuted,
         IsInitialSync = false,
-        VolumeChanged = volumeChanged
+        VolumeChanged = volumeChanged,
+        MuteKnown = !crossesOurMute
       });
     }
     finally
     {
       t_speakerChangeOwner = previousOwner;
       t_speakerChangeLevel = previousLevel;
+    }
+
+    if (muteAgain)
+    {
+      ReassertConsoleMute();
     }
   }
 
@@ -4652,7 +4684,8 @@ public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
 
   /// <summary>
   /// AUD-81 follow-up (D1.3): re-mutes the speaker of the console-muted connection after a level
-  /// push of ours unmuted it. Queued on the console mute drain as a re-assert, which is sent only if
+  /// push of ours unmuted it, or after it reported itself unmuted while a mute of ours was on its way
+  /// (AUD-117). Queued on the console mute drain as a re-assert, which is sent only if
   /// the console is still muted when its turn comes — so a console unmute made meanwhile wins.
   /// Bounded like any console mute (<see cref="ConsoleCommandTimeout"/>); one Information line on
   /// success. Never throws.
@@ -4680,7 +4713,7 @@ public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
         if ((await RequestConsoleMuteAsync(new PendingConsoleMute(true, generation, Reassert: true)).ConfigureAwait(false)).Acknowledged)
         {
           ConsoleLogger.LogInformation(
-            "Cast: speaker {Name} was unmuted by a volume change while the console is muted — muted it again",
+            "Cast: speaker {Name} reported itself unmuted while the console is muted — muted it again",
             deviceName);
         }
       }
@@ -4862,7 +4895,7 @@ public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
           // failed one leaves the speaker unmuted under a muted console until something else mutes
           // it. Said at Warning on the follower's logger, which the shipped log configuration keeps.
           ConsoleLogger.LogWarning(
-            "Cast: speaker {Name} was unmuted by a volume change while the console is muted and could not be muted again — " +
+            "Cast: speaker {Name} reported itself unmuted while the console is muted and could not be muted again — " +
             "toggle the console's mute, or mute it on the speaker",
             connection.Device.FriendlyName);
         }
@@ -5950,6 +5983,12 @@ public class CastVolumeChangedEventArgs : EventArgs
   /// default, so a producer that does not distinguish keeps the old meaning.
   /// </summary>
   public bool VolumeChanged { get; init; } = true;
+
+  /// <summary>
+  /// Whether <see cref="IsMuted"/> can be copied (AUD-117). False when the report crossed a mute or
+  /// unmute this application was sending at that moment, so it does not say where the speaker ends up.
+  /// </summary>
+  public bool MuteKnown { get; init; } = true;
 }
 
 /// <summary>
