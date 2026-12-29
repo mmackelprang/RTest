@@ -717,7 +717,7 @@ arrived within 200 ms" — is safe, and sometimes unavoidable. Say which one a t
 merge-blocking truth is the Builder's own local gates: `dotnet build -c Release` at the **32-warning,
 0-error** baseline on both Windows and Linux (Windows was 46 before `ARCH-2` — see *Build & Test Commands*), and `dotnet test` with no failures.
 
-This is stated in five workflow files — `build.yml:13`, `audit-configuration.yml:13`,
+This is stated in five workflow files — `build.yml:12`, `audit-configuration.yml:13`,
 `pages-docs.yml:11`, `todo-to-issues.yml:39`, and `llm-review.yml:20` — and **until 2026-09-09 it was
 stated nowhere else.**
 

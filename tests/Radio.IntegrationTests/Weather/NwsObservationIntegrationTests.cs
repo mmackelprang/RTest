@@ -11,7 +11,7 @@ namespace Radio.IntegrationTests.Weather;
 /// <summary>
 /// Hits the real NWS API (no mocking) to confirm the observation chain end
 /// to end. Runs only with RADIO_LIVE_TESTS=1; NwsWeatherServiceTests covers the same code without the network.
-/// Run on demand, a failure can be an NWS outage: the service returns null for one.
+/// Run on demand, a failure can be an NWS outage, or a station that has sent no condition lately.
 /// </summary>
 [Trait("Category", "Integration")]
 public class NwsObservationIntegrationTests

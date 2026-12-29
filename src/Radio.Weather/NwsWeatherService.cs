@@ -53,8 +53,9 @@ public sealed class NwsWeatherService : IWeatherService
   // is the staleness flag for the UI affordance (HANDOFF §7).
   private static readonly TimeSpan ObservationFreshTtl = TimeSpan.FromMinutes(30);
   private static readonly TimeSpan ObservationStaleThreshold = TimeSpan.FromHours(2);
-  // Reports come up to about three an hour, so ten reach back past the 2-hour threshold.
-  private const int ObservationsToRead = 10;
+  // Meant to reach back about two hours. Busy stations send a report every few minutes (ten covered 35 minutes at
+  // KBOS on 2026-12-29).
+  private const int ObservationsToRead = 40;
 
   // Sanity guard for observation temperature (HANDOFF §4.5). NWS sensors
   // occasionally glitch to absurd values (+/- 9999 sentinel, stuck-at-zero
@@ -302,7 +303,7 @@ public sealed class NwsWeatherService : IWeatherService
         return null;
       }
 
-      var fresh = await FetchLatestObservationAsync(stationId, ct).ConfigureAwait(false);
+      var fresh = await FetchObservationAsync(stationId, ct).ConfigureAwait(false);
       if (fresh is null)
       {
         // Sanity-guard tripped or observation has no usable data.
@@ -403,7 +404,7 @@ public sealed class NwsWeatherService : IWeatherService
   /// Fetches a station's recent reports and maps the best of them (<see cref="PickObservation"/>). Returns null
   /// when none has usable data. 404 / 5xx surface as exceptions so the caller can apply the stale-fallback logic.
   /// </summary>
-  private async Task<CurrentObservation?> FetchLatestObservationAsync(string stationId, CancellationToken ct)
+  private async Task<CurrentObservation?> FetchObservationAsync(string stationId, CancellationToken ct)
   {
     var client = _httpClientFactory.CreateClient("nws");
     // Not observations/latest: that is one report, and stations often send one with no temperature.

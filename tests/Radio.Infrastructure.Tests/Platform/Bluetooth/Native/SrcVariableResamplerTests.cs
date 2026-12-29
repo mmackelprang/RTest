@@ -23,10 +23,10 @@ public class SrcVariableResamplerTests
   private static ILogger Logger => NullLogger.Instance;
 
   // The class under test is used only on Linux. A missing library there still fails the test.
-  private static SrcVariableResampler Create(int channels, double initialRatio)
+  private static SrcVariableResampler Create(int channels, double initialRatio, ILogger? logger = null)
   {
     Skip.If(OperatingSystem.IsWindows(), "libsamplerate.so.0 is a Linux library");
-    return new SrcVariableResampler(Logger, channels, initialRatio);
+    return new SrcVariableResampler(logger ?? Logger, channels, initialRatio);
   }
 
   [SkippableFact]
@@ -99,7 +99,7 @@ public class SrcVariableResamplerTests
     // A ratio outside libsamplerate's 1/256..256 makes every src_process call fail — the persistently
     // failing state LOG-8 is about. Process runs on the capture thread, so it must not log.
     var log = new CountingLogger();
-    using var r = new SrcVariableResampler(log, channels: 2, initialRatio: 1000.0);
+    using var r = Create(channels: 2, initialRatio: 1000.0, log);
     log.Reset(); // the "initialized" line
 
     for (var i = 0; i < 500; i++)
@@ -115,7 +115,7 @@ public class SrcVariableResamplerTests
   public void EmitErrorsIfDue_ReportsOncePerIntervalAndOnlyNewFailures()
   {
     var log = new CountingLogger();
-    using var r = new SrcVariableResampler(log, channels: 2, initialRatio: 1000.0);
+    using var r = Create(channels: 2, initialRatio: 1000.0, log);
     log.Reset();
     long second = System.Diagnostics.Stopwatch.Frequency;
     // Real timestamps: the first report's interval runs from the resampler's creation.

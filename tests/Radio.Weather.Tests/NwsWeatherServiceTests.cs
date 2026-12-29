@@ -575,7 +575,7 @@ public class NwsWeatherServiceTests
       ["/points/35.7156,-79.1845"] = JsonResponse(PointsResponseBodyWithObservation),
       ["https://api.weather.gov/gridpoints/RAH/53,68/forecast"] = JsonResponse(ForecastResponseBody(DateTimeOffset.UtcNow)),
       ["https://api.weather.gov/gridpoints/RAH/53,68/stations"] = JsonResponse(StationsResponseBody),
-      ["/stations/KIGX/observations?limit=10"] = JsonResponse(ObservationResponseBody(9.4, "Partly Cloudy", "https://api.weather.gov/icons/land/night/sct", observationTimestamp)),
+      ["/stations/KIGX/observations?limit=40"] = JsonResponse(ObservationResponseBody(9.4, "Partly Cloudy", "https://api.weather.gov/icons/land/night/sct", observationTimestamp)),
     };
     var handler = MockHandler(responses);
     var factory = MakeFactory(handler.Object);
@@ -593,6 +593,37 @@ public class NwsWeatherServiceTests
     Assert.Equal("Partly Cloudy", result.Current.ConditionShort);
     Assert.Equal("partly-cloudy-night", result.Current.IconKey);
     Assert.False(result.Current.IsStale);
+  }
+
+  [Fact]
+  public async Task GetForecastAsync_NewestReportIsBlank_ShowsTheOneBeforeIt()
+  {
+    var blank = DateTimeOffset.UtcNow.AddMinutes(-5).ToString("o", System.Globalization.CultureInfo.InvariantCulture);
+    var good = DateTimeOffset.UtcNow.AddMinutes(-65).ToString("o", System.Globalization.CultureInfo.InvariantCulture);
+    var responses = new Dictionary<string, HttpResponseMessage>
+    {
+      ["/points/35.7156,-79.1845"] = JsonResponse(PointsResponseBodyWithObservation),
+      ["https://api.weather.gov/gridpoints/RAH/53,68/forecast"] = JsonResponse(ForecastResponseBody(DateTimeOffset.UtcNow)),
+      ["https://api.weather.gov/gridpoints/RAH/53,68/stations"] = JsonResponse(StationsResponseBody),
+      ["/stations/KIGX/observations?limit=40"] = JsonResponse($$"""
+        {"features": [
+          {"properties": {"timestamp": "{{blank}}", "textDescription": "", "icon": null,
+            "temperature": {"unitCode": "wmoUnit:degC", "value": null} } },
+          {"properties": {"timestamp": "{{good}}", "textDescription": "Clear",
+            "icon": "https://api.weather.gov/icons/land/day/skc",
+            "temperature": {"unitCode": "wmoUnit:degC", "value": 11.1} } }
+        ]}
+        """),
+    };
+    var factory = MakeFactory(MockHandler(responses).Object);
+    var options = new TestMonitor<WeatherDisplayOptions>(new WeatherDisplayOptions { Enabled = true, RefreshIntervalMinutes = 60 });
+    var resolver = new ZipCoordinatesResolver(factory.Object, NullLogger<ZipCoordinatesResolver>.Instance);
+
+    var svc = new NwsWeatherService(factory.Object, resolver, new MemoryCache(new MemoryCacheOptions()), options, NullLogger<NwsWeatherService>.Instance);
+    var result = await svc.GetForecastAsync("27312");
+
+    Assert.Equal(11, result?.Current?.TempC);
+    Assert.Equal("Clear", result?.Current?.ConditionShort);
   }
 
   [Fact]
@@ -820,7 +851,7 @@ public class NwsWeatherServiceTests
       ["https://api.weather.gov/gridpoints/RAH/53,68/forecast"] = JsonResponse(ForecastResponseBody(DateTimeOffset.UtcNow)),
       ["https://api.weather.gov/gridpoints/RAH/53,68/stations"] = JsonResponse(StationsResponseBody),
       // observation endpoint registered to return 500 — refresh fails.
-      ["/stations/KIGX/observations?limit=10"] = new HttpResponseMessage(HttpStatusCode.InternalServerError),
+      ["/stations/KIGX/observations?limit=40"] = new HttpResponseMessage(HttpStatusCode.InternalServerError),
     };
     var handler = MockHandler(responses);
     var factory = MakeFactory(handler.Object);
@@ -860,7 +891,7 @@ public class NwsWeatherServiceTests
       ["/points/35.7156,-79.1845"] = JsonResponse(PointsResponseBodyWithObservation),
       ["https://api.weather.gov/gridpoints/RAH/53,68/forecast"] = JsonResponse(ForecastResponseBody(DateTimeOffset.UtcNow)),
       ["https://api.weather.gov/gridpoints/RAH/53,68/stations"] = JsonResponse(StationsResponseBody),
-      ["/stations/KIGX/observations?limit=10"] = new HttpResponseMessage(HttpStatusCode.InternalServerError),
+      ["/stations/KIGX/observations?limit=40"] = new HttpResponseMessage(HttpStatusCode.InternalServerError),
     };
     var handler = MockHandler(responses);
     var factory = MakeFactory(handler.Object);
@@ -900,7 +931,7 @@ public class NwsWeatherServiceTests
       ["/points/35.7156,-79.1845"] = JsonResponse(PointsResponseBodyWithObservation),
       ["https://api.weather.gov/gridpoints/RAH/53,68/forecast"] = new HttpResponseMessage(HttpStatusCode.InternalServerError),
       ["https://api.weather.gov/gridpoints/RAH/53,68/stations"] = JsonResponse(StationsResponseBody),
-      ["/stations/KIGX/observations?limit=10"] = JsonResponse(ObservationResponseBody(9.4, "Partly Cloudy", "https://api.weather.gov/icons/land/night/sct", DateTimeOffset.UtcNow.AddMinutes(-10))),
+      ["/stations/KIGX/observations?limit=40"] = JsonResponse(ObservationResponseBody(9.4, "Partly Cloudy", "https://api.weather.gov/icons/land/night/sct", DateTimeOffset.UtcNow.AddMinutes(-10))),
     };
     var handler = MockHandler(responses);
     var factory = MakeFactory(handler.Object);

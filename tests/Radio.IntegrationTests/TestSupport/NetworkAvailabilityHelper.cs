@@ -59,13 +59,13 @@ public static class NetworkAvailabilityHelper
 
   private static bool CheckConnectivity()
   {
-    // Try a TCP connection to musicbrainz.org:443 with a short timeout.
+    // Try a TCP connection to api.weather.gov:443 with a short timeout.
     // This is lightweight (no TLS handshake, no HTTP overhead) and tests
     // real network connectivity to the services our integration tests use.
     try
     {
       using var client = new TcpClient();
-      var connectTask = client.ConnectAsync("musicbrainz.org", 443);
+      var connectTask = client.ConnectAsync("api.weather.gov", 443);
       if (connectTask.Wait(TimeSpan.FromSeconds(3)))
       {
         return true;
