@@ -116,6 +116,7 @@ builder.Services.AddMetrics(builder.Configuration);
 builder.Services.AddHostedService<Radio.API.Services.ApiMetricDescriptorRegistration>();
 builder.Services.AddFingerprinting(builder.Configuration);
 builder.Services.AddSoundFlowAudio(builder.Configuration);
+builder.Services.AddSingleton<Radio.API.Services.IFileListPlayer, Radio.API.Services.FileListPlayer>();
 #if WINDOWS
 // ARCH-2: on the Windows TFM only, supply the Windows Bluetooth implementation, which lives in
 // Radio.Bluetooth.Windows now that Radio.Infrastructure is net10.0 only. BluetoothServiceFactory
