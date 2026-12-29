@@ -1540,6 +1540,14 @@ html, body {
   border: 1px solid var(--surface-separator);
 }
 
+/* UI-41: the phone remote's QR code (RemoteQrDialog). Black on white in every theme, for the scanner. */
+.remote-qr { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.remote-qr p { margin: 0; font-size: 18px; }
+.remote-qr-code { width: 360px; height: 360px; border-radius: 8px; }
+.remote-qr .remote-qr-address { color: var(--text-medium); }
+/* Above the fixed top bar, so the title is not cut off and a tap on the bar closes it, as in §20a. */
+.rz-dialog-wrapper:has(> .rz-dialog.remote-qr-dialog) { z-index: 9999; }
+
 /* Chips */
 .rz-chip { border-radius: 16px; font-size: 13px; }
 

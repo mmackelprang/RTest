@@ -4,7 +4,9 @@
 > Planner appends rows + spec/plan links; Builder claims a 📋 row whose dependencies are all met, ships it as a PR, then marks it ✅.
 > ⚠ **`✅🔬` means SHIPPED BUT NOT CLOSED** — the PR is merged and the row is deliberately still listed here because owner UAT is outstanding. Introduced by `PHN-10`, whose row says in as many words that it *"cannot be closed by a green suite"*. **Archiving such a row before its UAT is run is how a check decays into a pass by silence** — the failure mode `PHN-2` check #10 is the standing example of. Move it to the archive once the UAT is recorded, either way.
 >
-> **Last updated:** 2026-12-29 (Builder, branch `feat/phone-remote`, [#856](https://github.com/mmackelprang/RTest/pull/856); `main` was `414122e6`; box on `2a9c0eca`, which has the same code). **Archived `UI-40` and `AUD-117`** ([#857](https://github.com/mmackelprang/RTest/pull/857)): the owner checked both on the box ("This all works as expected."). **Filed `AUD-118`** from the log of that check. **Counted from the table and the archive heading:** **41** live, **146** archived (+2), 41 + 146 = **187** total.
+> **Last updated:** 2026-12-29 (Builder, branch `feat/remote-qr`; `main` was `8420b3bc`; box on `2da3d9ce`). **Filed, built and archived `UI-41`**, the RC button and its QR code ([#859](https://github.com/mmackelprang/RTest/pull/859)); the owner checked it on the box (`2da3d9ce`): *"The QR code works."* **Counted from the table and the archive heading:** **41** live, **147** archived (+1), 41 + 147 = **188** total.
+>
+> **Previously, 2026-12-29** (Builder, branch `feat/phone-remote`, [#856](https://github.com/mmackelprang/RTest/pull/856); `main` was `414122e6`; box on `2a9c0eca`, which has the same code). **Archived `UI-40` and `AUD-117`** ([#857](https://github.com/mmackelprang/RTest/pull/857)): the owner checked both on the box ("This all works as expected."). **Filed `AUD-118`** from the log of that check. **Counted from the table and the archive heading:** **41** live, **146** archived (+2), 41 + 146 = **187** total.
 
 > **Previously, 2026-12-29** (Builder, branch `feat/phone-remote`; `main` is `0906798e`; box on the trial build `984eab18` of this branch, which has the Playing tab only). **Filed and built `UI-40`**, a phone remote at `/remote`, at the owner's request. **Counted from the table and the archive heading:** **41** live (+1), **144** archived, 41 + 144 = **185** total.
 >
@@ -226,7 +228,7 @@ takes a number, or it is wrong before anyone reads it.**)*
 independently. **No other prefix diverges.**
 
 **Next free number in each namespace** — take these, and update this line when you do:
-`AUD-119` · `GV-13` · `UI-41` · `TEST-15` · `OPS-15` · `PHN-15` · `ENC-26` · `KIOSK-4` · `UX-3` · `ARCH-7`.
+`AUD-119` · `GV-13` · `UI-42` · `TEST-15` · `OPS-15` · `PHN-15` · `ENC-26` · `KIOSK-4` · `UX-3` · `ARCH-7`.
 *(`UI-40` taken 2026-12-29 from the owner's request for a phone remote. Checked with `git grep` on `origin/main` `0906798e`: it appeared only in this line.)*
 *(`AUD-118` taken 2026-12-29 from the box log of the owner's `AUD-117` check. Checked with `git grep` on `origin/main` `414122e6`: it appeared only in the "next free" lines.)*
 *(`AUD-117` taken 2026-12-29 from the owner's report of no sound after leaving a Cast speaker. Checked with `git grep` on `origin/main` `0906798e`: it appeared only in these "next free" lines.)*

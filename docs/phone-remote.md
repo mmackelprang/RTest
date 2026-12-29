@@ -1,7 +1,8 @@
 # Phone remote
 
 Open `http://radio:5002/remote` on a phone that is on the house WiFi. *Add to Home screen* in the phone's browser gives it an
-icon and opens it without the browser's bars. There is no app to install and no sign-in: anyone on the WiFi can use it.
+icon and opens it without the browser's bars. Or press **RC** in the console's top bar and scan the code it shows; it closes after
+30 seconds, or when you tap outside it. There is no app to install and no sign-in: anyone on the WiFi can use it.
 
 | Tab | What it does |
 |---|---|
