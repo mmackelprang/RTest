@@ -5,7 +5,7 @@ icon and opens it without the browser's bars. There is no app to install and no 
 
 | Tab | What it does |
 |---|---|
-| Playing | What is playing, previous / play / next, and the input and output. On the radio: frequency steps, the next or previous station already found, presets and band. |
+| Playing | What is playing (it says *Paused* when a song is), previous / play / next, and the input and output. On the radio: frequency steps, the next or previous station already found, presets and band. |
 | Music | Spotify, and the console's own music: playlists and artist folders. Tapping something plays it, switching the input if needed. |
 | History | What the console heard and played, by day, with a button that starts a Spotify station from a song. Spotify's own list is beside it. |
 

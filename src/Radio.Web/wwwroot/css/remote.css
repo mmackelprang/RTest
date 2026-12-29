@@ -60,6 +60,8 @@ html.rm :is(button, input):disabled { opacity: 0.4; }
 .rm-art img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .rm-art .rzi { font-size: 96px; }
 .rm-song { width: 100%; display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); }
+.rm-paused { height: 24px; display: flex; align-items: center; gap: var(--sp-1); font-weight: 600; color: var(--accent-primary); }
+.rm-paused .rzi { font-size: 22px; }
 .rm-title { font-size: 22px; font-weight: 600; line-height: 1.25; color: var(--text-high); overflow-wrap: anywhere; }
 .rm-title a { color: inherit; text-decoration: none; }
 .rm-artist { min-height: 1.4em; color: var(--text-medium); }

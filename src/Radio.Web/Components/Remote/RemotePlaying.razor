@@ -28,6 +28,13 @@
     </div>
 
     <div class="rm-song">
+      @* Always there, so that nothing moves when the music pauses. Not on the cover: Spotify allows nothing over it. *@
+      <div class="rm-paused" role="status">
+        @if (IsPaused)
+        {
+          <RadzenIcon Icon="pause" aria-hidden="true" /><span>Paused</span>
+        }
+      </div>
       <div class="rm-title rm-clamp-2">
         @if (IsSpotify && Song.Title is not null)
         {
@@ -62,6 +69,9 @@
   // A record is playing whether or not its song has been recognised, and has no "next".
   private bool HasNoSongs => HasNoButtons || Type == "Bluetooth";
   private bool HasNoButtons => Type == "Vinyl";
+
+  // A Spotify player with nothing chosen also reports itself paused; "Nothing playing" says that better.
+  private bool IsPaused => Console.Playback?.IsPaused == true && (Song.Title is not null || HasNoSongs);
 
   private string? Cover =>
     Console.NowPlaying?.AlbumArtUrl is { Length: > 0 } url && url != "/images/default-album-art.png" ? url : null;

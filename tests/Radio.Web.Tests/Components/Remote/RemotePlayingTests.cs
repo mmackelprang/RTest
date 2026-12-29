@@ -121,6 +121,36 @@ public class RemotePlayingTests : TestContext
   }
 
   [Theory]
+  [InlineData("Spotify", "Gold", true, "")]
+  [InlineData("Spotify", "Gold", false, "Paused")]
+  [InlineData("Bluetooth", null, false, "Paused")]
+  [InlineData("Spotify", null, false, "")] // nothing chosen yet: "Nothing playing" says it already
+  public async Task Paused_IsSaidInWords_WhenThereIsSomethingToResume(string source, string? title, bool isPlaying, string expected)
+  {
+    _rig.State(isPlaying: isPlaying);
+
+    var tab = await PlayingAsync(new() { SourceType = source, Title = title! });
+
+    var line = tab.Find(".rm-paused");
+    line.GetAttribute("role").Should().Be("status");
+    line.TextContent.Replace("pause", "").Trim().Should().Be(expected);
+    line.QuerySelectorAll(".rzi").Length.Should().Be(expected == "" ? 0 : 1);
+  }
+
+  [Fact]
+  public async Task Paused_GoesAway_WhenTheMusicResumes()
+  {
+    _rig.State(isPlaying: false);
+    var tab = await PlayingAsync(new() { SourceType = "Spotify", Title = "Gold" });
+    tab.Find(".rm-paused").TextContent.Should().Contain("Paused");
+
+    _rig.State(isPlaying: true);
+    await _rig.Console.RefreshAsync();
+
+    tab.WaitForAssertion(() => tab.Find(".rm-paused").TextContent.Should().NotContain("Paused"));
+  }
+
+  [Theory]
   [InlineData(true, "Pause", "Pause")]
   [InlineData(false, "Play", "Play")]
   public async Task PlayPause_FollowsIsPlaying(bool isPlaying, string label, string action)
