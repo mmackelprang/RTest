@@ -630,9 +630,19 @@ public class AudioStateUpdateService : BackgroundService
 
     if (HasVolumeChanged(_lastVolume, currentVolume))
     {
-      await _hubContext.Clients.All
-        .SendAsync("VolumeChanged", currentVolume, cancellationToken);
+      // Recorded before the send: OnCastVolumeChanged can clear it meanwhile, and that must not be overwritten.
       _lastVolume = currentVolume;
+      try
+      {
+        await _hubContext.Clients.All
+          .SendAsync("VolumeChanged", currentVolume, cancellationToken);
+      }
+      catch
+      {
+        _lastVolume = null;
+        throw;
+      }
+
       _logger.LogDebug("Broadcast VolumeChanged: {Volume}, Muted: {IsMuted}", currentVolume.Volume, currentVolume.IsMuted);
 
       // BT AVRCP volume is independent of master volume — no sync needed.
@@ -1022,13 +1032,18 @@ public class AudioStateUpdateService : BackgroundService
           e.Volume, e.IsInitialSync);
       }
 
-      if (_audioManager.IsMuted != e.IsMuted)
+      // AUD-117: not when the report contradicts a mute or unmute of ours that is still settling.
+      if (e.MuteKnown && _audioManager.IsMuted != e.IsMuted)
       {
         _audioManager.IsMuted = e.IsMuted;
         _logger.LogInformation(
           "Synced mute from Cast device: {Muted} (initial: {IsInitial})",
           e.IsMuted, e.IsInitialSync);
       }
+
+      // AUD-117: whoever changed the volume or mute just before this was answered with their own value. If this puts
+      // back what was sent out last, the next check sees no change and they keep showing theirs, so make it send.
+      Volatile.Write(ref _lastVolume, null);
     }
     catch (Exception ex)
     {

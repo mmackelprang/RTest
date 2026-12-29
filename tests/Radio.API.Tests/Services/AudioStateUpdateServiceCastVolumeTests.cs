@@ -87,10 +87,50 @@ public class AudioStateUpdateServiceCastVolumeTests
     svc.Dispose();
   }
 
+  // AUD-117: a level set on the speaker while a mute of ours is on its way says nothing about the mute.
+  [Fact]
+  public void ALevelChangeWhoseMuteIsNotKnown_CopiesTheLevel_ButNeverTheMute()
+  {
+    var audio = new Mock<IAudioManager>();
+    audio.SetupGet(a => a.MasterVolume).Returns(ExistingMasterVolume);
+    audio.SetupGet(a => a.IsMuted).Returns(true);
+
+    var svc = CreateServiceWithAudioManager(audio.Object, new CapturingLoggerProvider());
+
+    RaiseCastVolumeChanged(svc, ArrivingVolume, muted: false, initial: false, muteKnown: false);
+
+    audio.VerifySet(a => a.MasterVolume = ArrivingVolume, Times.Once);
+    audio.VerifySet(a => a.IsMuted = It.IsAny<bool>(), Times.Never);
+    svc.Dispose();
+  }
+
+  // AUD-117: an unmute undone by the speaker's report before the next check looks like no change to that check, and
+  // whoever asked for the unmute went on showing it.
+  [Fact]
+  public async Task AMuteCopiedFromTheSpeaker_IsSentOut_EvenWhenItIsWhatWasSentLast()
+  {
+    var audio = new Mock<IAudioManager>();
+    audio.SetupProperty(a => a.IsMuted, true);
+    var clients = new Mock<IClientProxy>();
+    var svc = CreateServiceWithAudioManager(audio.Object, new CapturingLoggerProvider(), clients);
+    var check = typeof(AudioStateUpdateService).GetMethod("CheckVolumeAsync", BindingFlags.NonPublic | BindingFlags.Instance)!;
+
+    await (Task)check.Invoke(svc, [CancellationToken.None])!;
+    audio.Object.IsMuted = false;
+    RaiseCastVolumeChanged(svc, ArrivingVolume, muted: true, initial: false, volumeChanged: false);
+    await (Task)check.Invoke(svc, [CancellationToken.None])!;
+    await (Task)check.Invoke(svc, [CancellationToken.None])!;
+
+    clients.Verify(c => c.SendCoreAsync(
+      "VolumeChanged", It.IsAny<object?[]>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
+    svc.Dispose();
+  }
+
   // --- helpers ---
 
   private static void RaiseCastVolumeChanged(
-    AudioStateUpdateService svc, float volume, bool muted, bool initial, bool volumeChanged = true)
+    AudioStateUpdateService svc, float volume, bool muted, bool initial, bool volumeChanged = true,
+    bool muteKnown = true)
   {
     var method = typeof(AudioStateUpdateService).GetMethod(
       "OnCastVolumeChanged",
@@ -101,7 +141,8 @@ public class AudioStateUpdateServiceCastVolumeTests
       null,
       new CastVolumeChangedEventArgs
       {
-        Volume = volume, IsMuted = muted, IsInitialSync = initial, VolumeChanged = volumeChanged
+        Volume = volume, IsMuted = muted, IsInitialSync = initial, VolumeChanged = volumeChanged,
+        MuteKnown = muteKnown
       }
     });
   }
@@ -111,11 +152,11 @@ public class AudioStateUpdateServiceCastVolumeTests
   /// parameter: AudioStateUpdateService resolves it with IServiceProvider.GetService.
   /// </summary>
   private static AudioStateUpdateService CreateServiceWithAudioManager(
-    IAudioManager audioManager, CapturingLoggerProvider logs)
+    IAudioManager audioManager, CapturingLoggerProvider logs, Mock<IClientProxy>? clients = null)
   {
     var hubContextMock = new Mock<IHubContext<AudioStateHub>>();
     var clientsMock = new Mock<IHubClients>();
-    var allClientsMock = new Mock<IClientProxy>();
+    var allClientsMock = clients ?? new Mock<IClientProxy>();
     allClientsMock
       .Setup(c => c.SendCoreAsync(
         It.IsAny<string>(), It.IsAny<object?[]>(), It.IsAny<CancellationToken>()))
