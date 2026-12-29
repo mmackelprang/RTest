@@ -522,6 +522,12 @@ builder.Services.AddSingleton<AttendedPlaybackCircuitHandler>();
 builder.Services.AddSingleton<CircuitHandler>(sp =>
   sp.GetRequiredService<AttendedPlaybackCircuitHandler>());
 
+// The phone remote (/remote) is left out of that count. Scoped and aliased, so that the page and the
+// framework share one instance per circuit.
+builder.Services.AddScoped<Radio.Web.Services.Remote.RemoteCircuitMarker>();
+builder.Services.AddScoped<CircuitHandler>(sp =>
+  sp.GetRequiredService<Radio.Web.Services.Remote.RemoteCircuitMarker>());
+
 // Register application services
 builder.Services.AddScoped<Radio.Web.Services.QueuePersistenceService>();
 builder.Services.AddScoped<Radio.Web.Services.DeviceDisplayStateService>();
