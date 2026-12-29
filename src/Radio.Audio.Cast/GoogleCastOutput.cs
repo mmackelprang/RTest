@@ -392,9 +392,11 @@ public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
   private static readonly TimeSpan EchoWindow = TimeSpan.FromSeconds(3);
 
   // AUD-117, AUD-118. How long after a SET_MUTE or SET_VOLUME completes a report of the state before it is still taken
-  // as old. The reports seen on the box came within a few milliseconds; the rest is margin. What it costs: a mute or
-  // unmute made on the speaker within this time after ours, or a level set back to the one before ours, is not copied
-  // to the console.
+  // as old. The mute reports seen on the box came within a few milliseconds; the rest is margin. The one volume report
+  // seen came before the completion, so for a level this second is carried over from the mute. What it costs, in this
+  // time and while the command is on its way (up to EchoWindow): a mute or unmute made on the speaker is not copied to
+  // the console, nor is a report of the level before ours, with the mute it carries. That includes a speaker that
+  // accepts our level and does not apply it: its report is dropped, and we hold our level until it reports again.
   private static readonly TimeSpan SettleWindow = TimeSpan.FromSeconds(1);
 
   /// <summary>AUD-117: no mute is repeated once this many are in the echo memory.</summary>
@@ -428,8 +430,11 @@ public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
   {
     public T Value { get; } = value;
 
-    /// <summary>What our baseline said the speaker held before this command. Set for levels only.</summary>
-    public T? Before { get; init; }
+    /// <summary>
+    /// What our baseline said the speaker held before this command. Set for levels only, and to NaN, which matches
+    /// nothing, once the speaker reports a level of its own.
+    /// </summary>
+    public T? Before { get; set; }
     public long Stamp { get; set; } = stamp;
     public bool InFlight { get; set; } = true;
   }
@@ -3777,7 +3782,8 @@ public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
     // near one of our recent pushes, or within the range the freshest of them span, by a tolerance
     // of 0.01 or just over half the speaker's volume step (F3, M2: a device rounds our level to
     // its own step; see IsRecentVolumePush for what that does and does not cover).
-    // The baseline follows the device. Anything else is compared with the baseline as before.
+    // The baseline follows the device. Anything else is compared with the baseline, except the
+    // level before a recent push (AUD-118, below).
     var volumeEcho = IsRecentVolumePush(deviceVolume);
 
     // AUD-117. Both read once, so one report is judged by one answer: other threads change them.
@@ -3832,10 +3838,11 @@ public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
 
     var volumeChanged = !volumeEcho && Math.Abs(deviceVolume - _lastSetVolume) > 0.01f;
 
-    // AUD-118. The level the speaker had before a change of ours that is still settling: an old state, not a change made
-    // on the speaker. The owner's Google Home Mini sent one 22 ms after the console's first change (box log
-    // 2026-12-29), and the console copied it. Its mute is as old as its level, so neither is copied and the baseline
-    // keeps what we asked for. A mute that crosses ours is still handled below.
+    // AUD-118. The level the speaker had before a change of ours that is still settling. The owner's Google Home Mini
+    // sent one 22 ms after the console's first change (box log 2026-12-29), and the console copied it. A speaker set
+    // back to that level looks the same here, so it is taken as old either way (cost: see SettleWindow). Its mute is as
+    // old as its level, so neither is copied and the baseline keeps what we asked for. A mute that crosses ours is
+    // still handled below.
     if (volumeChanged && IsLevelBeforeRecentPush(deviceVolume))
     {
       ConsoleLogger.LogInformation(
@@ -3974,6 +3981,9 @@ public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
 
     if (volumeChanged)
     {
+      // AUD-118: the speaker has moved on from the level before our change, so a return to it is a change of its own.
+      ForgetLevelsBeforePushes();
+
       // AUD-80: a level set on the speaker (buttons, Google Home) is the level to come
       // back to. Keyed by ConnectedDevice, which a handler left attached to a torn-down
       // client can misattribute (C-126 in the AUD-5 plan) — bounded, as that note says.
@@ -5720,7 +5730,8 @@ public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
   /// span a range wide enough to absorb a genuine speaker change for up to 35 s.</para>
   /// <para>What it gives up: a genuine change made on the speaker within the window that lands
   /// inside the fresh range, or within the tolerance of a retained push, is absorbed, not
-  /// reported. Anything else is reported as before (AUD-5).</para>
+  /// reported. Anything else is reported (AUD-5), except the level before a recent push
+  /// (AUD-118, <see cref="IsLevelBeforeRecentPush"/>).</para>
   /// </remarks>
   private bool IsRecentVolumePush(float level)
   {
@@ -5815,6 +5826,15 @@ public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
       return _recentVolumePushes.Exists(p =>
         Math.Abs(level - p.Before) <= MinEchoLevelTolerance
         && _timeProvider.GetElapsedTime(p.Stamp) < (p.InFlight ? EchoWindow : SettleWindow));
+    }
+  }
+
+  /// <summary>AUD-118: stops <see cref="IsLevelBeforeRecentPush"/> matching any level recorded so far.</summary>
+  private void ForgetLevelsBeforePushes()
+  {
+    lock (_echoLock)
+    {
+      _recentVolumePushes.ForEach(p => p.Before = float.NaN);
     }
   }
 

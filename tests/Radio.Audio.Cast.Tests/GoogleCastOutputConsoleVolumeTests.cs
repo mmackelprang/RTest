@@ -1561,6 +1561,61 @@ public class GoogleCastOutputConsoleVolumeTests
     Assert.Equal((float)level, h.Output.KnownSpeakerLevel, 3);
   }
 
+  [Fact]
+  public async Task TheSpeakerTurnedAwayAndBackToItsOldLevel_IsReportedBothTimes()
+  {
+    await using var h = NewHarness();
+    await h.ConnectAsync(reportedLevel: 0.36f);
+    var target = h.Target();
+
+    await h.Output.SetDeviceVolumeFromConsoleAsync(0.31f, target.Generation);
+    h.RaiseStatus(0.45);
+    h.RaiseStatus(0.36);
+
+    Assert.Equal(2, h.External.Count);
+    Assert.Equal(0.36f, h.Output.KnownSpeakerLevel, 3);
+  }
+
+  [Fact]
+  public async Task TheSpeakersOldLevel_WhenOurChangeIsNeverAnswered_IsReportedAfterThreeSeconds()
+  {
+    await using var h = NewHarness();
+    await h.ConnectAsync(reportedLevel: 0.36f);
+    var target = h.Target();
+    h.ClearCommands();
+    h.VolumeGate = CastConsoleTestHarness.NewTcs();
+
+    var burst = h.Output.SetDeviceVolumeFromConsoleAsync(0.31f, target.Generation);
+    await h.VolumeSendEntered.Task;
+    h.Time.Advance(TimeSpan.FromSeconds(3.1));
+    h.RaiseStatus(0.36);
+
+    Assert.Equal(0.36f, Assert.Single(h.External).Volume, 3);
+    h.VolumeGate.SetResult();
+    await burst;
+  }
+
+  [Fact]
+  public async Task TheSpeakersOldLevelAndMute_AfterOurLevelAndMute_CopiesNeither_AndMutesAgain()
+  {
+    await using var h = NewHarness();
+    await h.ConnectAsync(reportedLevel: 0.36f);
+    var consoleMuted = false;
+    h.Output.AttachConsoleFollower(() => consoleMuted, NullLogger.Instance);
+    var target = h.Target();
+
+    await h.Output.SetDeviceVolumeFromConsoleAsync(0.31f, target.Generation);
+    consoleMuted = true;
+    Assert.True(await h.Output.SetDeviceMuteFromConsoleAsync(true, target.Generation));
+    h.ClearCommands();
+    h.RaiseStatus(0.36, muted: false);
+    await h.MuteSendEntered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+    Assert.Empty(h.External);
+    Assert.Equal(0.31f, h.Output.KnownSpeakerLevel, 3);
+    Assert.Equal(new[] { true }, h.MuteSends());
+  }
+
   // A speaker that keeps answering "unmuted" must not be sent mutes without end.
   [Fact]
   public async Task ASpeakerThatNeverConfirmsAMute_IsSentAFewOnly()
