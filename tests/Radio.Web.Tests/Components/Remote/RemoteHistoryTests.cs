@@ -11,6 +11,7 @@ using Radio.Web.Models;
 using Radio.Web.Services.Hub;
 using Radio.Web.Services.Remote;
 using Radio.Web.Tests.Services.Remote;
+using Radio.Web.Tests.TestHelpers;
 
 namespace Radio.Web.Tests.Components.Remote;
 
@@ -142,6 +143,19 @@ public class RemoteHistoryTests : TestContext
 
     page.WaitForAssertion(() => page.Markup.Should().Contain("Sign in to Spotify on the console first."));
     page.Markup.Should().NotContain("href=\"/spotify\"");
+  }
+
+  [Fact]
+  public async Task WhileTheConsoleSleeps_TheButtonsAreOff_AndComeBackWhenItWakes()
+  {
+    var page = History();
+    page.WaitForAssertion(() => page.FindAll(".rm-history:not([disabled]) .sp-song-radio").Should().ContainSingle());
+
+    await HubEventFire.FireAsync(_rig.Hub, "SleepStateChanged", true);
+    page.WaitForAssertion(() => page.FindAll(".rm-history[disabled] .sp-song-radio").Should().ContainSingle());
+
+    await HubEventFire.FireAsync(_rig.Hub, "SleepStateChanged", false);
+    page.WaitForAssertion(() => page.FindAll(".rm-history:not([disabled]) .sp-song-radio").Should().ContainSingle());
   }
 
   [Fact]

@@ -112,9 +112,10 @@
     Show(_songs.Concat(page.Items));
   }
 
-  // A new song is added to the top while the tab is open.
+  // The buttons follow the console, and a new song is added to the top while the tab is open.
   private void OnConsoleChanged()
   {
+    _ = InvokeAsync(StateHasChanged);
     if (Console.NowPlaying?.Title is { } title && title != _playing)
     {
       _playing = title;

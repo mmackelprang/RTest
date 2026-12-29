@@ -1,5 +1,5 @@
 @using Radio.Web.Services.Remote
-@inject RemoteConsole Console
+@inherits RemoteButtons
 
 @* Play and Shuffle, at the top of an album or a playlist. *@
 <div class="rm-pair rm-start">
@@ -16,6 +16,4 @@
 
   [Parameter] public bool CanShuffle { get; set; } = true;
   [Parameter] public string ShuffleText { get; set; } = "Shuffle";
-
-  private bool Off => !Console.CanControl || Console.IsBusy;
 }

@@ -84,6 +84,31 @@ public sealed class FileListPlayerTests : IDisposable
     Assert.EndsWith(expected, _source.CurrentFile);
   }
 
+  /// <summary>Two phones at once: were their steps mixed, one's song number would be used in the other's list.</summary>
+  [Fact]
+  public async Task ASecondRequest_WaitsForTheFirst()
+  {
+    string[] first = [Song("1.mp3"), Song("2.mp3"), Song("3.mp3")];
+    string[] second = [Song("4.mp3")];
+    var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    var release = new TaskCompletionSource<IAudioSource?>(TaskCreationOptions.RunContinuationsAsynchronously);
+    _manager
+      .SetupSequence(m => m.GetOrCreateSourceAsync(AudioSourceType.FilePlayer, true, It.IsAny<CancellationToken>()))
+      .Returns(() => { reached.SetResult(); return release.Task; })
+      .ReturnsAsync(_source);
+
+    Task<FileListPlayResult> one = _player.PlayAsync(first, 2, shuffle: false);
+    await reached.Task;
+    Task<FileListPlayResult> two = _player.PlayAsync(second, 0, shuffle: false);
+
+    // Slowness can only hide the fault here, not cause a failure.
+    Assert.NotSame(two, await Task.WhenAny(two, Task.Delay(500)));
+
+    release.SetResult(_source);
+    await Task.WhenAll(one, two);
+    Assert.Equal(second, await QueueAsync());
+  }
+
   [Fact]
   public async Task Play_TurnsShuffleOff_AndShuffle_TurnsItOn()
   {

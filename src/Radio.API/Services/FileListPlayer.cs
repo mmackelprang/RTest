@@ -34,6 +34,9 @@ public sealed class FileListPlayer : IFileListPlayer
   private readonly IOptionsMonitor<FilePlayerOptions> _options;
   private readonly ILogger<FileListPlayer> _logger;
 
+  // One list at a time: with two mixed, one's song number would be used in the other's list.
+  private readonly SemaphoreSlim _starting = new(1, 1);
+
   public FileListPlayer(IAudioManager audioManager, IOptionsMonitor<FilePlayerOptions> options, ILogger<FileListPlayer> logger)
   {
     _audioManager = audioManager;
@@ -74,6 +77,23 @@ public sealed class FileListPlayer : IFileListPlayer
       return new FileListPlayResult(0, missing);
     }
 
+    await _starting.WaitAsync(ct);
+    try
+    {
+      await StartAsync(playable, shuffle ? 0 : start, shuffle);
+    }
+    finally
+    {
+      _starting.Release();
+    }
+
+    _logger.LogInformation("Playing {Count} files from number {Start}, shuffle {Shuffle}, {Missing} missing",
+      playable.Count, shuffle ? 1 : start + 1, shuffle, missing);
+    return new FileListPlayResult(playable.Count, missing);
+  }
+
+  private async Task StartAsync(List<string> playable, int start, bool shuffle)
+  {
     if (await _audioManager.GetOrCreateSourceAsync(AudioSourceType.FilePlayer, switchToSource: true, CancellationToken.None)
       is not FilePlayerAudioSource filePlayer)
     {
@@ -83,7 +103,7 @@ public sealed class FileListPlayer : IFileListPlayer
     // Shuffle first: LoadPlaylistAsync orders the queue by the setting it finds.
     await filePlayer.SetShuffleAsync(shuffle);
     await filePlayer.LoadPlaylistAsync(playable);
-    if (start > 0 && !shuffle)
+    if (start > 0)
     {
       await filePlayer.JumpToFullPlaylistIndexAsync(start);
     }
@@ -91,9 +111,5 @@ public sealed class FileListPlayer : IFileListPlayer
     {
       await filePlayer.PlayAsync();
     }
-
-    _logger.LogInformation("Playing {Count} files from number {Start}, shuffle {Shuffle}, {Missing} missing",
-      playable.Count, shuffle ? 1 : start + 1, shuffle, missing);
-    return new FileListPlayResult(playable.Count, missing);
   }
 }

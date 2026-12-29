@@ -222,8 +222,13 @@ public sealed class RemoteConsole : IAsyncDisposable
   {
     if (await _audio.GetPlaybackStateAsync(_life.Token) is { } playback)
     {
+      // While a song plays this comes twice a second for the position alone, which no screen here shows.
+      var isNews = Playback is null || Playback with { Position = null } != playback with { Position = null };
       Playback = playback;
-      Changed?.Invoke();
+      if (isNews)
+      {
+        Changed?.Invoke();
+      }
     }
   }
 

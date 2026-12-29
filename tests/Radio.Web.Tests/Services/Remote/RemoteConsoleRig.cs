@@ -55,9 +55,9 @@ internal sealed class RemoteConsoleRig
 
   public HttpClient Client() => new(Api, disposeHandler: false) { BaseAddress = new Uri(HermeticTestRig.ApiBaseUrl) };
 
-  public void State(bool isPlaying = true, float volume = 0.4f, bool muted = false, bool canNext = true, bool canPrevious = true)
+  public void State(bool isPlaying = true, float volume = 0.4f, bool muted = false, bool canNext = true, bool canPrevious = true, string? position = null)
   {
-    var state = JsonSerializer.Serialize(new PlaybackStateDto(isPlaying, !isPlaying, volume, muted, 0, null, null,
+    var state = JsonSerializer.Serialize(new PlaybackStateDto(isPlaying, !isPlaying, volume, muted, 0, position, null,
       true, true, true, false, canNext, canPrevious, true, true, true, true, false, "Off"));
     Api.Route(HttpMethod.Get, "/api/audio", HttpStatusCode.OK, state);
     Api.Route(HttpMethod.Post, "/api/audio", HttpStatusCode.OK, state);

@@ -1,5 +1,5 @@
 @using Radio.Web.Services.Remote
-@inject RemoteConsole Console
+@inherits RemoteButtons
 @inject AudioApiService Audio
 
 @* Previous, play/pause and next, as far as the input has them. *@
@@ -21,8 +21,6 @@
 }
 
 @code {
-  private bool Off => !Console.CanControl || Console.IsBusy;
-
   private Task Previous() => Console.RunAsync(async ct => await Audio.PreviousAsync(ct) is not null, "Couldn't go back.");
 
   private Task Next() => Console.RunAsync(async ct => await Audio.NextAsync(ct) is not null, "Couldn't skip.");

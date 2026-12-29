@@ -76,6 +76,24 @@ public class RemotePlayingTests : TestContext
   }
 
   [Fact]
+  public async Task TheButtons_FollowTheConsole_AfterTheyAreShown()
+  {
+    _rig.State(canNext: false, canPrevious: false);
+    var tab = await PlayingAsync(new() { SourceType = "Bluetooth", Title = "Gold" });
+    Labels(tab).Should().Equal("Pause");
+
+    _rig.State(isPlaying: false);
+    await _rig.Console.RefreshAsync();
+
+    tab.WaitForAssertion(() => Labels(tab).Should().Equal("Previous", "Play", "Next"));
+
+    _rig.Silent();
+    await _rig.Console.RefreshAsync();
+
+    tab.WaitForAssertion(() => tab.FindAll(".rm-transport button").Should().OnlyContain(b => b.HasAttribute("disabled")));
+  }
+
+  [Fact]
   public async Task Vinyl_ShowsTheWordVinyl_AndNoTransport()
   {
     var tab = await PlayingAsync(new() { SourceType = "Vinyl", Title = "No Track", Artist = "--" });

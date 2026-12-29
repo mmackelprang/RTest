@@ -69,6 +69,24 @@ public class RemoteConsoleTests
     changes.Should().Be(2);
   }
 
+  /// <summary>The API announces the position twice a second while a song plays, and the phone doesn't show it.</summary>
+  [Fact]
+  public async Task ASongMovingOn_RedrawsNothing_ButAPauseDoes()
+  {
+    await _rig.Console.StartAsync();
+    var changes = 0;
+    _rig.Console.Changed += () => changes++;
+
+    _rig.State(position: "00:00:01");
+    await HubEventFire.FireAsync(_rig.Hub, "PlaybackStateChanged");
+    changes.Should().Be(0);
+
+    _rig.State(isPlaying: false, position: "00:00:02");
+    await HubEventFire.FireAsync(_rig.Hub, "PlaybackStateChanged");
+    changes.Should().Be(1);
+    _rig.Console.Playback!.IsPlaying.Should().BeFalse();
+  }
+
   [Fact]
   public async Task SecondActionWhileOneRuns_IsIgnored()
   {

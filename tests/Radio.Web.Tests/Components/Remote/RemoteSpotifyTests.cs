@@ -8,6 +8,7 @@ using Radio.Web.Components.Pages;
 using Radio.Web.Components.Shared.Spotify;
 using Radio.Web.Models;
 using Radio.Web.Tests.Services.Remote;
+using Radio.Web.Tests.TestHelpers;
 
 namespace Radio.Web.Tests.Components.Remote;
 
@@ -154,6 +155,19 @@ public class RemoteSpotifyTests : TestContext
 
     page.WaitForAssertion(() => Said().Should().ContainSingle());
     Played().Should().Be(new SpotifyPlayRequest("spotify:track:1", List: "LikedSongs", Shuffle: true));
+  }
+
+  [Fact]
+  public async Task PlayAndShuffle_AreOff_WhileTheConsoleSleeps()
+  {
+    List(SpotifyList.LikedSongs, null, Song("1", "Gold"));
+    var page = Spotify();
+    Tile(page, "Liked songs").Click();
+    page.WaitForAssertion(() => Start(page, "Play").HasAttribute("disabled").Should().BeFalse());
+
+    await HubEventFire.FireAsync(_rig.Hub, "SleepStateChanged", true);
+
+    page.WaitForAssertion(() => Start(page, "Play").HasAttribute("disabled").Should().BeTrue());
   }
 
   [Fact]
