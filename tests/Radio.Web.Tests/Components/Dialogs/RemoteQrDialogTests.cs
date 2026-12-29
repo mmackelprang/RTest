@@ -32,7 +32,12 @@ public class RemoteQrDialogTests : TestContext
     Assert.Contains(Address, cut.Find(".remote-qr-address").TextContent);
     var svg = cut.Find("svg.remote-qr-code");
     Assert.Equal("img", svg.GetAttribute("role"));
-    Assert.NotEmpty(cut.Find("svg.remote-qr-code path").GetAttribute("d")!);
+
+    using var generator = new QRCoder.QRCodeGenerator();
+    using var code = generator.CreateQrCode(Address, QRCoder.QRCodeGenerator.ECCLevel.M);
+    var expected = code.ModuleMatrix.SelectMany((row, y) =>
+      Enumerable.Range(0, row.Count).Where(x => row[x]).Select(x => $"M{x} {y}h1v1h-1z"));
+    Assert.Equal(string.Concat(expected), cut.Find("svg.remote-qr-code path").GetAttribute("d"));
   }
 
   [Fact]
@@ -41,11 +46,11 @@ public class RemoteQrDialogTests : TestContext
     var cut = Render(null);
 
     Assert.Empty(cut.FindAll("svg"));
-    Assert.Contains("isn't on a network", cut.Markup);
+    Assert.Contains("can't find its network address", cut.Markup);
   }
 
   [Fact]
-  public void ClosesItselfAfterThirtySeconds_AndNotBefore()
+  public async Task ClosesItselfAfterThirtySeconds_AndNotBefore()
   {
     var closed = 0;
     Dialogs.OnClose += _ => closed++;
@@ -54,7 +59,7 @@ public class RemoteQrDialogTests : TestContext
     var cut = Render();
 
     _time.Advance(TimeSpan.FromMilliseconds(29_999));
-    cut.InvokeAsync(() => { });
+    await cut.InvokeAsync(() => { });
     Assert.Equal(0, closed);
 
     _time.Advance(TimeSpan.FromMilliseconds(1));

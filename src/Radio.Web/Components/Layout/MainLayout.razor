@@ -1332,14 +1332,38 @@
     });
   }
 
-  private Task ShowRemoteQrAsync() =>
-    DialogService.OpenAsync<Radio.Web.Components.Dialogs.RemoteQrDialog>("Control from your phone",
-      new Dictionary<string, object?>
+  private bool _isRemoteQrOpen;
+
+  private async Task ShowRemoteQrAsync()
+  {
+    // The code's own timer closes the dialog on top, so a quick second tap must not stack another one.
+    if (_isRemoteQrOpen)
+    {
+      return;
+    }
+
+    _isRemoteQrOpen = true;
+    try
+    {
+      string? address = null;
+      try
       {
-        [nameof(Radio.Web.Components.Dialogs.RemoteQrDialog.Address)] =
-          Radio.Web.Services.Remote.RemoteAddress.Find(NavigationManager.BaseUri)
-      }!,
-      new DialogOptions { ShowClose = true, Width = "440px", CloseDialogOnOverlayClick = true, CssClass = "remote-qr-dialog" });
+        address = Radio.Web.Services.Remote.RemoteAddress.Find(NavigationManager.BaseUri);
+      }
+      catch (Exception ex)
+      {
+        Logger.LogWarning(ex, "Could not read the console's network address for the phone remote's QR code");
+      }
+
+      await DialogService.OpenAsync<Radio.Web.Components.Dialogs.RemoteQrDialog>("Control from your phone",
+        new Dictionary<string, object?> { [nameof(Radio.Web.Components.Dialogs.RemoteQrDialog.Address)] = address }!,
+        new DialogOptions { ShowClose = true, Width = "440px", CloseDialogOnOverlayClick = true, CssClass = "remote-qr-dialog" });
+    }
+    finally
+    {
+      _isRemoteQrOpen = false;
+    }
+  }
 
   private async Task HandleSleepButtonAsync()
   {

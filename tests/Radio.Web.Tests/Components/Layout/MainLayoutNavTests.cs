@@ -153,8 +153,8 @@ public class MainLayoutNavTests : TestContext
   public void RcPill_OpensTheRemoteQrDialog_ThatATapOutsideCloses()
   {
     var cut = RenderLayout();
-    var opened = new List<(Type Component, DialogOptions Options)>();
-    Services.GetRequiredService<DialogService>().OnOpen += (_, type, _, options) => opened.Add((type, options));
+    var opened = new List<(Type Component, Dictionary<string, object> Parameters, DialogOptions Options)>();
+    Services.GetRequiredService<DialogService>().OnOpen += (_, type, parameters, options) => opened.Add((type, parameters, options));
 
     var pill = cut.Find("button[aria-label='Show a code to control the console from a phone']");
     Assert.Equal("RC", pill.QuerySelector(".nav-pill-label")!.TextContent.Trim());
@@ -166,6 +166,30 @@ public class MainLayoutNavTests : TestContext
     Assert.True(dialog.Options.CloseDialogOnOverlayClick);
     // design-system.css lifts this class above the top bar.
     Assert.Equal("remote-qr-dialog", dialog.Options.CssClass);
+    var baseUri = Services.GetRequiredService<NavigationManager>().BaseUri;
+    Assert.Equal(Radio.Web.Services.Remote.RemoteAddress.Find(baseUri), dialog.Parameters["Address"]);
+  }
+
+  /// <summary>
+  /// The 30 s timer closes the dialog on top. A second code over the first would be the one it closes, and the
+  /// first would then stay up.
+  /// </summary>
+  [Fact]
+  public async Task RcPill_PressedTwice_OpensOneCode_AndOpensAgainOnceClosed()
+  {
+    var cut = RenderLayout();
+    var dialogs = Services.GetRequiredService<DialogService>();
+    var opened = 0;
+    dialogs.OnOpen += (_, _, _, _) => opened++;
+    const string Pill = "button[aria-label='Show a code to control the console from a phone']";
+
+    cut.Find(Pill).Click();
+    cut.Find(Pill).Click();
+    Assert.Equal(1, opened);
+
+    await cut.InvokeAsync(() => dialogs.Close());
+    cut.Find(Pill).Click();
+    Assert.Equal(2, opened);
   }
 
   private sealed class StubOptionsMonitor<T> : IOptionsMonitor<T>
