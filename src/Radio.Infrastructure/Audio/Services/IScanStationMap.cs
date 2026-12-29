@@ -30,6 +30,15 @@ public interface IScanStationMap
   ScanStationList? GetScanStations(string band, long frequencyHz, out string? whyNot);
 
   /// <summary>
+  /// The stations found on <paramref name="band"/>, however old its map: for one jump to the next station,
+  /// which stays where it lands. Null for the other reasons <see cref="GetScanStations"/> gives.
+  /// </summary>
+  /// <param name="band">Band code, e.g. <c>"FM"</c>.</param>
+  /// <param name="frequencyHz">The radio's frequency, in Hz.</param>
+  /// <param name="whyNot">When the result is null, why; otherwise null.</param>
+  ScanStationList? GetFoundStations(string band, long frequencyHz, out string? whyNot);
+
+  /// <summary>
   /// Records a station a live seek stopped on as seek-observed on <paramref name="band"/>'s map.
   /// Ignored for a band that is not mappable. Never changes the band's swept channels or the time
   /// of its sweep.

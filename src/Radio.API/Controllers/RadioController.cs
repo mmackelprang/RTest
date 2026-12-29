@@ -23,6 +23,7 @@ public class RadioController : ControllerBase
   private readonly IRadioPresetService _presetService;
   private readonly IRadioFactory _radioFactory;
   private readonly IRadioBandMemory _bandMemory;
+  private readonly IScanStationMap? _stations;
 
   /// <summary>
   /// Initializes a new instance of the RadioController.
@@ -32,13 +33,15 @@ public class RadioController : ControllerBase
     IAudioEngine audioEngine,
     IRadioPresetService presetService,
     IRadioFactory radioFactory,
-    IRadioBandMemory bandMemory)
+    IRadioBandMemory bandMemory,
+    IScanStationMap? stations = null)
   {
     _logger = logger;
     _audioEngine = audioEngine;
     _presetService = presetService;
     _radioFactory = radioFactory;
     _bandMemory = bandMemory;
+    _stations = stations;
   }
 
   /// <summary>
@@ -861,6 +864,64 @@ public class RadioController : ControllerBase
     {
       _logger.LogError(ex, "Error loading radio preset {Id}", id);
       return StatusCode(500, new { error = "Failed to load radio preset" });
+    }
+  }
+
+  /// <summary>
+  /// Jumps once to the nearest found station up or down the band, going round at the ends, and stays there.
+  /// Unlike a scan it does not move on, and it uses the band's map however old it is.
+  /// </summary>
+  /// <param name="direction"><c>up</c> or <c>down</c>.</param>
+  /// <returns>The updated radio state.</returns>
+  /// <response code="200">Returns the updated radio state.</response>
+  /// <response code="400">If the radio is not the active source, or the direction is neither.</response>
+  /// <response code="409">If no other station has been found on this band yet.</response>
+  [HttpPost("station/{direction}")]
+  [ProducesResponseType(typeof(RadioStateDto), StatusCodes.Status200OK)]
+  [ProducesResponseType(StatusCodes.Status400BadRequest)]
+  [ProducesResponseType(StatusCodes.Status409Conflict)]
+  public async Task<ActionResult<RadioStateDto>> JumpStation(string direction)
+  {
+    if (direction is not ("up" or "down"))
+    {
+      return BadRequest(new { error = "The direction is up or down" });
+    }
+
+    try
+    {
+      var radioSource = GetActiveRadioSource();
+      if (radioSource == null)
+      {
+        return BadRequest(new { error = "Radio is not the active source" });
+      }
+
+      // Before the frequency is read: a scan would go on changing it.
+      if (radioSource.IsScanning)
+      {
+        await radioSource.StopScanAsync();
+      }
+
+      long current = radioSource.CurrentFrequency.Hertz;
+      string? whyNot = null;
+      var found = _stations?.GetFoundStations(radioSource.CurrentBand.ToString(), current, out whyNot);
+      if (found == null
+        || RTLSDRCore.StationListScan.Next(found.StationsHz, current, direction == "up", found.MinGapHz) is not { } next)
+      {
+        _logger.LogDebug("No station to jump to from {Hz} Hz: {Reason}", current, whyNot);
+        return Conflict(new { error = "No stations found on this band yet" });
+      }
+
+      await RadioBandSwitch.TuneAsync(radioSource, radioSource.CurrentBand, new Frequency(next), _logger);
+      return Ok(radioSource.MapToRadioStateDto());
+    }
+    catch (TunerRefusedException ex)
+    {
+      return TunerRefused(ex);
+    }
+    catch (Exception ex)
+    {
+      _logger.LogError(ex, "Error jumping to the next station");
+      return StatusCode(500, new { error = "Failed to jump to the next station" });
     }
   }
 

@@ -206,6 +206,41 @@ public sealed class BandMapServiceScanTests : IDisposable
     Assert.Equal(hz, Assert.Single(service.GetSeekStations(band)).FrequencyHz);
   }
 
+  [Fact]
+  public void AMapThreeDaysOld_IsStillAListOfFoundStations_ButNotForScan()
+  {
+    // The phone's "next station" takes the list however old it is: one jump can't get lost as a tour can.
+    SeedFmMap(TimeSpan.FromDays(3), FmStations);
+    BandMapService service = CreateService();
+
+    Assert.Null(service.GetScanStations("FM", 92_300_000, out string? scanWhyNot));
+    Assert.Equal(BandMapService.ScanReasonStale, scanWhyNot);
+
+    Assert.Equal(FmStations, service.GetFoundStations("FM", 92_300_000, out string? whyNot)!.StationsHz);
+    Assert.Null(whyNot);
+    Assert.Equal(FmStations, service.GetFoundStationsHz("FM"));
+  }
+
+  [Fact]
+  public void FoundStations_DoNotDependOnScanBeingTurnedOffForMaps()
+  {
+    _options.ScanMapMaxAgeMinutes = 0;
+    SeedFmMap(TimeSpan.Zero, FmStations);
+
+    Assert.NotNull(CreateService().GetFoundStations("FM", 92_300_000, out _));
+  }
+
+  [Fact]
+  public void WithNoMap_ThereAreNoFoundStations()
+  {
+    BandMapService service = CreateService();
+
+    Assert.Null(service.GetFoundStations("FM", 92_300_000, out string? whyNot));
+    Assert.Equal(BandMapService.ScanReasonNoMap, whyNot);
+    Assert.Empty(service.GetFoundStationsHz("FM"));
+    Assert.Empty(service.GetFoundStationsHz("nonsense"));
+  }
+
   /// <summary>Stores an FM map swept <paramref name="age"/> ago with <paramref name="stations"/> at -30 dB.</summary>
   private void SeedFmMap(TimeSpan age, params long[] stations)
   {

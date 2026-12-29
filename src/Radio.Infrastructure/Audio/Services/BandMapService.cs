@@ -309,21 +309,46 @@ public sealed class BandMapService : IHostedService, IDisposable, IScanStationMa
       return null;
     }
 
+    return FindStations(band, frequencyHz, TimeSpan.FromMinutes(maxAgeMinutes), out whyNot);
+  }
+
+  /// <inheritdoc/>
+  public ScanStationList? GetFoundStations(string band, long frequencyHz, out string? whyNot) =>
+    FindStations(band, frequencyHz, null, out whyNot);
+
+  /// <summary>
+  /// Every station found on a band, ascending: the list <see cref="GetFoundStations"/> jumps in, for a screen
+  /// to tell whether there is one. Empty for a band with no map.
+  /// </summary>
+  public IReadOnlyList<long> GetFoundStationsHz(string band)
+  {
+    if (!BandSweepPlans.TryParseBandCode(band, out BandType bandType) || UnavailableReason(bandType) != null)
+    {
+      return Array.Empty<long>();
+    }
+
+    var (map, seek) = Stored(bandType);
+    return map == null || map.Channels.Count == 0 ? Array.Empty<long>() : ListStations(map, seek, BandSweepPlans.For(bandType, null)).Stations;
+  }
+
+  private (BandMap? Map, IReadOnlyList<BandMapSeekStation> Seek) Stored(BandType bandType)
+  {
+    string code = BandSweepPlans.BandCode(bandType);
+    lock (_lock)
+    {
+      return (_maps.GetValueOrDefault(code), _seekStations.GetValueOrDefault(code) ?? Array.Empty<BandMapSeekStation>());
+    }
+  }
+
+  private ScanStationList? FindStations(string band, long frequencyHz, TimeSpan? maxAge, out string? whyNot)
+  {
     if (!BandSweepPlans.TryParseBandCode(band, out BandType bandType) || UnavailableReason(bandType) != null)
     {
       whyNot = ScanReasonNotMappable;
       return null;
     }
 
-    string code = BandSweepPlans.BandCode(bandType);
-    BandMap? map;
-    IReadOnlyList<BandMapSeekStation> seek;
-    lock (_lock)
-    {
-      map = _maps.GetValueOrDefault(code);
-      seek = _seekStations.GetValueOrDefault(code) ?? Array.Empty<BandMapSeekStation>();
-    }
-
+    var (map, seek) = Stored(bandType);
     if (map == null || map.Channels.Count == 0)
     {
       whyNot = ScanReasonNoMap;
@@ -331,22 +356,36 @@ public sealed class BandMapService : IHostedService, IDisposable, IScanStationMa
     }
 
     // A map from the future (the clock went back) counts as fresh.
-    if (_time.GetUtcNow() - map.ScannedAtUtc > TimeSpan.FromMinutes(maxAgeMinutes))
+    if (maxAge != null && _time.GetUtcNow() - map.ScannedAtUtc > maxAge)
     {
       whyNot = ScanReasonStale;
       return null;
     }
 
-    BandSweepPlan? plan = BandSweepPlans.For(bandType, frequencyHz);
-    bool storedRange = map.RangeMinHz > 0 && map.RangeMaxHz > map.RangeMinHz;
-    long rangeMin = storedRange ? map.RangeMinHz : plan?.DisplayMinHz ?? 0;
-    long rangeMax = storedRange ? map.RangeMaxHz : plan?.DisplayMaxHz ?? 0;
+    var (stations, spacing, rangeMin, rangeMax) = ListStations(map, seek, BandSweepPlans.For(bandType, frequencyHz));
     if (frequencyHz < rangeMin || frequencyHz > rangeMax)
     {
       whyNot = ScanReasonOutsideMap;
       return null;
     }
 
+    long minGap = spacing / 2;
+    if (RTLSDRCore.StationListScan.Next(stations, frequencyHz, ascending: true, minGap) == null)
+    {
+      whyNot = ScanReasonNoOtherStation;
+      return null;
+    }
+
+    whyNot = null;
+    return new ScanStationList(stations, minGap, map.ScannedAtUtc);
+  }
+
+  private static (List<long> Stations, long Spacing, long RangeMin, long RangeMax) ListStations(
+    BandMap map, IReadOnlyList<BandMapSeekStation> seek, BandSweepPlan? plan)
+  {
+    bool storedRange = map.RangeMinHz > 0 && map.RangeMaxHz > map.RangeMinHz;
+    long rangeMin = storedRange ? map.RangeMinHz : plan?.DisplayMinHz ?? 0;
+    long rangeMax = storedRange ? map.RangeMaxHz : plan?.DisplayMaxHz ?? 0;
     long spacing = map.ChannelSpacingHz > 0 ? map.ChannelSpacingHz : plan?.ChannelSpacingHz ?? 0;
     List<long> stations = new(BandMapStations.Peaks(map.Channels));
     foreach (BandMapSeekStation s in seek.OrderByDescending(s => s.SeekStrength))
@@ -360,15 +399,7 @@ public sealed class BandMapService : IHostedService, IDisposable, IScanStationMa
     }
 
     stations.Sort();
-    long minGap = spacing / 2;
-    if (RTLSDRCore.StationListScan.Next(stations, frequencyHz, ascending: true, minGap) == null)
-    {
-      whyNot = ScanReasonNoOtherStation;
-      return null;
-    }
-
-    whyNot = null;
-    return new ScanStationList(stations, minGap, map.ScannedAtUtc);
+    return (stations, spacing, rangeMin, rangeMax);
   }
 
   /// <inheritdoc/>

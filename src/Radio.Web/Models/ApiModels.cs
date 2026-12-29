@@ -473,6 +473,9 @@ public sealed record BandMapResponseDto
   /// </summary>
   public IReadOnlyList<BandMapSeekStationDto> SeekStations { get; init; } = Array.Empty<BandMapSeekStationDto>();
 
+  /// <summary>Every station found on the band, ascending, in Hz: what the phone's previous and next station jump between.</summary>
+  public IReadOnlyList<long> FoundStationsHz { get; init; } = Array.Empty<long>();
+
   /// <summary>Sweep status, including the last outcome. Not filtered by band: see <see cref="BandSweepStatusDto.Band"/>.</summary>
   public BandSweepStatusDto Sweep { get; init; } = new();
 }
