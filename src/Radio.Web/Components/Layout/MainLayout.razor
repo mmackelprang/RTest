@@ -156,11 +156,17 @@
       <!-- Nav pills (right-aligned) -->
       <div class="topbar-nav">
         @* Dev-tray triple-tap target (handoff §P2·2, PR 6). An invisible, pill-sized slot directly left
-           of Home. It used to be a 48×48 zone in the viewport's top-right corner, which a finger cannot
+           of RC. It used to be a 48×48 zone in the viewport's top-right corner, which a finger cannot
            reach on the kiosk panel — only a mouse could open the tray. Here it is a full nav-row-height
-           target, and a near miss lands on Home (harmless) rather than on Sleep. dev-gesture.js finds it
+           target, and a near miss lands on RC (it opens a code that a tap closes) rather than on Sleep. dev-gesture.js finds it
            by the data-dev-gesture attribute. *@
         <div class="dev-gesture-hit" data-dev-gesture aria-hidden="true"></div>
+        @* UI-41: a QR code that opens the phone remote. *@
+        <button type="button" class="nav-pill" @onclick="ShowRemoteQrAsync"
+                title="Phone remote" aria-label="Show a code to control the console from a phone">
+          <RadzenIcon Icon="settings_remote" />
+          <span class="nav-pill-label">RC</span>
+        </button>
         <a href="/" class="nav-pill @(IsCurrentPage("/") ? "nav-active" : "")" title="Home" aria-label="Home">
           <RadzenIcon Icon="home" />
           <span class="nav-pill-label">Home</span>
@@ -238,12 +244,6 @@
             </span>
           }
         </a>
-        @* UI-41: a QR code that opens the phone remote. *@
-        <button type="button" class="nav-pill" @onclick="ShowRemoteQrAsync"
-                title="Phone remote" aria-label="Show a code to control the console from a phone">
-          <RadzenIcon Icon="settings_remote" />
-          <span class="nav-pill-label">RC</span>
-        </button>
         @* The distortion-marker pill was DEBUG-gated in PR 2 and is now hosted
            inside the DevTray (PR 6 / §P2·2). Topbar stays clean — production
            and dev chrome are identical until the 3-tap gesture activates. *@
@@ -289,7 +289,7 @@
   </div>
 
   @* Dev tray (handoff §P2·2, PR 6).
-       - .dev-gesture-hit is an invisible slot left of the Home pill in .topbar-nav.
+       - .dev-gesture-hit is an invisible slot left of the RC pill in .topbar-nav.
          dev-gesture.js counts taps on it and calls back into Blazor
          (ToggleDevTray) when it sees three within 1.5s.
        - <DevTray> stays mounted but renders closed (max-height: 0) until

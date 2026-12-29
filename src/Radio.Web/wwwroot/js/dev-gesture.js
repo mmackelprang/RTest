@@ -1,6 +1,6 @@
 // Dev-tray triple-tap gesture (PR 6 / handoff §P2·2).
 //
-// Listens for taps on the invisible hit area left of the Home pill in the
+// Listens for taps on the invisible hit area left of the RC pill in the
 // topbar nav row (element marked with `data-dev-gesture`). Three taps inside a
 // 1.5-second window call back into Blazor via DotNetObjectReference to toggle
 // the dev tray, passing where the third tap landed (UI-25). Anything less
