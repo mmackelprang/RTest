@@ -23,6 +23,9 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.14" />
+    <!-- Works out the dots of the phone remote's QR code (UI-41). 1.6.0 needs no other package on Linux;
+         1.7.0 and later bring in System.Drawing.Common there too. -->
+    <PackageReference Include="QRCoder" Version="1.6.0" />
     <PackageReference Include="Radzen.Blazor" Version="6.6.4" />
     <!-- Direct pin, not a new dependency: Serilog 4.4.0 used to arrive through Radio.Infrastructure.
          Without that reference NuGet resolves the highest floor the sinks below declare (4.2.0), which

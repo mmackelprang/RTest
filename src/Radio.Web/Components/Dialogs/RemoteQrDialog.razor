@@ -1,0 +1,78 @@
+@using System.Text
+@using QRCoder
+@inject DialogService DialogService
+@inject TimeProvider Time
+@implements IDisposable
+
+@* UI-41: a QR code that opens the phone remote. Closes itself after OpenFor; the opener's DialogOptions
+   close it on a tap outside. *@
+<div class="remote-qr">
+  @if (Address is null)
+  {
+    <p>The console can't find its network address, so there is no code to show.</p>
+  }
+  else
+  {
+    <svg class="remote-qr-code" viewBox="0 0 @_size @_size" shape-rendering="crispEdges"
+         role="img" aria-label="@($"QR code for {Address}")">
+      <rect width="@_size" height="@_size" fill="#fff" />
+      <path d="@_dots" fill="#000" />
+    </svg>
+    <p>Scan with a phone on the house WiFi.</p>
+    <p class="remote-qr-address">@Address</p>
+  }
+</div>
+
+@code {
+  /// <summary>How long the code stays up if nobody closes it.</summary>
+  internal static readonly TimeSpan OpenFor = TimeSpan.FromSeconds(30);
+
+  private ITimer? _timer;
+  private bool _disposed;
+  private int _size;
+  private string _dots = "";
+
+  /// <summary>What the code opens, or null when the console has no network address.</summary>
+  [Parameter] public string? Address { get; set; }
+
+  protected override void OnInitialized()
+  {
+    if (Address is not null)
+    {
+      using var generator = new QRCodeGenerator();
+      using var code = generator.CreateQrCode(Address, QRCodeGenerator.ECCLevel.M);
+      // The matrix already has the blank margin that scanners need.
+      _size = code.ModuleMatrix.Count;
+      var dots = new StringBuilder();
+      for (var y = 0; y < _size; y++)
+      {
+        for (var x = 0; x < _size; x++)
+        {
+          if (code.ModuleMatrix[y][x])
+          {
+            dots.Append($"M{x} {y}h1v1h-1z");
+          }
+        }
+      }
+
+      _dots = dots.ToString();
+    }
+
+    _timer = Time.CreateTimer(_ => _ = InvokeAsync(CloseIfOpen), null, OpenFor, Timeout.InfiniteTimeSpan);
+  }
+
+  // DialogService.Close closes whichever dialog is on top, so it must not run once this one has gone.
+  private void CloseIfOpen()
+  {
+    if (!_disposed)
+    {
+      DialogService.Close();
+    }
+  }
+
+  public void Dispose()
+  {
+    _disposed = true;
+    _timer?.Dispose();
+  }
+}
