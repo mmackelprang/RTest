@@ -630,9 +630,19 @@ public class AudioStateUpdateService : BackgroundService
 
     if (HasVolumeChanged(_lastVolume, currentVolume))
     {
-      await _hubContext.Clients.All
-        .SendAsync("VolumeChanged", currentVolume, cancellationToken);
+      // Recorded before the send: OnCastVolumeChanged can clear it meanwhile, and that must not be overwritten.
       _lastVolume = currentVolume;
+      try
+      {
+        await _hubContext.Clients.All
+          .SendAsync("VolumeChanged", currentVolume, cancellationToken);
+      }
+      catch
+      {
+        _lastVolume = null;
+        throw;
+      }
+
       _logger.LogDebug("Broadcast VolumeChanged: {Volume}, Muted: {IsMuted}", currentVolume.Volume, currentVolume.IsMuted);
 
       // BT AVRCP volume is independent of master volume — no sync needed.

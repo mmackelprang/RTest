@@ -1000,6 +1000,7 @@ public class GoogleCastOutputConsoleVolumeTests
     await h.Output.LastMuteReassertForTests;
     Assert.True(h.Output.IsSpeakerMutedByConsole); // the premise: still marked, though unmuted
     Assert.False(h.Output.KnownSpeakerMuted);
+    h.Time.Advance(TimeSpan.FromSeconds(1.1));      // the report is no longer one our mute could have crossed
     h.ClearCommands();
 
     await h.Output.SetDeviceMuteFromConsoleWithLevelAsync(false, target.Generation);
@@ -1284,10 +1285,10 @@ public class GoogleCastOutputConsoleVolumeTests
   // and later the console muted itself as it left the speaker, so the local speakers were silent.
 
   /// <summary>Attaches a console whose mute follows the speaker's reports as AudioStateUpdateService's does.</summary>
-  private static Func<bool, bool> AttachConsole(CastConsoleTestHarness h, bool muted)
+  private static Func<bool, bool> AttachConsole(CastConsoleTestHarness h, bool muted, ILogger? log = null)
   {
     var console = muted;
-    h.Output.AttachConsoleFollower(() => console, NullLogger.Instance);
+    h.Output.AttachConsoleFollower(() => console, log ?? NullLogger.Instance);
     h.Output.CastVolumeChanged += (_, e) =>
     {
       if (!e.IsInitialSync && e.MuteKnown)
@@ -1351,7 +1352,8 @@ public class GoogleCastOutputConsoleVolumeTests
   {
     await using var h = NewHarness();
     await h.ConnectAsync(reportedLevel: 0.40f);
-    var consoleIs = AttachConsole(h, muted: true);
+    var log = new RecordingLogger();
+    var consoleIs = AttachConsole(h, muted: true, log);
     var target = h.Target();
     h.ClearCommands();
     h.MuteGate = CastConsoleTestHarness.NewTcs();
@@ -1365,6 +1367,7 @@ public class GoogleCastOutputConsoleVolumeTests
     await h.Output.LastMuteReassertForTests;
 
     Assert.True(consoleIs(true));
+    Assert.DoesNotContain(log.Lines(), l => l.Line.Contains("muted it again"));
     Assert.Empty(h.External);
     Assert.Equal(new[] { true }, h.MuteSends());
   }
@@ -1413,6 +1416,31 @@ public class GoogleCastOutputConsoleVolumeTests
     Assert.True(consoleIs(false));
     Assert.False(h.DeviceMuted);
     Assert.Equal(new[] { true, false }, h.MuteSends());
+  }
+
+  // The old state made the speaker look unmuted already, so the unmute was skipped and the speaker stayed muted.
+  [Fact]
+  public async Task AnUnmutePressedAfterAnOldReport_IsStillSent()
+  {
+    await using var h = NewHarness();
+    var consoleMuted = true;
+    h.Output.AttachConsoleFollower(() => consoleMuted, NullLogger.Instance);
+    await h.ConnectAsync(reportedLevel: 0.40f);
+    var target = h.Target();
+    h.ClearCommands();
+    h.MuteGate = CastConsoleTestHarness.NewTcs();
+
+    var mute = h.Output.SetDeviceMuteFromConsoleAsync(true, target.Generation);
+    await h.MuteSendEntered.Task;
+    h.RaiseStatus(0.40, muted: false);
+    consoleMuted = false;
+    var unmute = h.Output.SetDeviceMuteFromConsoleAsync(false, target.Generation);
+    h.MuteGate.SetResult();
+    await mute;
+
+    Assert.True(await unmute);
+    Assert.Equal(new[] { true, false }, h.MuteSends());
+    Assert.False(h.Output.IsSpeakerMutedByConsole);
   }
 
   // Owner's console, 2026-12-29: the speaker reported its old state just AFTER it acknowledged an unmute. The console

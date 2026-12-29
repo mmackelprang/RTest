@@ -468,7 +468,8 @@ public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
 
   /// <summary>
   /// A console mute request. <paramref name="Reassert"/>: a mute re-asserted because a level push
-  /// of ours unmuted the speaker (see <c>OnReceiverStatusChanged</c>) — sent only if the console is
+  /// of ours unmuted the speaker, or it reported itself unmuted while a mute of ours was settling (see
+  /// <c>OnReceiverStatusChanged</c>) — sent only if the console is
   /// still muted when its turn comes, so it can never land on a console unmuted meanwhile.
   /// </summary>
   private readonly record struct PendingConsoleMute(bool Muted, int Generation, bool Reassert);
@@ -3804,17 +3805,17 @@ public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
       return;
     }
 
-    // Under a muted console, an unmute that crosses our mute is taken as real: the baseline follows it and the mute
-    // is queued again. If the speaker's confirmation of the first one arrives before that turn, the baseline is
+    // Under a muted console, an unmute that crosses our mute is taken as real, up to the bound below: the baseline
+    // follows it and the mute is queued again. If the speaker's confirmation of the first one arrives before that turn, the baseline is
     // muted again and the second is skipped. In the other cases the baseline keeps what we asked for, so a console
-    // unmute waiting behind the mute is still sent. Bounded, so a speaker that never confirms is not sent mutes
+    // unmute already waiting behind the mute is still sent (one that comes later: see DrainConsoleMuteAsync). Bounded, so a speaker that never confirms is not sent mutes
     // without end.
     var muteAgain = crossesOurMute && !deviceMuted && consoleMuted && RecentMutesSent() < MaxMutesInEchoWindow;
     if (crossesOurMute)
     {
       ConsoleLogger.LogInformation(
         "Cast: speaker reported muted: {Muted} at {Volume:P0} while our {Command} was settling — not copied to the console{Again}",
-        deviceMuted, deviceVolume, baselineMuted ? "mute" : "unmute", muteAgain ? "; muting it again" : "");
+        deviceMuted, deviceVolume, baselineMuted ? "mute" : "unmute", muteAgain ? "; queueing the mute again" : "");
     }
 
     if (muteAgain)
@@ -4725,19 +4726,13 @@ public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
       generation = Volatile.Read(ref _publishedGeneration);
     }
 
-    var deviceName = ConnectedDevice?.FriendlyName;
     LastMuteReassertForTests = ReassertAsync();
 
     async Task ReassertAsync()
     {
       try
       {
-        if ((await RequestConsoleMuteAsync(new PendingConsoleMute(true, generation, Reassert: true)).ConfigureAwait(false)).Acknowledged)
-        {
-          ConsoleLogger.LogInformation(
-            "Cast: speaker {Name} reported itself unmuted while the console is muted — muted it again",
-            deviceName);
-        }
+        await RequestConsoleMuteAsync(new PendingConsoleMute(true, generation, Reassert: true)).ConfigureAwait(false);
       }
       catch (Exception ex)
       {
@@ -4843,7 +4838,10 @@ public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
 
       // An unmute that is about to be skipped as "already unmuted" still sends a held level
       // first, so the speaker ends at the console's level either way.
-      if (next.Muted == Volatile.Read(ref _lastSetMute) && (next.Muted || !HasHeldConsoleVolume()))
+      // AUD-117: but not while a mute of ours is settling. The baseline may then say "unmuted" only because the
+      // speaker reported its old state, and an unmute skipped on that leaves it muted. A needless one does no harm.
+      var muteIsSettling = !next.Muted && IsMutePushSettling(true, MuteSettleWindow);
+      if (!muteIsSettling && next.Muted == Volatile.Read(ref _lastSetMute) && (next.Muted || !HasHeldConsoleVolume()))
       {
         if (!next.Muted && speakerMuteObserved)
         {
@@ -4890,7 +4888,7 @@ public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
         // outcome the same whether or not a device unmutes on a level change, and an unmute of an
         // unmuted speaker is harmless. Without a held level, an unmuted baseline still means there is
         // nothing to send.
-        if (superseded || (!_lastSetMute && levelBeforeUnmute == null))
+        if (superseded || (!muteIsSettling && !_lastSetMute && levelBeforeUnmute == null))
         {
           continue;
         }
@@ -4929,6 +4927,12 @@ public class GoogleCastOutput : AudioOutputBase, IDisconnectableAudioOutput
       {
         Volatile.Write(ref _consoleMutedGeneration, connection.Generation);
         RememberConsoleMute(connection.Device.Id);
+        if (next.Reassert)
+        {
+          ConsoleLogger.LogInformation(
+            "Cast: speaker {Name} reported itself unmuted while the console is muted — muted it again",
+            connection.Device.FriendlyName);
+        }
       }
       else
       {
