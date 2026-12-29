@@ -26,6 +26,7 @@ public class AudioStateHubServiceEventDeclarationCensusTests
 {
   private static readonly string[] NullPassesThrough =
   [
+    nameof(AudioStateHubService.CastDeviceChanged),
     nameof(AudioStateHubService.EventPlaybackChanged),
     nameof(AudioStateHubService.NowPlayingChanged),
     nameof(AudioStateHubService.OutputChanged),

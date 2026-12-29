@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Radio.Web.Models;
@@ -31,6 +32,19 @@ internal sealed class RemoteConsoleRig
     Console = new RemoteConsole(new AudioApiService(Client(), NullLogger<AudioApiService>.Instance),
       new SourcesApiService(Client(), NullLogger<SourcesApiService>.Instance),
       new SystemApiService(Client(), NullLogger<SystemApiService>.Instance), Hub, Notifications, Time);
+  }
+
+  /// <summary>Registers this console and everything the phone's screens ask for, all answered by <see cref="Api"/>.</summary>
+  public void AddTo(IServiceCollection services)
+  {
+    services.AddSingleton(Console);
+    services.AddSingleton(Hub);
+    services.AddSingleton(Notifications);
+    services.AddSingleton<TimeProvider>(Time);
+    services.AddSingleton(new AudioApiService(Client(), NullLogger<AudioApiService>.Instance));
+    services.AddSingleton(new RadioApiService(Client(), NullLogger<RadioApiService>.Instance));
+    services.AddSingleton(new SourcesApiService(Client(), NullLogger<SourcesApiService>.Instance));
+    services.AddSingleton(new DevicesApiService(Client(), NullLogger<DevicesApiService>.Instance));
   }
 
   public HttpClient Client() => new(Api, disposeHandler: false) { BaseAddress = new Uri(HermeticTestRig.ApiBaseUrl) };

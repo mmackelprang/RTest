@@ -1,0 +1,178 @@
+@using Radio.Web.Services.Hub
+@using Radio.Web.Services.Remote
+@inject RemoteConsole Console
+@inject DevicesApiService Devices
+@inject AudioStateHubService Hub
+@inject ILogger<RemoteOutputSheet> Logger
+@implements IDisposable
+
+@* Where the sound comes out, and the sheet to change it. *@
+<button type="button" class="rm-chip" aria-haspopup="dialog" disabled="@(!Console.CanControl)" @onclick="OpenAsync">
+  <RadzenIcon Icon="@(IsCasting ? "cast_connected" : "speaker")" />
+  <span><small>Output</small><span class="rm-clamp-1">@(CurrentName ?? "…")</span></span>
+</button>
+
+<RemoteSheet Title="Output" IsOpen="_isOpen" OnClose="() => _isOpen = false">
+  @foreach (var output in _outputs.Where(o => o.Id is not (Cast or HttpStream)))
+  {
+    <button type="button" class="rm-choice" @key="output.Id" aria-pressed="@(output.Id == _activeId ? "true" : "false")" disabled="@Console.IsBusy" @onclick="() => ChooseAsync(output)">
+      <RadzenIcon Icon="speaker" /><span>@output.Name</span>
+      @if (output.Id == _switchingTo)
+      {
+        <small>Switching…</small>
+      }
+    </button>
+  }
+
+  @if (_outputs.Any(o => o.Id == Cast))
+  {
+    <h3 class="rm-heading">Speakers around the house</h3>
+    @foreach (var speaker in _showAll ? _speakers : _speakers.Take(AtFirst))
+    {
+      <button type="button" class="rm-choice" @key="speaker.Id" aria-pressed="@(IsCasting && speaker.Id == _speaker?.Id ? "true" : "false")" disabled="@Console.IsBusy" @onclick="() => ChooseAsync(speaker)">
+        <RadzenIcon Icon="cast" /><span>@speaker.Name</span>
+        @if (speaker.Id == _switchingTo)
+        {
+          <small>Connecting…</small>
+        }
+      </button>
+    }
+    @if (_isLooking)
+    {
+      <p class="rm-note" role="status">Looking for speakers…</p>
+    }
+    else if (!_showAll)
+    {
+      <button type="button" class="rm-choice" @onclick="ShowMoreAsync"><RadzenIcon Icon="more_horiz" /><span>More speakers</span></button>
+    }
+  }
+</RemoteSheet>
+
+@code {
+  private const string Cast = "google-cast";
+  private const string HttpStream = "http-stream";
+  private const int AtFirst = 4;
+
+  private readonly CancellationTokenSource _life = new();
+  private IReadOnlyList<AudioDeviceDto> _outputs = [];
+  private IReadOnlyList<CastDeviceDto> _speakers = [];
+  private CastDeviceDto? _speaker;
+  private string? _activeId;
+  private string? _switchingTo;
+  private bool _isOpen;
+  private bool _showAll;
+  private bool _isLooking;
+
+  private bool IsCasting => _activeId == Cast;
+
+  private string? CurrentName =>
+    IsCasting && _speaker is not null ? _speaker.Name : _outputs.FirstOrDefault(o => o.Id == _activeId)?.Name;
+
+  protected override async Task OnInitializedAsync()
+  {
+    Console.Changed += OnConsoleChanged;
+    Hub.OutputChanged += OnOutputChangedAsync;
+    Hub.CastDeviceChanged += OnCastDeviceChangedAsync;
+    await ReadAsync();
+  }
+
+  private async Task ReadAsync()
+  {
+    // The API saves a speaker as the default each time it connects to one, so while casting it is the one in use.
+    var speaker = Devices.GetDefaultCastDeviceAsync(_life.Token);
+    var outputs = await OutputList.LoadAsync(Devices, _life.Token);
+    _speaker = await speaker;
+    if (outputs is not null)
+    {
+      _outputs = outputs;
+      _activeId = (outputs.FirstOrDefault(o => o.IsActive) ?? outputs.FirstOrDefault(o => o.IsDefault))?.Id;
+    }
+  }
+
+  private async Task OpenAsync()
+  {
+    _isOpen = true;
+    _showAll = false;
+    var speakers = Devices.GetCachedCastDevicesAsync(_life.Token);
+    await ReadAsync();
+    _speakers = InUseFirst(await speakers ?? []);
+  }
+
+  private IReadOnlyList<CastDeviceDto> InUseFirst(IEnumerable<CastDeviceDto> speakers) =>
+    speakers.OrderBy(s => IsCasting && s.Id == _speaker?.Id ? 0 : 1).ToList();
+
+  private async Task ShowMoreAsync()
+  {
+    _showAll = true;
+    _isLooking = true;
+    try
+    {
+      var found = await Devices.DiscoverCastDevicesAsync(_life.Token) ?? [];
+      _speakers = _speakers.Concat(found).DistinctBy(s => s.Id).ToList();
+    }
+    finally
+    {
+      _isLooking = false;
+    }
+  }
+
+  private Task ChooseAsync(AudioDeviceDto output) => ChooseAsync(output.Id, output.Id == _activeId,
+    ct => Devices.SetOutputDeviceAsync(output.Id, ct), $"Couldn't switch to {output.Name}.");
+
+  private Task ChooseAsync(CastDeviceDto speaker) => ChooseAsync(speaker.Id, IsCasting && speaker.Id == _speaker?.Id,
+    async ct =>
+    {
+      if (await CastDefaultPick.ConnectAsync(Devices, speaker, Logger, ct) != CastDefaultPickOutcome.Connected)
+      {
+        return false;
+      }
+
+      await Devices.SetDefaultCastDeviceAsync(speaker, ct);
+      return true;
+    }, $"Couldn't connect to {speaker.Name}.");
+
+  private async Task ChooseAsync(string id, bool isInUse, Func<CancellationToken, Task<bool>> change, string failed)
+  {
+    if (Console.IsBusy)
+    {
+      return;
+    }
+
+    if (!isInUse)
+    {
+      _switchingTo = id;
+      await Console.RunAsync(change, async () =>
+      {
+        // A speaker that fails can leave the sound somewhere other than where it was.
+        await ReadAsync();
+        return CurrentName is null ? failed : $"{failed} Playing on {CurrentName}.";
+      });
+      _switchingTo = null;
+      await ReadAsync();
+    }
+
+    _isOpen = false;
+  }
+
+  private Task OnOutputChangedAsync(string? outputId) => InvokeAsync(async () =>
+  {
+    await ReadAsync();
+    StateHasChanged();
+  });
+
+  private Task OnCastDeviceChangedAsync(CastDeviceDto? speaker) => InvokeAsync(() =>
+  {
+    _speaker = speaker ?? _speaker;
+    StateHasChanged();
+  });
+
+  private void OnConsoleChanged() => _ = InvokeAsync(StateHasChanged);
+
+  public void Dispose()
+  {
+    Console.Changed -= OnConsoleChanged;
+    Hub.OutputChanged -= OnOutputChangedAsync;
+    Hub.CastDeviceChanged -= OnCastDeviceChangedAsync;
+    _life.Cancel();
+  }
+}

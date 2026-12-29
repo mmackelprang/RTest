@@ -70,6 +70,9 @@ public class AudioStateHubService : IAsyncDisposable
   /// <summary>Raised when the API's active output changes, carrying the new output id (null when
   /// none). AUD-84: the server switches output on its own when a Cast speaker drops.</summary>
   public event Func<string?, Task>? OutputChanged;
+  /// <summary>Raised when the API connects to a different Cast speaker, carrying it (null when none is connected).
+  /// <see cref="OutputChanged"/> is not raised when the sound moves from one Cast speaker to another.</summary>
+  public event Func<CastDeviceDto?, Task>? CastDeviceChanged;
   public event Func<Task>? FingerprintStatusChanged;
   public event Func<Task>? PhoneCallStateChanged;
   /// <summary>Raised when the encoder's presence changes, carrying which transition occurred.
@@ -225,6 +228,7 @@ public class AudioStateHubService : IAsyncDisposable
 
       // ⛔ A null here is DATA, not a contract violation (ADR-033). See OnOutputChangedMessageAsync.
       _hubConnection.On<string?>("OutputChanged", OnOutputChangedMessageAsync);
+      _hubConnection.On<CastDeviceDto?>("CastDeviceChanged", OnCastDeviceChangedMessageAsync);
 
       // Server sends FingerprintStatusChanged with a FingerprintStatusDto payload —
       // accept and discard it so SignalR dispatches the message.
@@ -471,15 +475,15 @@ public class AudioStateHubService : IAsyncDisposable
   /// </summary>
   /// <remarks>
   /// ⚠⚠ THIS BELONGS HERE AND NOT IN <see cref="NotifyAsync{T}"/>, AND THE DIFFERENCE IS A REAL
-  /// DEFECT, NOT A STYLE PREFERENCE (queue row `UI-12` §0.5). Four events on this class are TYPED to
-  /// accept null — NowPlayingChanged (:60), VolumeChanged (:68), OutputChanged (:72, `AUD-84`) and
-  /// EventPlaybackChanged (:93) — and none of the four may be dropped. NotifyAsync&lt;T&gt;'s T is erased to a type parameter and
+  /// DEFECT, NOT A STYLE PREFERENCE (queue row `UI-12` §0.5). Five events on this class are TYPED to
+  /// accept null — NowPlayingChanged (:60), VolumeChanged (:68), OutputChanged (`AUD-84`), CastDeviceChanged and
+  /// EventPlaybackChanged (:93) — and none of the five may be dropped. NotifyAsync&lt;T&gt;'s T is erased to a type parameter and
   /// cannot tell them apart from the four non-nullable ones this guard serves, so a null check there
   /// would silently drop a working broadcast: the exact defect `UI-12` was filed to avoid causing.
   ///
-  /// ⚠ The four events declared Func&lt;T?, Task&gt; — NowPlayingChanged, VolumeChanged,
+  /// ⚠ The five events declared Func&lt;T?, Task&gt; — NowPlayingChanged, VolumeChanged, CastDeviceChanged,
   /// OutputChanged and EventPlaybackChanged — must NOT route through here; their nulls are data.
-  /// ⚠ AND THE FOUR ARE NOT EQUIVALENT: each of OnNowPlayingMessageAsync, OnVolumeMessageAsync,
+  /// ⚠ AND THE FIVE ARE NOT EQUIVALENT: each of OnNowPlayingMessageAsync, OnVolumeMessageAsync,
   /// OnOutputChangedMessageAsync and OnEventPlaybackMessageAsync states what its own null means,
   /// beside the code that dispatches it.
   /// Gated since `UI-14` by AudioStateHubServicePassThroughTests.
@@ -624,7 +628,7 @@ public class AudioStateHubService : IAsyncDisposable
   }
 
   // ---------------------------------------------------------------------------------------------
-  // The four events where NULL IS DATA. ⛔ None of these may grow an AcceptPayload call, and
+  // The five events where NULL IS DATA. ⛔ None of these may grow an AcceptPayload call, and
   // NotifyAsync<T> below must never grow a null check — that is the `UI-12` §0.5 / ADR-033 defect,
   // and `UI-14` exists because the realistic form of it passed the entire suite until these seams
   // made it observable.
@@ -725,6 +729,14 @@ public class AudioStateHubService : IAsyncDisposable
   {
     _logger.LogDebug("Received OutputChanged event: {OutputId}", outputId);
     await NotifyAsync(OutputChanged, outputId);
+  }
+
+  /// <summary>Applies one "CastDeviceChanged" broadcast. ⚠ internal for the test seam.</summary>
+  /// <remarks>⛔ A null payload is data: no Cast speaker is connected any more.</remarks>
+  internal async Task OnCastDeviceChangedMessageAsync(CastDeviceDto? device)
+  {
+    _logger.LogDebug("Received CastDeviceChanged event");
+    await NotifyAsync(CastDeviceChanged, device);
   }
 
   /// <summary>Applies one "EventPlaybackChanged" broadcast. ⚠ internal for the test seam.</summary>

@@ -174,6 +174,19 @@ public class AudioStateHubServicePassThroughTests
   }
 
   [Fact]
+  public async Task NullCastDeviceChangedPayloadReachesItsSubscriberAsNull()
+  {
+    // Declared Func<CastDeviceDto?, Task>: null is data, "no speaker is connected".
+    var hub = NewHub([]);
+    var seen = new List<Radio.Web.Models.CastDeviceDto?>();
+    hub.CastDeviceChanged += d => { seen.Add(d); return Task.CompletedTask; };
+
+    await hub.OnCastDeviceChangedMessageAsync(null);
+
+    Assert.Null(Assert.Single(seen));
+  }
+
+  [Fact]
   public async Task NullOutputChangedPayloadReachesEverySubscriberAsNull()
   {
     // AUD-84. Declared Func<string?, Task>: null is data, dispatched like any other id.

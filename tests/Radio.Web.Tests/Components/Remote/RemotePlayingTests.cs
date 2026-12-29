@@ -19,9 +19,8 @@ public class RemotePlayingTests : TestContext
   public RemotePlayingTests()
   {
     JSInterop.Mode = JSRuntimeMode.Loose;
-    Services.AddSingleton(_rig.Console);
+    _rig.AddTo(Services);
     Services.AddSingleton<NavigationManager>(new PhoneNavigation());
-    Services.AddSingleton(new AudioApiService(_rig.Client(), NullLogger<AudioApiService>.Instance));
   }
 
   private async Task<IRenderedComponent<RemotePlaying>> PlayingAsync(NowPlayingDto song)

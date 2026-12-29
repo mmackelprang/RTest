@@ -17,9 +17,7 @@ public class RemotePageTests : TestContext
   public RemotePageTests()
   {
     JSInterop.Mode = JSRuntimeMode.Loose;
-    Services.AddSingleton<TimeProvider>(_rig.Time);
-    Services.AddSingleton(_rig.Console);
-    Services.AddSingleton(new AudioApiService(_rig.Client(), NullLogger<AudioApiService>.Instance));
+    _rig.AddTo(Services);
   }
 
   private IRenderedComponent<RemotePage> Page()

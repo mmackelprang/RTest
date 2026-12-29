@@ -402,6 +402,7 @@
       HubService.QueueChanged += OnQueueChanged;
       HubService.SourceChanged += OnSourceChanged;
       HubService.OutputChanged += OnOutputChanged;
+      HubService.CastDeviceChanged += OnCastDeviceChanged;
       HubService.SleepStateChanged += OnSleepStateChanged;
       HubService.VolumeChanged += OnVolumeChanged;
       DeviceDisplayState.DisplaySettingsChanged += OnDeviceDisplaySettingsChanged;
@@ -750,36 +751,15 @@
     try
     {
       Logger.LogDebug("Loading audio output devices...");
-      var outputsTask = DevicesApi.GetOutputDevicesAsync();
+      var outputsTask = OutputList.LoadAsync(DevicesApi);
       var defaultCastTask = DevicesApi.GetDefaultCastDeviceAsync();
-      var displayTask = DevicesApi.GetDeviceDisplaySettingsAsync();
-      await Task.WhenAll(outputsTask, defaultCastTask, displayTask);
+      await Task.WhenAll(outputsTask, defaultCastTask);
 
       var outputs = await outputsTask;
       _defaultCastDevice = await defaultCastTask;
-      var displaySettings = await displayTask;
 
       if (outputs != null && outputs.Count > 0)
       {
-        // Filter out hidden devices using display settings
-        if (displaySettings != null)
-        {
-          var hiddenNames = displaySettings
-            .Where(d => d.IsHidden)
-            .Select(d => d.RawName)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-          outputs = outputs.Where(o => !hiddenNames.Contains(o.Name)).ToList();
-
-          // Apply friendly names from display settings
-          foreach (var output in outputs)
-          {
-            var display = displaySettings.FirstOrDefault(d =>
-              d.RawName.Equals(output.Name, StringComparison.OrdinalIgnoreCase));
-            if (display?.FriendlyNameOverride != null)
-              output.Name = display.FriendlyNameOverride;
-          }
-        }
-
         Logger.LogDebug("Loaded {Count} visible output devices: {Devices}",
           outputs.Count, string.Join(", ", outputs.Select(d => d.Name)));
         _availableOutputs = outputs;
@@ -1309,6 +1289,27 @@
     });
   }
 
+  /// <summary>
+  /// The sound moved to another Cast speaker, perhaps chosen on a phone. OutputChanged says only "google-cast", so
+  /// it does not tell one speaker from another. Null (no speaker connected) changes nothing here: the output moving
+  /// off Cast is OutputChanged's to report.
+  /// </summary>
+  private Task OnCastDeviceChanged(CastDeviceDto? device)
+  {
+    return InvokeAsync(() =>
+    {
+      if (device == null || device.Id == _connectedCastDevice?.Id)
+      {
+        return;
+      }
+
+      _connectedCastDevice = device;
+      _defaultCastDevice = device; // the API saves the speaker it connects to as the default
+      UpdateCastOutputDisplayName();
+      StateHasChanged();
+    });
+  }
+
   private Task OnSleepStateChanged(bool isSleeping)
   {
     // PR 6 / handoff §P2·1: server-pushed SleepStateChanged drives a route
@@ -1706,6 +1707,7 @@
     HubService.QueueChanged -= OnQueueChanged;
     HubService.SourceChanged -= OnSourceChanged;
     HubService.OutputChanged -= OnOutputChanged;
+    HubService.CastDeviceChanged -= OnCastDeviceChanged;
     HubService.SleepStateChanged -= OnSleepStateChanged;
     HubService.VolumeChanged -= OnVolumeChanged;
     DeviceDisplayState.DisplaySettingsChanged -= OnDeviceDisplaySettingsChanged;

@@ -118,6 +118,12 @@ public class AudioStateUpdateService : BackgroundService
   private string? _lastActiveOutputId;
   private bool _hasObservedOutput;
 
+  private string? _lastCastDeviceId;
+  private bool _hasObservedCastDevice;
+
+  /// <summary>The Cast speaker in use. Internal so a test can name one without a real speaker.</summary>
+  internal Func<ChromecastDeviceInfo?> ConnectedCastDevice { get; set; }
+
   // PR 2 of the Radio Controller Polish arc — caches the MatchId of the
   // fingerprint event currently anchored as the playing match. The
   // recognition stream in NowPlayingPanel binds against this to render the
@@ -145,6 +151,7 @@ public class AudioStateUpdateService : BackgroundService
     _audioManager = serviceProvider.GetService<IAudioManager>();
     _bluetoothService = serviceProvider.GetService<IBluetoothService>();
     _castOutput = serviceProvider.GetService<GoogleCastOutput>();
+    ConnectedCastDevice = () => _castOutput?.ConnectedDevice;
     _audioEngine = serviceProvider.GetService<IAudioEngine>();
     _fingerprintService = serviceProvider.GetService<BackgroundIdentificationService>();
     _encoderService = serviceProvider.GetService<IRotaryEncoderService>();
@@ -284,6 +291,7 @@ public class AudioStateUpdateService : BackgroundService
 
     // Check output changes (broadcasts OutputChanged for UI sync)
     await CheckActiveOutputChangedAsync(cancellationToken);
+    await CheckCastDeviceChangedAsync(cancellationToken);
 
     // Check playback state changes
     await CheckPlaybackStateAsync(activeSource, cancellationToken);
@@ -363,6 +371,30 @@ public class AudioStateUpdateService : BackgroundService
       // ⚠ AFTER the send (UI-13) — see the ordering remark on the cache fields above.
       _lastActiveOutputId = current;
     }
+  }
+
+  /// <summary>
+  /// Broadcasts <c>CastDeviceChanged</c> with the connected Cast speaker whenever it is another one, or none.
+  /// <c>OutputChanged</c> carries only "google-cast", so on its own it leaves a screen showing the old speaker's name.
+  /// </summary>
+  internal async Task CheckCastDeviceChangedAsync(CancellationToken cancellationToken)
+  {
+    var device = ConnectedCastDevice();
+    if (_hasObservedCastDevice && device?.Id != _lastCastDeviceId)
+    {
+      await _hubContext.Clients.All.SendAsync("CastDeviceChanged", device == null ? null : new CastDeviceDto
+      {
+        Id = device.Id,
+        Name = device.FriendlyName,
+        IpAddress = device.IpAddress,
+        Port = device.Port,
+        Model = device.Model
+      }, cancellationToken);
+    }
+
+    // ⚠ AFTER the send (UI-13) — see the ordering remark on the cache fields above.
+    _lastCastDeviceId = device?.Id;
+    _hasObservedCastDevice = true;
   }
 
   private async Task CheckPlaybackStateAsync(IAudioSource? activeSource, CancellationToken cancellationToken)

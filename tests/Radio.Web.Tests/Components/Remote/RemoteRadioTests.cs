@@ -22,10 +22,7 @@ public class RemoteRadioTests : TestContext
   public RemoteRadioTests()
   {
     JSInterop.Mode = JSRuntimeMode.Loose;
-    Services.AddSingleton(_rig.Console);
-    Services.AddSingleton(_rig.Hub);
-    Services.AddSingleton<TimeProvider>(_rig.Time);
-    Services.AddSingleton(new RadioApiService(_rig.Client(), NullLogger<RadioApiService>.Instance));
+    _rig.AddTo(Services);
     _rig.Source("Radio");
     _rig.Playing(new() { SourceType = "Radio" });
     Tuned(Rock92);

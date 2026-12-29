@@ -5,7 +5,10 @@
 
 @* What is playing, for whichever input is in use. *@
 <div class="rm-playing">
-  <div class="rm-input"><span class="rm-dot" style="@($"background: var({SourceTypeHelper.GetAccentVar(Type)})")"></span>@RemoteNames.Input(Type)</div>
+  <div class="rm-pair rm-chips">
+    <RemoteInputSheet />
+    <RemoteOutputSheet />
+  </div>
 
   @if (SourceTypeHelper.IsRadioFamily(Type))
   {
