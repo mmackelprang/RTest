@@ -158,8 +158,8 @@
         @* Dev-tray triple-tap target (handoff §P2·2, PR 6). An invisible, pill-sized slot directly left
            of RC. It used to be a 48×48 zone in the viewport's top-right corner, which a finger cannot
            reach on the kiosk panel — only a mouse could open the tray. Here it is a full nav-row-height
-           target, and a near miss lands on RC (it opens a code that a tap closes) rather than on Sleep. dev-gesture.js finds it
-           by the data-dev-gesture attribute. *@
+           target, and a near miss lands on RC (it opens a code that a tap outside closes) rather than on Sleep.
+           dev-gesture.js finds it by the data-dev-gesture attribute. *@
         <div class="dev-gesture-hit" data-dev-gesture aria-hidden="true"></div>
         @* UI-41: a QR code that opens the phone remote. *@
         <button type="button" class="nav-pill" @onclick="ShowRemoteQrAsync"
@@ -581,7 +581,7 @@
 
   /// <summary>
   /// Called from JS (dev-gesture.js) when the user triple-taps the invisible
-  /// hit area left of the Home pill within 1.5s. Toggles the DevTray open/closed.
+  /// hit area left of the RC pill within 1.5s. Toggles the DevTray open/closed.
   /// UI-25: the arguments are the third tap's x, the pressed slot's top and bottom edges, and the
   /// viewport size, in CSS pixels; opening places the tray under the slot at the tap's x. Closing
   /// leaves the last placement alone — the closed tray is invisible wherever it sits.
