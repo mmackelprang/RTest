@@ -299,6 +299,23 @@ public class CastConsoleVolumeFollowerTests
   }
 
   [Fact]
+  public async Task ASingleStep_AnsweredWithTheSpeakersOldLevel_LeavesTheConsoleWhereItWasSet()
+  {
+    await using var h = NewHarness();
+    await h.ConnectAsync(reportedLevel: 0.36f);
+    var (mixer, follower) = Build(h, 0.25f);
+    using var _ = follower;
+    var writes = ResyncLikeAudioStateUpdateService(h.Output, mixer);
+
+    mixer.MasterVolume = 0.21f;
+    await follower.LastVolumeBurst;
+    h.RaiseStatus(0.36);
+
+    Assert.Equal(0, writes());
+    Assert.Equal(0.21f, mixer.MasterVolume, 3);
+  }
+
+  [Fact]
   public async Task ADraggedSlider_WithLateOutOfOrderConfirmations_NeverRewritesMaster_OrLoops()
   {
     await using var h = NewHarness();

@@ -18,7 +18,7 @@
 
 ---
 
-## Shipped rows (147)
+## Shipped rows (148)
 
 ### GV-1 — GV Messages PR1 — Foundation + IA shell.
 
@@ -3855,3 +3855,7 @@ The plan claimed the **Stop button, doorbell preemption, `MaxPlaybackSeconds` (A
 ### UI-41 — an RC button that shows a QR code for the phone remote
 
 ✅ **SHIPPED 2026-12-29 in [#859](https://github.com/mmackelprang/RTest/pull/859) (owner: *"add an icon to the top bar (RC) ... that will bring up a QR code"*) — a button in the console's top bar shows a code that opens the phone remote.** It closes after 30 s or on a tap outside. **Owner check passed 2026-12-29** on `2da3d9ce`: *"The QR code works."* How to use it: [phone-remote.md](../../docs/phone-remote.md).
+
+### AUD-118 — a Cast speaker's old level was copied to the console
+
+✅ **SHIPPED 2026-12-29 on `fix/cast-first-volume` — the level a speaker held before the console's change is no longer copied back when the speaker repeats it just afterwards.** Found in the box log, not reported by the owner. — [detail](AUD-118.md)
