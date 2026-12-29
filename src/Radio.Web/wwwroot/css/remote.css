@@ -103,6 +103,28 @@ html.rm [hidden] { display: none !important; }
 .rm-row small { color: var(--text-medium); font-size: 13px; }
 .rm-find-box { width: 100%; height: 48px; margin: var(--sp-1) 0; padding: 0 var(--sp-4); border: 0; border-radius: 24px; background: var(--surface-overlay); color: var(--text-high); font: inherit; font-size: 16px; }
 .rm-find-box::placeholder { color: var(--text-medium); }
+/* Spotify's rows are the console's, at a phone's size. */
+.rm-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
+.rm-tiles .rm-key { justify-content: flex-start; text-align: left; padding: 0 var(--sp-4); }
+.rm-search { display: flex; align-items: center; gap: var(--sp-3); }
+.rm-search .rm-find-box { flex: 1; min-width: 0; margin: 0 0 var(--sp-2); }
+html.rm .sp-logo { flex: none; min-height: 48px; }
+.rm-top h1 { flex: 1; min-width: 0; }
+.rm-cover { display: flex; align-items: center; gap: var(--sp-4); color: var(--text-medium); }
+.rm-cover > div { min-width: 0; overflow-wrap: anywhere; }
+.rm-cover a { display: inline-flex; align-items: center; min-height: 48px; color: var(--accent-primary); }
+.rm-cover-art { width: 96px; height: 96px; }
+.rm-cover-art .rzi { font-size: 40px; }
+html.rm .sp-row { height: 56px; min-height: 0; padding: 0; border-left: 0; border-bottom: 1px solid var(--surface-separator); }
+html.rm .sp-icon-btn { width: 48px; height: 48px; }
+html.rm .sp-row:hover { background: none; }
+html.rm .rz-dialog-titlebar-close { min-width: 48px; min-height: 48px; }
+.rm-day { height: 56px; margin: 0; padding-bottom: var(--sp-2); display: flex; align-items: flex-end; font-size: 14px; font-weight: 600; color: var(--text-medium); }
+.rm-heard-row { display: flex; align-items: center; height: 56px; gap: var(--sp-3); border-bottom: 1px solid var(--surface-separator); }
+.rm-heard-row > .rzi { flex: none; width: 28px; text-align: center; color: var(--text-medium); }
+.rm-heard-row small { display: block; color: var(--text-medium); font-size: 13px; }
+.rm-history { min-width: 0; margin: 0; padding: 0; border: 0; }
+.rm-history-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); font-size: 13px; color: var(--text-medium); }
 .rm-trouble { padding: var(--sp-6) 0; text-align: center; }
 
 /* ─── A sheet: slides up from the bottom ─── */

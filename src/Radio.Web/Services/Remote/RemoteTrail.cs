@@ -1,3 +1,5 @@
+using Radio.Core.Interfaces;
+using Radio.Core.Models.Audio;
 using Radio.Web.Models;
 
 namespace Radio.Web.Services.Remote;
@@ -45,3 +47,21 @@ public sealed class RemotePlaylistPlace(PlaylistSummaryDto playlist) : RemotePla
 {
   public PlaylistSummaryDto Playlist { get; } = playlist;
 }
+
+/// <summary>A list of Spotify's, or of the owner's in Spotify.</summary>
+public abstract class RemoteSpotifyPlace(string title) : RemotePlace(title);
+
+/// <summary>One of the account's own lists: playlists, albums, artists, liked songs, top songs.</summary>
+public sealed class RemoteSpotifyListPlace(string title, SpotifyList list) : RemoteSpotifyPlace(title)
+{
+  public SpotifyList List { get; } = list;
+}
+
+/// <summary>What is in an album or a playlist, or an artist's albums.</summary>
+public sealed class RemoteSpotifyItemPlace(SpotifyItem item) : RemoteSpotifyPlace(item.Title)
+{
+  public SpotifyItem Item { get; } = item;
+}
+
+/// <summary>The saved stations.</summary>
+public sealed class RemoteStationsPlace() : RemoteSpotifyPlace("Stations");

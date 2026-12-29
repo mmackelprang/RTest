@@ -1,0 +1,173 @@
+@using Radio.Core.Interfaces
+@using Radio.Core.Models.Audio
+@using Radio.Web.Components.Shared.Spotify
+@using Radio.Web.Services.Remote
+@inject RemoteConsole Console
+@inject SpotifyApiService Spotify
+@inject TimeProvider Time
+@implements IDisposable
+
+@* Spotify's own list of what the account played, on any device. Read while it shows and never stored, as on the
+   console (docs/SPOTIFY.md). The song playing goes on top: Spotify lists a song only once it has ended. *@
+<div class="rm-history-head">
+  <span>Songs show up once they've played to the end.</span>
+  <SpotifyLogo />
+</div>
+@if (_songs is null)
+{
+  @if (_failed is { } failed)
+  {
+    <RemoteSpotifyTrouble Message="@failed.Error" SignInNeeded="failed.SignInNeeded" OnRetry="ReadAsync" />
+  }
+  else
+  {
+    <p class="rm-note" role="status">Loading…</p>
+  }
+}
+else
+{
+  @if (_current is { } current)
+  {
+    <h2 class="rm-day">@(_isPlaying ? "Playing now" : "Paused")</h2>
+    <SpotifyRow Item="current" IsCurrent="true" OnRadio="() => PlayAsync(current)" />
+  }
+  @if (_songs.Count == 0 && _current is null)
+  {
+    <p class="rm-note">Spotify lists nothing played lately.</p>
+  }
+  <RemoteList Items="_lines" Context="line" HasMore="_next is not null" OnMore="ReadMoreAsync">
+    <RowTemplate>
+      @if (line.Song is { } song)
+      {
+        <SpotifyRow Item="song" OnChoose="() => PlayAsync(song)" OnRadio="() => PlayAsync(song)" />
+      }
+      else
+      {
+        <h2 class="rm-day">@line.Day</h2>
+      }
+    </RowTemplate>
+  </RemoteList>
+}
+
+@code {
+  /// <summary>How often the list is read again while it is showing, as on the console.</summary>
+  private static readonly TimeSpan RefreshEvery = TimeSpan.FromSeconds(30);
+
+  private readonly CancellationTokenSource _gone = new();
+  private List<SpotifyItem>? _songs;
+  private IReadOnlyList<(string? Day, SpotifyItem? Song)> _lines = [];
+  private int? _next;
+  private bool _isReadingMore;
+  private SpotifyResult<SpotifyItemPage>? _failed;
+  private SpotifyItem? _current;
+  private bool _isPlaying;
+  private string? _playing;
+
+  protected override async Task OnInitializedAsync()
+  {
+    _playing = Console.NowPlaying?.Title;
+    Console.Changed += OnConsoleChanged;
+    await ReadAsync();
+    _ = KeepReadingAsync();
+  }
+
+  private async Task KeepReadingAsync()
+  {
+    try
+    {
+      while (true)
+      {
+        await Task.Delay(RefreshEvery, Time, _gone.Token);
+        await ReadAsync();
+        StateHasChanged();
+      }
+    }
+    catch (OperationCanceledException)
+    {
+      // No longer showing.
+    }
+  }
+
+  // Reads the player and the newest page. What was already scrolled to stays below it.
+  private async Task ReadAsync()
+  {
+    try
+    {
+      var player = Spotify.GetPlayerAsync(_gone.Token);
+      var result = await Spotify.GetListAsync(SpotifyList.History, 0, _gone.Token);
+      if ((await player).Value is { } state)
+      {
+        _current = state is { IsConnected: true, Track: { Type: "track" } track } ? track : null;
+        _isPlaying = state.IsPlaying;
+      }
+
+      if (result.Value is { } page)
+      {
+        _next = _songs is null ? page.NextOffset : _next;
+        Show(page.Items.Concat(_songs ?? []));
+        _failed = null;
+      }
+      else
+      {
+        // A list already showing outlives a passing failure, but not the end of the sign-in.
+        _failed = result;
+        _songs = result.SignInNeeded ? null : _songs;
+      }
+    }
+    catch (OperationCanceledException)
+    {
+      // No longer showing.
+    }
+  }
+
+  private async Task ReadMoreAsync()
+  {
+    if (_isReadingMore || _next is not { } offset)
+    {
+      return;
+    }
+
+    _isReadingMore = true;
+    try
+    {
+      var page = (await Spotify.GetListAsync(SpotifyList.History, offset, _gone.Token)).Value;
+      _next = page?.Items.Count > 0 ? page.NextOffset : null;
+      Show((_songs ?? []).Concat(page?.Items ?? []));
+    }
+    catch (OperationCanceledException)
+    {
+      // No longer showing.
+    }
+
+    _isReadingMore = false;
+  }
+
+  private void Show(IEnumerable<SpotifyItem> songs)
+  {
+    _songs = songs.DistinctBy(s => (s.Uri, s.PlayedAt)).ToList();
+    _lines = RemoteDays.Group(_songs, s => s.PlayedAt?.UtcDateTime ?? Time.GetUtcNow().UtcDateTime, Time);
+  }
+
+  // The song before this one may have just been added.
+  private void OnConsoleChanged()
+  {
+    if (Console.NowPlaying?.Title != _playing)
+    {
+      _playing = Console.NowPlaying?.Title;
+      _ = InvokeAsync(async () =>
+      {
+        await ReadAsync();
+        StateHasChanged();
+      });
+    }
+  }
+
+  private Task PlayAsync(SpotifyItem song) => Console.StartMusicAsync(song.Title, false,
+    async ct => RemoteSpotifyTrouble.Outcome(await Spotify.PlayAsync(new(song.Uri), ct)));
+
+  public void Dispose()
+  {
+    Console.Changed -= OnConsoleChanged;
+    _gone.Cancel();
+  }
+}

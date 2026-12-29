@@ -1,0 +1,21 @@
+@* Why Spotify can't be shown. Signing in needs the console's own screen, so there is no link to it here. *@
+@if (SignInNeeded)
+{
+  <div class="rm-trouble" role="alert"><p>@SignInFirst</p></div>
+}
+else
+{
+  <RemoteTrouble Message="@(Message ?? "Couldn't reach Spotify.")" OnRetry="OnRetry" />
+}
+
+@code {
+  internal const string SignInFirst = "Sign in to Spotify on the console first.";
+
+  [Parameter] public string? Message { get; set; }
+  [Parameter] public bool SignInNeeded { get; set; }
+  [Parameter] public EventCallback OnRetry { get; set; }
+
+  /// <summary>A play request's outcome, in the words the phone uses.</summary>
+  internal static (bool Ok, string? Error) Outcome(SpotifyResult<bool> result) =>
+    (result.Ok, result.SignInNeeded ? SignInFirst : result.Error);
+}

@@ -4,12 +4,17 @@
 @* Play and Shuffle, at the top of an album or a playlist. *@
 <div class="rm-pair rm-start">
   <button type="button" class="rm-key" disabled="@Off" @onclick="() => OnStart.InvokeAsync(false)"><RadzenIcon Icon="play_arrow" />Play</button>
-  <button type="button" class="rm-key" disabled="@Off" @onclick="() => OnStart.InvokeAsync(true)"><RadzenIcon Icon="shuffle" />Shuffle</button>
+  @if (CanShuffle)
+  {
+    <button type="button" class="rm-key" disabled="@Off" @onclick="() => OnStart.InvokeAsync(true)"><RadzenIcon Icon="shuffle" />Shuffle</button>
+  }
 </div>
 
 @code {
   /// <summary>Called with whether to shuffle.</summary>
   [Parameter] public EventCallback<bool> OnStart { get; set; }
+
+  [Parameter] public bool CanShuffle { get; set; } = true;
 
   private bool Off => !Console.CanControl || Console.IsBusy;
 }

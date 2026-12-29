@@ -1,5 +1,6 @@
 @inherits LayoutComponentBase
 @inject Radio.Web.Services.Remote.RemoteCircuitMarker Circuit
+@inject SpotifySongRadio SongRadio
 
 @* The phone's layout. Not MainLayout, which speaks for the console's own screen: it reports the sleep screen
    closed, arms the idle dimmer and follows the console to /sleep. None of that is a phone's business. *@
@@ -7,5 +8,9 @@
 @Body
 
 @code {
-  protected override Task OnInitializedAsync() => Circuit.MarkAsync();
+  protected override Task OnInitializedAsync()
+  {
+    SongRadio.CanOpenSetup = false;
+    return Circuit.MarkAsync();
+  }
 }

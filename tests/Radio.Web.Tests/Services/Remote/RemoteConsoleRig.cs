@@ -45,6 +45,10 @@ internal sealed class RemoteConsoleRig
     services.AddSingleton(new RadioApiService(Client(), NullLogger<RadioApiService>.Instance));
     services.AddSingleton(new SourcesApiService(Client(), NullLogger<SourcesApiService>.Instance));
     services.AddSingleton(new FileApiService(Client(), NullLogger<FileApiService>.Instance));
+    services.AddSingleton(new SpotifyApiService(Client(), NullLogger<SpotifyApiService>.Instance));
+    services.AddSingleton(new PlayHistoryApiService(Client(), NullLogger<PlayHistoryApiService>.Instance));
+    services.AddScoped<DialogService>();
+    services.AddScoped(sp => ActivatorUtilities.CreateInstance<Radio.Web.Services.SpotifySongRadio>(sp));
     services.AddSingleton(new PlaylistApiService(Client(), NullLogger<PlaylistApiService>.Instance));
     services.AddSingleton(new DevicesApiService(Client(), NullLogger<DevicesApiService>.Instance));
   }
@@ -62,6 +66,11 @@ internal sealed class RemoteConsoleRig
   public void Playing(NowPlayingDto song) => Api.Get("/api/audio/nowplaying", song);
   public void Source(string type) => Api.Get("/api/sources/primary", new AudioSourceDto { Id = type, Name = type, Type = type, IsRadio = type == "Radio" });
   public void Sleeping(bool asleep) => Api.Get("/api/system/sleep", new { isSleeping = asleep, wakeState = asleep ? "Asleep" : "Awake" });
+  public void SpotifyStatus(bool enabled = true, bool signedIn = true) => Api.Get("/api/spotify/status", new SpotifyStatusDto
+  {
+    Enabled = enabled, SignedIn = signedIn, PlayerConnected = true, PlayerLoggedIn = true, DeviceName = "Radio Console"
+  });
+
   public void Silent() => Api.Route(HttpMethod.Get, "/api/sources/primary", HttpStatusCode.BadGateway, null);
   public int Count(HttpMethod method, string path) => Api.Requests.Count(r => r.Method == method && r.Path == path);
 

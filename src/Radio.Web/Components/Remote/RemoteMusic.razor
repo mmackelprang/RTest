@@ -1,3 +1,4 @@
+@using Radio.Web.Components.Shared.Spotify
 @using Radio.Web.Services.Remote
 @inject IJSRuntime JS
 
@@ -6,13 +7,14 @@
 @if (_half is not null)
 {
   <div class="rm-level" hidden="@(Trail.Places.Count > 0)">
-    <div class="rm-halves" role="group" aria-label="Music from">
-      <button type="button" aria-pressed="@(_half == Spotify ? "true" : "false")" @onclick="() => ChooseAsync(Spotify)">Spotify</button>
-      <button type="button" aria-pressed="@(_half == Files ? "true" : "false")" @onclick="() => ChooseAsync(Files)">My music</button>
-    </div>
+    <RemoteHalves Label="Music from" First="Spotify" Second="My music" IsSecond="@(_half == Files)" OnChoose="isSecond => ChooseAsync(isSecond ? Files : Spotify)" />
     @if (_half == Files)
     {
       <RemoteMyMusic Trail="Trail" />
+    }
+    else
+    {
+      <RemoteSpotify Trail="Trail" />
     }
   </div>
   @for (var i = 0; i < Trail.Places.Count; i++)
@@ -22,6 +24,10 @@
       <header class="rm-top">
         <button type="button" class="rm-icon-btn" aria-label="Back" @onclick="Trail.Back"><RadzenIcon Icon="arrow_back" /></button>
         <h1 class="rm-clamp-1">@place.Title</h1>
+        @if (place is RemoteSpotifyPlace)
+        {
+          <SpotifyLogo />
+        }
       </header>
       @switch (place)
       {
@@ -30,6 +36,9 @@
           break;
         case RemotePlaylistPlace playlist:
           <RemotePlaylist Place="playlist" />
+          break;
+        case RemoteSpotifyPlace spotify:
+          <RemoteSpotifyList Trail="Trail" Place="spotify" />
           break;
       }
     </div>

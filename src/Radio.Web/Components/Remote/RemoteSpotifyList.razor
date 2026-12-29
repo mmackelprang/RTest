@@ -1,0 +1,127 @@
+@using Radio.Core.Models.Audio
+@using Radio.Web.Components.Shared.Spotify
+@using Radio.Web.Services.Remote
+@inject RemoteConsole Console
+@inject SpotifyApiService Spotify
+@implements IDisposable
+
+@* One Spotify list, fetched a page at a time as it is scrolled. A song plays from there; anything else opens. *@
+@if (_items.Count == 0 && _isLoading)
+{
+  <p class="rm-note" role="status">Loading…</p>
+}
+else if (_items.Count == 0 && _failed is null)
+{
+  <p class="rm-note">@(Place is RemoteStationsPlace ? "No saved stations yet." : "There's nothing here yet.")</p>
+}
+else
+{
+  @if (Opened is { } opened)
+  {
+    <div class="rm-cover">
+      <SpotifyArt Url="@opened.ImageUrl" Class="rm-cover-art" Icon="@(opened.Type == "artist" ? "person" : "music_note")" />
+      <div>
+        @SpotifyRow.Describe(opened)<br />
+        <SpotifyLink Href="@opened.SpotifyUrl">Open in Spotify</SpotifyLink>
+      </div>
+    </div>
+  }
+  @if (_items.Count > 0 && (Opened is not null || _items[0].Item.Type == "track" && Place is not RemoteStationsPlace))
+  {
+    <RemoteStart CanShuffle="@(Opened?.Type != "artist")" OnStart="PlayAllAsync" />
+  }
+  <RemoteList Items="_items" Context="row" HasMore="@(_next is not null && _failed is null)" OnMore="LoadAsync">
+    <RowTemplate>
+      <SpotifyRow Item="row.Item" FallbackImageUrl="@Opened?.ImageUrl" OnChoose="() => ChooseAsync(row.Item, row.Index)" />
+    </RowTemplate>
+  </RemoteList>
+  @if (_failed is { } failed)
+  {
+    <RemoteSpotifyTrouble Message="@failed.Error" SignInNeeded="failed.SignInNeeded" OnRetry="LoadAsync" />
+  }
+}
+
+@code {
+  [Parameter, EditorRequired] public RemoteTrail Trail { get; set; } = default!;
+  [Parameter, EditorRequired] public RemoteSpotifyPlace Place { get; set; } = default!;
+
+  private readonly CancellationTokenSource _gone = new();
+  private readonly List<(int Index, SpotifyItem Item)> _items = [];
+  private int? _next = 0;
+  private bool _isLoading;
+  private SpotifyResult<SpotifyItemPage>? _failed;
+
+  private SpotifyItem? Opened => (Place as RemoteSpotifyItemPlace)?.Item;
+
+  protected override Task OnInitializedAsync() => LoadAsync();
+
+  private async Task LoadAsync()
+  {
+    if (_isLoading || _next is not { } offset)
+    {
+      return;
+    }
+
+    _isLoading = true;
+    _failed = null;
+    try
+    {
+      var result = await ReadAsync(offset);
+      if (result.Value is { } page)
+      {
+        // Spotify's own places in the list, which is what a song is started by.
+        _items.AddRange(page.Items.Select((item, i) => (offset + i, item)));
+        _next = page.Items.Count > 0 ? page.NextOffset : null;
+      }
+      else
+      {
+        _failed = result;
+      }
+
+      _isLoading = false;
+    }
+    catch (OperationCanceledException)
+    {
+      // No longer showing.
+    }
+  }
+
+  private async Task<SpotifyResult<SpotifyItemPage>> ReadAsync(int offset)
+  {
+    switch (Place)
+    {
+      case RemoteSpotifyListPlace place:
+        return await Spotify.GetListAsync(place.List, offset, _gone.Token);
+      case RemoteSpotifyItemPlace place:
+        return await Spotify.GetContentsAsync(place.Item.Uri, offset, _gone.Token);
+      default:
+        var stations = await Spotify.GetStationsAsync(_gone.Token);
+        return new(stations.Value is { } items ? new(items, null, null) : null, stations.Error, stations.SignInNeeded);
+    }
+  }
+
+  private Task ChooseAsync(SpotifyItem item, int index)
+  {
+    if (item.Type is not ("track" or "episode"))
+    {
+      Trail.Open(new RemoteSpotifyItemPlace(item));
+      return Task.CompletedTask;
+    }
+
+    return PlayAsync(item.Title, false, Place switch
+    {
+      RemoteSpotifyItemPlace place => new(item.Uri, ContextUri: place.Item.Uri, Shuffle: false),
+      RemoteSpotifyListPlace place => new(item.Uri, List: place.List.ToString(), Offset: index, Shuffle: false),
+      _ => new(item.Uri) // a song on its own is how a station starts
+    });
+  }
+
+  private Task PlayAllAsync(bool shuffle) => PlayAsync(Place.Title, shuffle, Place is RemoteSpotifyListPlace place
+    ? new(_items[0].Item.Uri, List: place.List.ToString(), Shuffle: shuffle)
+    : new(Opened!.Uri, Shuffle: Opened.Type == "artist" ? null : shuffle));
+
+  private Task PlayAsync(string name, bool shuffle, SpotifyPlayRequest request) =>
+    Console.StartMusicAsync(name, shuffle, async ct => RemoteSpotifyTrouble.Outcome(await Spotify.PlayAsync(request, ct)));
+
+  public void Dispose() => _gone.Cancel();
+}

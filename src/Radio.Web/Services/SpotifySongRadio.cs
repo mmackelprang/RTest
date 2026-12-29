@@ -19,6 +19,12 @@ public sealed class SpotifySongRadio(
   /// <summary>Long enough to read which song was picked and tap to change it.</summary>
   private const double StartedMessageMs = 10_000;
 
+  /// <summary>
+  /// Whether this browser may be sent to the Spotify set-up page. The phone's may not: that page is laid out for the
+  /// console's screen.
+  /// </summary>
+  public bool CanOpenSetup { get; set; } = true;
+
   /// <summary>Who is starting a station now, or null.</summary>
   public object? Starting { get; private set; }
 
@@ -187,15 +193,15 @@ public sealed class SpotifySongRadio(
         [nameof(SongRadioChooser.Why)] = why,
         [nameof(SongRadioChooser.Songs)] = songs.Take(MaxChoices).ToList()
       },
-      new DialogOptions { ShowClose = true, Width = "600px", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false }) as SpotifyItem;
+      new DialogOptions { ShowClose = true, Width = "min(600px, calc(100vw - 24px))", CloseDialogOnOverlayClick = true, AutoFocusFirstElement = false }) as SpotifyItem;
 
   private void Warn(string message, bool signInNeeded = false) => notifications.Notify(new NotificationMessage
   {
     Severity = NotificationSeverity.Warning,
     Summary = "Spotify",
-    Detail = signInNeeded ? $"{message} Tap to set up." : message,
+    Detail = !signInNeeded ? message : CanOpenSetup ? $"{message} Tap to set up." : "Sign in to Spotify on the console first.",
     Duration = 6000,
     CloseOnClick = true,
-    Click = signInNeeded ? _ => navigation.NavigateTo("/spotify") : null
+    Click = signInNeeded && CanOpenSetup ? _ => navigation.NavigateTo("/spotify") : null
   });
 }

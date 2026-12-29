@@ -173,6 +173,12 @@ public sealed class RemoteConsole : IAsyncDisposable
   /// <param name="start">Starts it, answering with the server's reason when it wouldn't.</param>
   public async Task StartMusicAsync(string name, bool shuffle, Func<CancellationToken, Task<(bool Ok, string? Error)>> start)
   {
+    if (IsAsleep)
+    {
+      Say("The console is asleep. Wake it on the Playing tab.");
+      return;
+    }
+
     string? reason = null;
     var worked = await RunAsync(async ct =>
     {

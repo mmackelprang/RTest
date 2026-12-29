@@ -1,0 +1,15 @@
+@* Two halves of a tab, one of them showing. *@
+<div class="rm-halves" role="group" aria-label="@Label">
+  <button type="button" aria-pressed="@(IsSecond ? "false" : "true")" @onclick="() => OnChoose.InvokeAsync(false)">@First</button>
+  <button type="button" aria-pressed="@(IsSecond ? "true" : "false")" @onclick="() => OnChoose.InvokeAsync(true)">@Second</button>
+</div>
+
+@code {
+  [Parameter, EditorRequired] public string Label { get; set; } = "";
+  [Parameter, EditorRequired] public string First { get; set; } = "";
+  [Parameter, EditorRequired] public string Second { get; set; } = "";
+  [Parameter] public bool IsSecond { get; set; }
+
+  /// <summary>Called with whether the second was tapped.</summary>
+  [Parameter] public EventCallback<bool> OnChoose { get; set; }
+}
