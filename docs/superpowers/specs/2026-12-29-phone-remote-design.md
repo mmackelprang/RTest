@@ -75,9 +75,15 @@ the console move the bar, but never while a finger is dragging it. Dragging must
 
 **Radio.**
 
-- *Previous/next station* uses the console's own Scan (`POST /api/radio/scan/start`). It hops between the
-  found stations while the band's map is at most a day old, and otherwise searches the air. While it
-  searches, the button becomes Stop.
+- *Previous/next station* makes **one jump and stays there**, to the nearest found station in that
+  direction, going round at the ends of the band. Found stations are the ones Scan uses: the band map's
+  peaks (`BandMapStations.Peaks`) plus the seek-observed stations. Unlike Scan, it uses the list however old
+  it is.
+  - It must not start the console's Scan (`POST /api/radio/scan/start`), which rests 2 seconds on each
+    station and then moves on, all the way round (`RadioReceiver.ScanStations`). If a scan is already
+    running, the jump stops it first.
+  - With no found stations on the band, the two buttons are replaced by "Find stations", which starts the
+    console's own sweep. It says first that the radio goes quiet meanwhile (about 20 seconds on FM).
 - *Frequency* uses `frequency/up` and `frequency/down`. The label shows the current step from the radio
   state, not a fixed 0.1. The phone does not change the step.
 - *Presets* lists every saved preset, scrolling when they don't fit, with the current one marked. Show the
@@ -94,7 +100,9 @@ the console move the bar, but never while a finger is dragging it. Dragging must
   An album has Play, Shuffle and its songs. A saved playlist opens the same way.
 - Playing an album or playlist from My music **replaces the file player's queue**, as loading a playlist
   on the console does, and always ends with music playing. Tapping one song plays that album or playlist
-  from that song. If no file can be found, say so and leave the queue alone.
+  from that song. If no file can be found, say so and leave both the queue and whatever is playing alone.
+  `POST /api/playlists/{id}/load` switches input before it checks the files, so the check has to move first.
+- *Shuffle* turns the console's shuffle setting on, and *Play* turns it off, for files as for Spotify.
 - After something starts, stay where you are and confirm briefly; the Playing tab shows it.
 - If Spotify is off or signed out, say so in the Spotify half and point to the console for sign-in.
 
@@ -106,8 +114,14 @@ Spotify half shows Spotify's own list and offers the same button. Spotify's data
 **Input and Output.** Each slides up from the bottom; one tap switches and closes it. The input list hides
 Spotify when it is off. The output list shows the local outputs, then the Cast speakers already known by
 name (the first few, then "More speakers", which also looks for new ones). The plain HTTP stream output is
-not listed. Choosing a speaker shows it connecting; on failure the previous output stays selected and a
-message says so. As on the console, a chosen Cast speaker becomes the saved default.
+not listed. Choosing a speaker shows it connecting. If it fails, a message says so and names where the
+sound is now: when moving from one Cast speaker to another, the API falls back to the console's own output,
+not the earlier speaker, and that stays as it is. As on the console, a chosen Cast speaker becomes the
+saved default.
+
+Today neither page is told when the sound moves from one Cast speaker to another (`OutputChanged` carries
+only `google-cast`), so one could go on showing the old name. This work fixes that for the console's screen
+as well as the phone.
 
 **Every action** shows at once that it was pressed. If it fails, the control goes back to what the console
 reports and a short message says what failed.
@@ -128,7 +142,10 @@ address bar may still show. Proper https is a possible later step.
 - Any phone on the home WiFi, no sign-in, as the console is today. The owner did not say who else will use
   it; this was stated to them as the assumption.
 - Current Chrome on Android first; current Safari on iPhone should work. Touch targets at least 48 px.
-- The console's own screens must look and behave exactly as before.
+- The console's own screens must look and behave exactly as before, except for the two fixes above: the
+  right Cast speaker name, and a playlist with no files left no longer stopping the music.
+- Spotify's logo and links back to Spotify appear wherever its content does, as `docs/SPOTIFY.md` requires.
+  The pictures leave them out.
 - `Radio.Web`'s console log is unrestricted, so new code must not log song, search or phone data at
   Information.
 
@@ -145,8 +162,9 @@ address bar may still show. Proper https is a possible later step.
 5. Reconnecting is tuned for the kiosk: a retry every 2 seconds, and pages kept for 10 minutes. The page
    reloads itself when reconnecting *failed*, but the script has no case for *rejected*, which is what a
    phone asleep for longer may get.
-6. Many radio calls answer 400 unless the radio is the active input. Song radio's "sign in" message
-   links to `/spotify`, a console-sized page; on the phone it must not send people there.
+6. Many radio calls answer 400 unless the radio is the active input.
+7. Song radio's "sign in" message, `SpotifyBrowser` and `SpotifyHistory` link to `/spotify`, a console-sized
+   page; on the phone they must not send people there.
 
 ## First step: the wake-up check
 
@@ -169,9 +187,19 @@ The 2 seconds is the designer's figure, not the owner's.
   fails, report it as its own problem rather than fixing it inside this work.
 - The console's own screens unchanged, compared before and after.
 
+## Calls made by the designer, for the owner to check
+
+- One jump per tap for stations, using the list even when it is old.
+- Playing your own album or playlist replaces the file player's queue.
+- If moving between two Cast speakers fails, the sound comes back to the console.
+- The two small fixes to the console itself.
+- Wake button when the console is asleep, rather than waking it on any tap.
+- 2 seconds as the limit in the wake-up check.
+- Any phone on the WiFi, no sign-in.
+
 ## Left to the builder
 
 Component and file structure; how the two page shells are separated; how remote pages are left out of the
 voicemail count; how shared pieces (song radio, Spotify lists, output switching) are reused or split out;
-whether "play this album from this song" needs a new API call; volume throttling; animation; icon artwork;
+whether the station jump and "play this album from this song" need new API calls; volume throttling; animation; icon artwork;
 order of work after the wake-up check.
