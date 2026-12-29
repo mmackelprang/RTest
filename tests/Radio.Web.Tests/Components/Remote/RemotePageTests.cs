@@ -1,7 +1,9 @@
 using Bunit;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Radio.Web.Components.Pages;
+using Radio.Web.Services.ApiClients;
 using Radio.Web.Tests.Services.Remote;
 using Radio.Web.Tests.TestHelpers;
 
@@ -17,6 +19,7 @@ public class RemotePageTests : TestContext
     JSInterop.Mode = JSRuntimeMode.Loose;
     Services.AddSingleton<TimeProvider>(_rig.Time);
     Services.AddSingleton(_rig.Console);
+    Services.AddSingleton(new AudioApiService(_rig.Client(), NullLogger<AudioApiService>.Instance));
   }
 
   private IRenderedComponent<RemotePage> Page()

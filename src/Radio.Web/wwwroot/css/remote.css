@@ -25,13 +25,14 @@ html.rm button:focus-visible { outline: 2px solid var(--accent-primary); outline
 .rm-volume { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) var(--sp-4) var(--sp-1) var(--sp-2); background: var(--surface-raised); border-top: 1px solid var(--surface-separator); }
 .rm-volume input {
   flex: 1; min-width: 0; height: 48px; margin: 0; background: none; appearance: none; -webkit-appearance: none;
-  touch-action: none; --rm-track: linear-gradient(to right, var(--accent-primary) var(--rm-fill), var(--surface-overlay) var(--rm-fill));
+  touch-action: none; --rm-rest: rgba(255, 255, 255, 0.18);
+  --rm-track: linear-gradient(to right, var(--accent-primary) var(--rm-fill), var(--rm-rest) var(--rm-fill));
 }
 .rm-volume input::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: var(--rm-track); }
 .rm-volume input::-moz-range-track { height: 8px; border-radius: 4px; background: var(--rm-track); }
 .rm-volume input::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -10px; border: 0; border-radius: 50%; background: var(--text-high); }
 .rm-volume input::-moz-range-thumb { width: 28px; height: 28px; border: 0; border-radius: 50%; background: var(--text-high); }
-.rm-volume input.is-muted { --rm-track: var(--surface-overlay); }
+.rm-volume input.is-muted { --rm-track: var(--rm-rest); }
 .rm-volume-value { width: 3ch; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-medium); }
 
 /* ─── Buttons ─── */
@@ -48,6 +49,25 @@ html.rm :is(button, input):disabled { opacity: 0.4; }
 .rm-empty > .rzi { font-size: 48px; }
 .rm-empty p { margin: 0; font-size: 18px; color: var(--text-high); }
 
+/* ─── Playing ─── */
+.rm-playing { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; gap: var(--sp-3); text-align: center; }
+.rm-input { display: inline-flex; align-items: center; gap: var(--sp-2); font-weight: 600; color: var(--text-medium); }
+.rm-dot { width: 10px; height: 10px; border-radius: 50%; }
+.rm-art { width: min(72vw, 40dvh, 320px); aspect-ratio: 1; display: grid; place-items: center; overflow: hidden; border-radius: 4px; background: var(--surface-raised); color: var(--text-low); }
+.rm-art img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.rm-art .rzi { font-size: 96px; }
+.rm-song { width: 100%; display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); }
+.rm-title { font-size: 22px; font-weight: 600; line-height: 1.25; color: var(--text-high); overflow-wrap: anywhere; }
+.rm-title a { color: inherit; text-decoration: none; }
+.rm-artist { min-height: 1.4em; color: var(--text-medium); }
+.rm-clamp-1, .rm-clamp-2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+.rm-clamp-2 { -webkit-line-clamp: 2; }
+.rm-transport { display: flex; align-items: center; justify-content: center; gap: var(--sp-5); }
+.rm-round { width: 60px; height: 60px; border: 0; border-radius: 50%; background: var(--surface-overlay); display: grid; place-items: center; }
+.rm-round .rzi { font-size: 30px; }
+.rm-round.is-main { width: 76px; height: 76px; background: var(--text-high); color: var(--surface-base); }
+.rm-round.is-main .rzi { font-size: 40px; }
+
 /* ─── Connection lost: covers the controls, because none of them would do anything ─── */
 .rm-lost { display: none; position: fixed; inset: 0; z-index: 99999; background: rgba(13, 13, 15, 0.92); color: var(--text-high); }
 .rm-lost.components-reconnect-show, .rm-lost.components-reconnect-failed, .rm-lost.components-reconnect-rejected, .rm-lost.rm-lost-now {
@@ -59,4 +79,6 @@ html.rm :is(button, input):disabled { opacity: 0.4; }
 @media (orientation: landscape) and (max-height: 500px) {
   .rm-page { max-width: none; }
   .rm-tab { min-height: 48px; flex-direction: row; gap: var(--sp-2); }
+  .rm-playing { display: grid; grid-template-columns: auto 1fr; justify-items: center; align-items: center; }
+  .rm-art { grid-row: 1 / span 3; width: min(50dvh, 30vw); }
 }
