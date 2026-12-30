@@ -118,7 +118,7 @@ html.rm .sp-logo { flex: none; min-height: 48px; }
 .rm-cover-art { width: 96px; height: 96px; }
 .rm-cover-art .rzi { font-size: 40px; }
 html.rm .sp-row { height: 56px; min-height: 0; padding: 0; border-left: 0; border-bottom: 1px solid var(--surface-separator); }
-html.rm .sp-icon-btn { width: 48px; height: 48px; }
+html.rm .sp-icon-btn:not(.has-label) { width: 48px; height: 48px; }
 html.rm .sp-row:hover { background: none; }
 html.rm .rz-dialog-titlebar-close { min-width: 48px; min-height: 48px; }
 .rm-day { height: 56px; margin: 0; padding-bottom: var(--sp-2); display: flex; align-items: flex-end; font-size: 14px; font-weight: 600; color: var(--text-medium); }

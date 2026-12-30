@@ -279,6 +279,8 @@
                     @if (_spotifyOn)
                     {
                       <Radio.Web.Components.Shared.Spotify.SongRadioButton Title="@item.Title" Artist="@item.Artist" SourceDetails="@item.SourceDetails" />
+                      <Radio.Web.Components.Shared.Spotify.SongAlbumButton Title="@item.Title" Artist="@item.Artist" SourceDetails="@item.SourceDetails"
+                                                                           Album="@Radio.Web.Services.SpotifySongMatch.AlbumHint(item.Album, item.Source)" />
                     }
                   </div>
                 }

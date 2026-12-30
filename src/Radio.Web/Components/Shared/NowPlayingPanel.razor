@@ -166,6 +166,14 @@
       </div>
     }
 
+    @* UI-42: Spotify song radio and album from the song that is playing, whatever the source. In the gutter to
+       the right of the cover (the cover is at most 340 px of the 520 px panel; Spotify's is 260 px), so nothing
+       is over the artwork and nothing below moves. Not over the recognition stream, which fills this box. *@
+    @if (!_showFingerprintDetail)
+    {
+      <Radio.Web.Components.Shared.Spotify.NowPlayingSongActions Title="@_displayTitle" Artist="@_artist" Album="@_album"
+                                                                 SourceType="@_nowPlayingSourceType" />
+    }
   </div>
 
   <!-- Transport bar — anchored to bottom with glass effect -->
