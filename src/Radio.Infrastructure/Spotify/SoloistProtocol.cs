@@ -93,6 +93,7 @@ internal static class SoloistProtocol
 
     var decorations = Child(entity, "decorations");
     var playback = Child(decorations, "playback");
+    var parent = Child(Child(decorations, "parent"), "entity");
 
     return new SpotifyItem
     {
@@ -100,7 +101,9 @@ internal static class SoloistProtocol
       Type = Text(entity, "entity_type") is { Length: > 0 } type ? type : TypeFromUri(uri),
       Title = Text(Child(decorations, "identity"), "name") ?? "",
       Subtitle = Creators(decorations),
-      Album = Text(Child(Child(Child(Child(decorations, "parent"), "entity"), "decorations"), "identity"), "name"),
+      Album = Text(Child(Child(parent, "decorations"), "identity"), "name"),
+      // An episode's parent is its show.
+      AlbumUri = Text(parent, "uri") is { } parentUri && parentUri.StartsWith("spotify:album:", StringComparison.Ordinal) ? parentUri : null,
       ImageUrl = Cover(decorations),
       DurationMs = Number(playback, "duration_ms"),
       IsExplicit = playback.ValueKind == JsonValueKind.Object

@@ -1,0 +1,35 @@
+@inject SpotifySongRadio SongRadio
+
+@* Song radio and Album for the song that is playing now, on any source. Shown beside the cover on Home, and only
+   while Spotify is turned on and the source names a real song: a record not yet recognised gets nothing. *@
+@if (_isOffered && SpotifySongMatch.IsSong(Title, Artist, null))
+{
+  <div class="np-song-actions" role="group" aria-label="Play on Spotify from this song">
+    <SongRadioButton Title="@Title" Artist="@Artist" Label="Radio" />
+    <SongAlbumButton Title="@Title" Artist="@Artist" Album="@SpotifySongMatch.AlbumHint(Album, SourceType)"
+                     IsInPlayer="@SourceTypeHelper.IsSpotify(SourceType)" Label="Album" />
+  </div>
+}
+
+@code {
+  [Parameter] public string? Title { get; set; }
+  [Parameter] public string? Artist { get; set; }
+  [Parameter] public string? Album { get; set; }
+
+  /// <summary>The source that is playing, e.g. "Radio", "Vinyl" or "Spotify".</summary>
+  [Parameter] public string? SourceType { get; set; }
+
+  private bool _isOffered;
+  private (string?, string?) _askedFor = ("", "");
+
+  protected override async Task OnParametersSetAsync()
+  {
+    // Asked again for each new song, so that turning Spotify on or off shows here without a reload. A song
+    // that names nothing costs no request.
+    if (_askedFor != (Title, Artist) && SpotifySongMatch.IsSong(Title, Artist, null))
+    {
+      _askedFor = (Title, Artist);
+      _isOffered = await SongRadio.IsOfferedAsync() ?? _isOffered;
+    }
+  }
+}

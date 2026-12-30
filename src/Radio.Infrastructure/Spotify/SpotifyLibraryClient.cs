@@ -611,6 +611,9 @@ public sealed class SpotifyLibraryClient : ISpotifyLibrary, IDisposable
         ? Text(element.TryGetProperty("owner", out var owner) ? owner : default, "display_name")
         : ArtistNames(element),
       Album = Text(album, "name"),
+      AlbumUri = Text(album, "uri") is { } albumUri && albumUri.StartsWith("spotify:album:", StringComparison.Ordinal) ? albumUri : null,
+      AlbumType = Text(album, "album_type") ?? Text(element, "album_type"),
+      AlbumTrackCount = Number(album, "total_tracks"),
       ImageUrl = Image(element) ?? Image(album),
       DurationMs = Number(element, "duration_ms"),
       IsExplicit = element.TryGetProperty("explicit", out var x) && x.ValueKind == JsonValueKind.True,

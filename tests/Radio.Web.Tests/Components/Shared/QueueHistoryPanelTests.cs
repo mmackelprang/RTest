@@ -974,7 +974,8 @@ public class QueueHistoryPanelTests : TestContext
     cut.FindAll(".sp-history-head").Should().BeEmpty();
     cut.FindAll(".history-row").Should().HaveCount(2);
     cut.FindAll(".sp-song-radio").Should().HaveCount(spotifyOn ? 1 : 0);
-    cut.FindAll(".sp-icon-slot").Should().HaveCount(spotifyOn ? 1 : 0);
+    cut.FindAll(".sp-song-album").Should().HaveCount(spotifyOn ? 1 : 0);
+    cut.FindAll(".sp-icon-slot").Should().HaveCount(spotifyOn ? 2 : 0, "the row that names no song keeps both spaces");
   }
 
   // --- Bluetooth auto-switch ---

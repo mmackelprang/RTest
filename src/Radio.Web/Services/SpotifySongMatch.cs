@@ -28,6 +28,15 @@ internal static partial class SpotifySongMatch
     && !(sourceDetails?.Split(" / ").Contains(title!.Trim(), StringComparer.OrdinalIgnoreCase) ?? false);
 
   /// <summary>
+  /// The console's name for a song's album, where it can be one. For the radio it never is: that source puts
+  /// the band ("FM") or a station there.
+  /// </summary>
+  /// <param name="album">The album as the console has it.</param>
+  /// <param name="source">The source the song played on, e.g. "Radio" or "Vinyl".</param>
+  public static string? AlbumHint(string? album, string? source) =>
+    IsName(album) && !Components.Shared.SourceTypeHelper.IsRadioFamily(source) ? album!.Trim() : null;
+
+  /// <summary>
   /// Whether <paramref name="found"/> is surely the song. Another version (live, remix, karaoke) is not: its
   /// title says so, and only additions that leave the song the same are ignored.
   /// </summary>

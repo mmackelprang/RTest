@@ -15,6 +15,10 @@
   {
     <button type="button" class="sp-icon-btn" @onclick="OnRadio" title="Song radio" aria-label="@($"Song radio from {Item.Title}")"><RadzenIcon Icon="sensors" /></button>
   }
+  @if (OfferAlbum && Item.Type == "track")
+  {
+    <SongAlbumButton @key="Item.Uri" Track="Item" />
+  }
   @if (OnQueue.HasDelegate)
   {
     <button type="button" class="sp-icon-btn" @onclick="OnQueue" title="Play next" aria-label="@($"Play {Item.Title} next")"><RadzenIcon Icon="playlist_add" /></button>
@@ -33,6 +37,8 @@
   [Parameter] public bool IsCurrent { get; set; }
   [Parameter] public EventCallback OnChoose { get; set; }
   [Parameter] public EventCallback OnRadio { get; set; }
+  /// <summary>Whether a song gets a button that plays the album it is on.</summary>
+  [Parameter] public bool OfferAlbum { get; set; }
   [Parameter] public EventCallback OnQueue { get; set; }
   [Parameter] public EventCallback OnRemove { get; set; }
 

@@ -29,7 +29,7 @@ else
   @if (_current is { } current)
   {
     <h2 class="rm-day">@(_isPlaying ? "Playing now" : "Paused")</h2>
-    <SpotifyRow Item="current" IsCurrent="true" OnRadio="() => PlayAsync(current)" />
+    <SpotifyRow Item="current" IsCurrent="true" OnRadio="() => PlayAsync(current)" OfferAlbum="true" />
   }
   @if (_songs.Count == 0 && _current is null)
   {
@@ -39,7 +39,7 @@ else
     <RowTemplate>
       @if (line.Song is { } song)
       {
-        <SpotifyRow Item="song" OnChoose="() => PlayAsync(song)" OnRadio="() => PlayAsync(song)" />
+        <SpotifyRow Item="song" OnChoose="() => PlayAsync(song)" OnRadio="() => PlayAsync(song)" OfferAlbum="true" />
       }
       else
       {

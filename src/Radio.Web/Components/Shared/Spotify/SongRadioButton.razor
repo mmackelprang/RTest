@@ -1,11 +1,12 @@
 @inject SpotifySongRadio SongRadio
 @implements IDisposable
 
-@* Song radio for one row of the console's own history. A row that names no song keeps the space, so that
-   what is beside it lines up. *@
+@* Song radio from a song the console names: a row of its own history, or what is playing. A row that names no
+   song keeps the space, so that what is beside it lines up. *@
 @if (SpotifySongMatch.IsSong(Title, Artist, SourceDetails))
 {
-  <button type="button" class="sp-icon-btn sp-song-radio" @ref="_button" title="Play this song, then similar ones"
+  <button type="button" class="sp-icon-btn sp-song-start sp-song-radio @(Label is null ? null : "has-label")" @ref="_button"
+          title="Play this song on Spotify, then similar ones"
           aria-label="@($"Spotify song radio from {Title} by {Artist}")"
           aria-disabled="@(SongRadio.Starting is null ? null : "true")" aria-busy="@(IsStarting ? "true" : null)"
           @onclick="StartAsync" @onclick:stopPropagation="true">
@@ -16,6 +17,10 @@
     else
     {
       <RadzenIcon Icon="sensors" />
+    }
+    @if (Label is not null)
+    {
+      <span class="sp-icon-label">@Label</span>
     }
   </button>
 }
@@ -28,6 +33,9 @@ else
   [Parameter] public string? Title { get; set; }
   [Parameter] public string? Artist { get; set; }
   [Parameter] public string? SourceDetails { get; set; }
+
+  /// <summary>A word shown under the icon, where there is room for one.</summary>
+  [Parameter] public string? Label { get; set; }
 
   private ElementReference _button;
   private readonly CancellationTokenSource _gone = new();

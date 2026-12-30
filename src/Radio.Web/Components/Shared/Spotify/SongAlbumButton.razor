@@ -1,0 +1,81 @@
+@using Radio.Core.Models.Audio
+@inject SpotifySongRadio SongRadio
+@implements IDisposable
+
+@* Plays, on Spotify, the album a song is on: a song the console names (a history row, or what is playing), or
+   one of Spotify's own (Track). A row that names no song keeps the space, so that what is beside it lines up. *@
+@if (Track is not null || SpotifySongMatch.IsSong(Title, Artist, SourceDetails))
+{
+  <button type="button" class="sp-icon-btn sp-song-start sp-song-album @(Label is null ? null : "has-label")" @ref="_button"
+          title="Play the album this song is on, on Spotify"
+          aria-label="@($"Play the album with {SongTitle} by {SongArtist} on Spotify")"
+          aria-disabled="@(SongRadio.Starting is null ? null : "true")" aria-busy="@(IsStarting ? "true" : null)"
+          @onclick="StartAsync" @onclick:stopPropagation="true">
+    @if (IsStarting)
+    {
+      <span class="spinner"></span>
+    }
+    else
+    {
+      <RadzenIcon Icon="album" />
+    }
+    @if (Label is not null)
+    {
+      <span class="sp-icon-label">@Label</span>
+    }
+  </button>
+}
+else
+{
+  <span class="sp-icon-slot"></span>
+}
+
+@code {
+  [Parameter] public string? Title { get; set; }
+  [Parameter] public string? Artist { get; set; }
+  [Parameter] public string? SourceDetails { get; set; }
+
+  /// <summary>The console's own name for the album. It only helps choose between Spotify's results.</summary>
+  [Parameter] public string? Album { get; set; }
+
+  /// <summary>The song as Spotify gave it, in place of <see cref="Title"/> and <see cref="Artist"/>.</summary>
+  [Parameter] public SpotifyItem? Track { get; set; }
+
+  /// <summary>Whether the song may be the one in the Spotify player, which then says its album itself.</summary>
+  [Parameter] public bool IsInPlayer { get; set; }
+
+  /// <summary>A word shown under the icon, where there is room for one.</summary>
+  [Parameter] public string? Label { get; set; }
+
+  private ElementReference _button;
+  private readonly CancellationTokenSource _gone = new();
+
+  private string SongTitle => (Track?.Title ?? Title ?? "").Trim();
+  private string SongArtist => (Track?.Subtitle ?? Artist ?? "").Trim();
+  private bool IsStarting => ReferenceEquals(SongRadio.Starting, this);
+
+  protected override void OnInitialized() => SongRadio.Changed += OnChanged;
+
+  private async Task StartAsync()
+  {
+    if (await SongRadio.StartAlbumAsync(this, SongTitle, SongArtist, Album, Track, IsInPlayer, _gone.Token) && !_gone.IsCancellationRequested)
+    {
+      try
+      {
+        await _button.FocusAsync();
+      }
+      catch (Exception ex) when (ex is JSException or InvalidOperationException or OperationCanceledException)
+      {
+        // Focus is a courtesy; the row may have just gone.
+      }
+    }
+  }
+
+  private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+  public void Dispose()
+  {
+    SongRadio.Changed -= OnChanged;
+    _gone.Cancel();
+  }
+}

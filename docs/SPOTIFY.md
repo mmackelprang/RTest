@@ -54,6 +54,7 @@ Song radio needs **Autoplay** switched on in your Spotify settings. Without it, 
 | Browse | Choose Spotify, then the *Browse* tab in the centre panel, or the arrow on the Spotify source button |
 | Play a song and carry on in the playlist | Tap the song inside the playlist |
 | Play similar songs | Tap the radio waves beside any song, or *Song radio* while it plays |
+| Play the album a song is on | Tap the record beside the song, or *Album* while it plays. It starts at the album's first song, in order |
 | Keep that as a station | *Save station* in *Up next* (up to 12) |
 | Queue a song next | The list icon beside it |
 | Pause, skip, seek, volume, shuffle, repeat | The console's usual controls and knobs |
@@ -80,7 +81,7 @@ Console page ── search, playlists ──> Spotify Web API ── "play this 
 Settings are in the `Spotify` configuration section (`SpotifyOptions`). The sign-in token is in the encrypted
 secret store. The Client ID isn't a secret.
 
-## History and song radio
+## History, song radio and albums
 
 - **Spotify's own list.** With Spotify playing, *Home > History* shows the account's last 50 plays from Spotify,
   repeats included. It covers every device on the account, not only the console. *Other sources* switches to the
@@ -92,6 +93,16 @@ secret store. The Client ID isn't a secret.
   that title and artist and plays the song, with similar ones after it (Spotify's *Autoplay*, which is a setting of the
   account). It starts at once only if the title and an artist match; otherwise it asks which song was meant. Another
   version, such as a live one or a remix, isn't a match. The rule is `SpotifySongMatch`.
+- **The album a song is on.** The record button beside the same songs, and beside songs in Spotify's own list, plays
+  the song's album on Spotify from its first song, in order, whatever source the song was heard on. A song of
+  Spotify's own says which album it is on. For any other, one search by title and artist lists the song once per
+  release, and the album is taken without asking when the console's own name for it matches one of them (never on
+  the radio, where that name is the band), or when only one is an album: an album is taken before an EP, an EP
+  before a compilation, and any of them before a single that holds only that song. Otherwise it asks which album.
+  A single with one song is played when it is all there is, and the message says so. The rule is `SpotifyAlbumMatch`.
+- **From the song that is playing.** On Home, *Radio* and *Album* buttons sit to the right of the cover while the
+  source names a real song: a record or a radio song once it is recognised, a file with tags, a phone's song over
+  Bluetooth, or Spotify itself. Both switch the console to Spotify; a record keeps turning unheard.
 
 ## What it must not do
 
@@ -105,7 +116,7 @@ changing the code**, since the account depends on them.
 | Don't analyze it | No song recognition | `SoundFlowAudioTap` |
 | Don't copy it | Diagnostic recording refuses, and drops everything if Spotify becomes the source part-way | `DiagnosticCaptureService` |
 | Don't pass the stream on | `/stream/audio` is silent, except to the Cast speaker in use | `SpotifyStreamGuard` |
-| Don't keep Spotify's data | No play history: with Spotify playing, the History tab asks Spotify for its own list while it is on screen. Search results for *song radio* are shown and forgotten. Stations store only a track address | `PlayHistoryTracker`, `SpotifyHistory`, `SpotifySongRadio`, `SpotifyOptions.Stations` |
+| Don't keep Spotify's data | No play history: with Spotify playing, the History tab asks Spotify for its own list while it is on screen. Search results for *song radio* and for a song's album are shown and forgotten: no album address is kept. Stations store only a track address | `PlayHistoryTracker`, `SpotifyHistory`, `SpotifySongRadio`, `SpotifyOptions.Stations` |
 | Show artwork whole and unaltered, with Spotify's logo | Own now-playing layout, no blurred background. The sleep screen and the strip at the foot of other pages leave the artwork out | `Components/Shared/Spotify`, `Sleep.razor`, `NowPlayingDock.razor` |
 | Link names back to Spotify | On a computer. **Not on the console's own screen**, where a link would leave the kiosk with no way back | `SpotifyLink` |
 | Don't copy Spotify's look | The console's own design | `spotify.css` |

@@ -218,6 +218,29 @@ public sealed class SpotifyLibraryClientTests : IDisposable
   private static HttpResponseMessage Reply(HttpStatusCode status, string body = "") =>
     new(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
 
+  [Theory]
+  [InlineData("""{"name":"Record","uri":"spotify:album:a1","album_type":"single","total_tracks":1}""", "spotify:album:a1", "single", 1)]
+  [InlineData("""{"name":"Record","uri":"spotify:album:a1"}""", "spotify:album:a1", null, null)]
+  [InlineData("""{"name":"Record"}""", null, null, null)]
+  [InlineData("""{"name":"Record","uri":"spotify:show:s1","total_tracks":null}""", null, null, null)]
+  [InlineData("null", null, null, null)]
+  public void ATracksAlbum_IsReadAsFarAsSpotifyGivesIt(string album, string? uri, string? type, int? tracks)
+  {
+    using var json = System.Text.Json.JsonDocument.Parse(
+      """{"type":"track","uri":"spotify:track:t1","name":"Song","album":""" + album + "}");
+    var track = SpotifyLibraryClient.ReadItem(json.RootElement)!;
+    Assert.Equal((uri, type, tracks), (track.AlbumUri, track.AlbumType, track.AlbumTrackCount));
+  }
+
+  [Fact]
+  public void AnAlbum_SaysWhatKindItIs()
+  {
+    using var json = System.Text.Json.JsonDocument.Parse(
+      """{"type":"album","uri":"spotify:album:a1","name":"Hits","album_type":"compilation","total_tracks":20}""");
+    var album = SpotifyLibraryClient.ReadItem(json.RootElement)!;
+    Assert.Equal(("compilation", 20, null), (album.AlbumType, album.TrackCount, album.AlbumUri));
+  }
+
   private sealed class FakeSpotify : HttpMessageHandler
   {
     private readonly Dictionary<string, Func<HttpRequestMessage, HttpResponseMessage>> _routes = new()
