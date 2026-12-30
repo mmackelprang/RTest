@@ -1,0 +1,44 @@
+@inject SpotifySongRadio SongRadio
+
+@* Song radio and Album for the song that is playing now, on any source. Shown beside the cover on Home while the
+   source names a real song (a record not yet recognised gets nothing) and Spotify was turned on when that song
+   began: whether it is on is asked once per song, so turning it off shows here with the next one. *@
+@if (_isOffered && SpotifySongMatch.IsSong(Title, Artist, null))
+{
+  <div class="np-song-actions" role="group" aria-label="Play on Spotify from this song">
+    <SongRadioButton Title="@Title" Artist="@Artist" Label="Radio" />
+    <SongAlbumButton Title="@Title" Artist="@Artist" Album="@SpotifySongMatch.AlbumHint(Album, SourceType)"
+                     IsInPlayer="@SourceTypeHelper.IsSpotify(SourceType)" Label="Album" />
+  </div>
+}
+
+@code {
+  [Parameter] public string? Title { get; set; }
+  [Parameter] public string? Artist { get; set; }
+  [Parameter] public string? Album { get; set; }
+
+  /// <summary>The source that is playing, e.g. "Radio", "Vinyl" or "Spotify".</summary>
+  [Parameter] public string? SourceType { get; set; }
+
+  private bool _isOffered;
+  private (string?, string?) _askedFor = ("", "");
+  private (string?, string?) _asking = ("", "");
+
+  protected override async Task OnParametersSetAsync()
+  {
+    // Asked once for each new song, and again at the next render if the API gave no answer. A song that names
+    // nothing costs no request.
+    var song = (Title, Artist);
+    if (_askedFor != song && _asking != song && SpotifySongMatch.IsSong(Title, Artist, null))
+    {
+      _asking = song;
+      var isOffered = await SongRadio.IsOfferedAsync();
+      _asking = ("", "");
+      if (isOffered is { } answer)
+      {
+        _askedFor = song;
+        _isOffered = answer;
+      }
+    }
+  }
+}

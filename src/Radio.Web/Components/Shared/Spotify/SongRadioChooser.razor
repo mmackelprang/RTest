@@ -1,12 +1,12 @@
 @using Radio.Core.Models.Audio
 @inject DialogService Dialogs
 
-@* Which song did you mean? Closes with the chosen SpotifyItem, or with nothing. *@
+@* Which song, or which album, did you mean? Closes with the chosen SpotifyItem, or with nothing. *@
 <div class="sp-choose">
   <p class="sp-choose-why">@Why</p>
   @foreach (var song in Songs)
   {
-    <SpotifyRow Item="song" OnChoose="() => Dialogs.Close(song)" />
+    <SpotifyRow Item="song" Note="@(AreAlbums ? SpotifyAlbumMatch.Describe(song) : null)" OnChoose="() => Dialogs.Close(song)" />
   }
   <div class="sp-choose-foot">
     <SpotifyLogo />
@@ -17,6 +17,9 @@
 @code {
   [Parameter, EditorRequired] public string Why { get; set; } = "";
   [Parameter, EditorRequired] public IReadOnlyList<SpotifyItem> Songs { get; set; } = [];
+
+  /// <summary>Whether <see cref="Songs"/> are albums, which are then told apart by kind and length.</summary>
+  [Parameter] public bool AreAlbums { get; set; }
 
   private ElementReference _cancel;
 

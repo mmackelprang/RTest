@@ -72,6 +72,9 @@ public class NowPlayingPanelTests : TestContext
     Services.AddHttpClient<AudioApiService>();
     Services.AddHttpClient<ConfigurationApiService>();
     Services.AddHttpClient<RadioApiService>();
+    // UI-42: the panel offers song radio and the album for a named song, once it knows Spotify is on.
+    Services.AddHttpClient<SpotifyApiService>();
+    Services.AddScoped<Radio.Web.Services.SpotifySongRadio>();
 
     Services.AddSingleton(sp =>
       new AudioStateHubService(

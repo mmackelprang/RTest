@@ -490,6 +490,10 @@ What `play` does depends on what comes with `uri`:
 - a track with `list` and `offset` plays that track and the rest of its page of the list;
 - a track alone plays it and then similar songs ("song radio").
 
+A track in any answer may carry `albumUri`, `albumType` (`album`, `single` or `compilation`) and `albumTrackCount`
+beside its `album` name, and an album `albumType`: each only when Spotify gave it. The *Album* buttons play
+`albumUri` with `shuffle: false` (`UI-42`).
+
 ---
 
 ## File Management Endpoints

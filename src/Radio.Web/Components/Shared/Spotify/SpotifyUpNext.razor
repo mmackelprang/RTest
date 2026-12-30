@@ -1,5 +1,6 @@
 @using Radio.Core.Models.Audio
 @inject SpotifyApiService Spotify
+@inject SpotifySongRadio SongRadio
 @inject AudioStateHubService Hub
 @inject NotificationService Notifications
 @implements IAsyncDisposable
@@ -42,6 +43,10 @@
       {
         <button type="button" class="queue-action" disabled="@_busy" @onclick="() => StartRadioAsync(track)" title="Play this song, then similar ones">
           <RadzenIcon Icon="sensors" /><span>Song radio</span>
+        </button>
+        <button type="button" class="queue-action" disabled="@_busy" @onclick="() => StartAlbumAsync(track)"
+                title="Play the album this song is on, from its first song">
+          <RadzenIcon Icon="album" /><span>Album</span>
         </button>
         <button type="button" class="queue-action is-secondary" disabled="@_busy" aria-pressed="@(_isStation ? "true" : "false")" @onclick="() => ToggleStationAsync(track)">
           <RadzenIcon Icon="@(_isStation ? "bookmark_added" : "bookmark_add")" /><span>@(_isStation ? "Station saved" : "Save station")</span>
@@ -155,6 +160,20 @@
 
   private Task StartRadioAsync(SpotifyItem track) => ActAsync(
     () => Spotify.PlayAsync(new SpotifyPlayRequest(track.Uri)), done: null);
+
+  // Where the player's own track says which album it is on, this needs no search.
+  private async Task StartAlbumAsync(SpotifyItem track)
+  {
+    _busy = true;
+    try
+    {
+      await SongRadio.StartAlbumAsync(this, track.Title, track.Subtitle ?? "", null, track, isInPlayer: false, _stop.Token);
+    }
+    finally
+    {
+      _busy = false;
+    }
+  }
 
   private Task ToggleStationAsync(SpotifyItem track)
   {

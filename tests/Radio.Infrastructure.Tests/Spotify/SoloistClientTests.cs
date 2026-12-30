@@ -54,6 +54,7 @@ public sealed class SoloistClientTests : IAsyncLifetime
     Assert.Equal("Song", state.Track!.Title);
     Assert.Equal("One, Two", state.Track.Subtitle);
     Assert.Equal("Record", state.Track.Album);
+    Assert.Equal("spotify:album:bbb", state.Track.AlbumUri);
     Assert.Equal("https://i/l", state.Track.ImageUrl);
     Assert.True(state.Track.IsExplicit);
     Assert.Equal("https://open.spotify.com/track/aaa", state.Track.SpotifyUrl);
@@ -179,6 +180,19 @@ public sealed class SoloistClientTests : IAsyncLifetime
     Assert.Equal(15, state.PositionNow(at.AddSeconds(5)).TotalSeconds);
     Assert.Equal(60, state.PositionNow(at.AddSeconds(500)).TotalSeconds);
     Assert.Equal(10, (state with { Status = SpotifyPlaybackStatus.Paused }).PositionNow(at.AddSeconds(5)).TotalSeconds);
+  }
+
+  [Theory]
+  [InlineData("""{"entity":{"uri":"spotify:album:bbb","decorations":{"identity":{"name":"Record"}}}}""", "spotify:album:bbb")]
+  [InlineData("""{"entity":{"uri":"spotify:show:sss","decorations":{"identity":{"name":"Podcast"}}}}""", null)]
+  [InlineData("""{"entity":{"decorations":{"identity":{"name":"Record"}}}}""", null)]
+  [InlineData("""{"entity":{"uri":7}}""", null)]
+  [InlineData("null", null)]
+  public void ATracksAlbum_IsKeptOnlyWhenItsParentIsAnAlbum(string parent, string? albumUri)
+  {
+    using var json = System.Text.Json.JsonDocument.Parse(
+      """{"uri":"spotify:track:aaa","decorations":{"identity":{"name":"Song"},"parent":""" + parent + "}}");
+    Assert.Equal(albumUri, SoloistProtocol.ParseEntity(json.RootElement)!.AlbumUri);
   }
 
   private async Task ConnectAsync()

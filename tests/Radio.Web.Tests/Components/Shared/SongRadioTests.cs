@@ -229,7 +229,7 @@ public class SongRadioTests : TestContext
   }
 
   [Theory]
-  [InlineData(true, "164px")]
+  [InlineData(true, "208px")]
   [InlineData(false, "108px")]
   public void TheHistoryPage_OffersIt_AndMakesRoomForIt(bool spotifyOn, string width)
   {
@@ -248,6 +248,7 @@ public class SongRadioTests : TestContext
 
     cut.WaitForElement("[aria-label='Delete Faith from history']");
     cut.FindAll(".sp-song-radio").Should().HaveCount(spotifyOn ? 1 : 0);
+    cut.FindAll(".sp-song-album").Should().HaveCount(spotifyOn ? 1 : 0);
     cut.Markup.Should().Contain($"width:{width}");
 
     var switches = cut.FindAll(".sp-history-switch button");

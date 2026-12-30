@@ -45,13 +45,13 @@
       @if (_current is { } current)
       {
         @* The local, not the field: a tap must play the song the row shows. *@
-        <SpotifyRow Item="current" IsCurrent="true" Note="@(_isPlaying ? "Playing now" : "Paused")" OnRadio="() => PlayAsync(current)" />
+        <SpotifyRow Item="current" IsCurrent="true" Note="@(_isPlaying ? "Playing now" : "Paused")" OnRadio="() => PlayAsync(current)" OfferAlbum="true" />
       }
       <p class="sp-history-note">Spotify adds a song once it has played to the end. Skipped songs aren't listed.</p>
     }
     @foreach (var item in _page.Items)
     {
-      <SpotifyRow Item="item" OnChoose="() => PlayAsync(item)" OnRadio="() => PlayAsync(item)" OnQueue="() => QueueAsync(item)" />
+      <SpotifyRow Item="item" OnChoose="() => PlayAsync(item)" OnRadio="() => PlayAsync(item)" OfferAlbum="true" OnQueue="() => QueueAsync(item)" />
     }
     @if (_offset > 0 || _page.NextOffset is not null)
     {

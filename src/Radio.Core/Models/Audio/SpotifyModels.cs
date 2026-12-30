@@ -21,6 +21,15 @@ public sealed record SpotifyItem
   /// <summary>The album, for a track.</summary>
   public string? Album { get; init; }
 
+  /// <summary>That album's URI, for a track, when Spotify gives one.</summary>
+  public string? AlbumUri { get; init; }
+
+  /// <summary>album, single or compilation: for an album, or for a track its album, when Spotify says.</summary>
+  public string? AlbumType { get; init; }
+
+  /// <summary>Number of tracks on a track's album, when Spotify says.</summary>
+  public int? AlbumTrackCount { get; init; }
+
   /// <summary>Cover art on Spotify's own servers.</summary>
   public string? ImageUrl { get; init; }
 

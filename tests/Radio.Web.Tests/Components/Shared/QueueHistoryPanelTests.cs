@@ -944,9 +944,15 @@ public class QueueHistoryPanelTests : TestContext
     cut.FindAll(".history-row").Should().BeEmpty();
     cut.FindAll(".centre-stats-chip").Select(c => c.TextContent.Trim()).Should().Equal("Spotify", "Other sources");
 
+    // This failed once in a full run with Spotify's list still shown straight after the click. The cause was not
+    // proven; the likely one is a render of the loading list on another thread, behind which the click's own
+    // render queues. So that render is waited for, not assumed.
     cut.FindAll(".centre-stats-chip")[1].Click();
-    cut.FindAll(".sp-history-head").Should().BeEmpty();
-    cut.FindAll(".history-row").Should().HaveCount(2);
+    cut.WaitForAssertion(() =>
+    {
+      cut.FindAll(".sp-history-head").Should().BeEmpty();
+      cut.FindAll(".history-row").Should().HaveCount(2);
+    });
     cut.FindAll(".centre-stats-chip").Select(c => c.TextContent.Trim()).Should().Equal("Spotify", "Other sources", "Stats");
 
     StubSource("Vinyl");
@@ -974,7 +980,8 @@ public class QueueHistoryPanelTests : TestContext
     cut.FindAll(".sp-history-head").Should().BeEmpty();
     cut.FindAll(".history-row").Should().HaveCount(2);
     cut.FindAll(".sp-song-radio").Should().HaveCount(spotifyOn ? 1 : 0);
-    cut.FindAll(".sp-icon-slot").Should().HaveCount(spotifyOn ? 1 : 0);
+    cut.FindAll(".sp-song-album").Should().HaveCount(spotifyOn ? 1 : 0);
+    cut.FindAll(".sp-icon-slot").Should().HaveCount(spotifyOn ? 2 : 0, "the row that names no song keeps both spaces");
   }
 
   // --- Bluetooth auto-switch ---

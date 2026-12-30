@@ -192,11 +192,13 @@
               </span>
             </Template>
           </RadzenDataGridColumn>
-          <RadzenDataGridColumn TItem="PlayHistoryEntryDto" Title="Actions" Width="@(_spotifyOn ? "164px" : "108px")" Sortable="false" Filterable="false">
+          <RadzenDataGridColumn TItem="PlayHistoryEntryDto" Title="Actions" Width="@(_spotifyOn ? "208px" : "108px")" Sortable="false" Filterable="false">
             <Template Context="item">
               @if (_spotifyOn)
               {
                 <Radio.Web.Components.Shared.Spotify.SongRadioButton @key="item.Id" Title="@item.Title" Artist="@item.Artist" SourceDetails="@item.SourceDetails" />
+                <Radio.Web.Components.Shared.Spotify.SongAlbumButton @key="@($"album-{item.Id}")" Title="@item.Title" Artist="@item.Artist" SourceDetails="@item.SourceDetails"
+                                                                     Album="@Radio.Web.Services.SpotifySongMatch.AlbumHint(item.Album, item.Source)" />
               }
               <RadzenButton Icon="info"
                             aria-label="@($"Details for {item.Title}")"
@@ -344,7 +346,7 @@
   private PlayHistoryEntryDto? _selectedItem;
   private bool _isLoading = true;
 
-  // Whether Spotify is turned on, which is when songs get a Song radio button (UI-39).
+  // Whether Spotify is turned on, which is when songs get the Song radio (UI-39) and Album (UI-42) buttons.
   private bool _spotifyOn;
 
   // Spotify's own list is showing in place of the console's history.

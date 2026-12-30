@@ -44,6 +44,8 @@
               @if (_isSpotifyOn && SpotifySongMatch.IsSong(song.Title, song.Artist, song.SourceDetails))
               {
                 <SongRadioButton @key="song.Id" Title="@song.Title" Artist="@song.Artist" SourceDetails="@song.SourceDetails" />
+                <SongAlbumButton @key="@($"album-{song.Id}")" Title="@song.Title" Artist="@song.Artist" SourceDetails="@song.SourceDetails"
+                                 Album="@SpotifySongMatch.AlbumHint(song.Album, song.Source)" />
               }
             </div>
           }
