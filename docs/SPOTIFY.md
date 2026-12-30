@@ -139,4 +139,5 @@ a multi-room setup as projects, but it is a blog post, not a licence.
 | It plays, but mute and volume do nothing | The player is linked straight to the speakers. `pw-link -l` should show `spotify:output_FL` going to `spotify_sink`. Restart it with `systemctl --user restart soloist`, and check that the installed `soloist.service` sets `node.dont-reconnect` |
 | Quieter than other sources | Raise its gain in the now-playing panel (dB value at the lower right) |
 | "Radio Console" isn't in the phone's device list | Same Wi-Fi? Is `soloist` running? |
+| After a restart it asks for the phone again | `journalctl --user -u soloist -b` shows `login failed`. Usually the player started before the network was up; the unit waits up to five minutes for it. Once the network is up, `systemctl --user restart soloist`. If the installed `soloist.service` has no `ExecStartPre` wait, re-run `deploy/provision/spotify/setup-spotify.sh` |
 | Song radio stops after one song | Autoplay is off in your Spotify settings |

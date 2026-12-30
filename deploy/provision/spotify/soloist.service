@@ -8,6 +8,14 @@ OnFailure=soloist-update.service
 StartLimitIntervalSec=0
 
 [Service]
+# Wait up to five minutes for spotify.com to resolve, as a sign that the network is up. At boot this unit
+# starts a few seconds before Wi-Fi; the player then fails to sign in, did not try again in the six
+# minutes measured, and Spotify stays off until a phone picks the console. The wait runs on every start
+# and returns at once when the name resolves. The leading "-" starts the player anyway when the wait
+# runs out; it is then signed out as before, until a phone picks it or the unit is restarted.
+ExecStartPre=-/usr/bin/timeout 300 /bin/sh -c 'until getent hosts spotify.com >/dev/null; do sleep 1; done'
+# The start timeout covers the wait above, so it must stay longer than it.
+TimeoutStartSec=330
 # The control socket has no password, so it must stay on 127.0.0.1.
 ExecStart=%h/.local/bin/soloist --device-name "Radio Console" --audio-device spotify_sink --initial-volume 100 --ws 127.0.0.1:9090
 # Keep the player on spotify_sink. Without this, WirePlumber can move it to the default output (the
