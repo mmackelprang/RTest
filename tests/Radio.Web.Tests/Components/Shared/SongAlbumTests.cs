@@ -170,6 +170,23 @@ public class SongAlbumTests : TestContext
   }
 
   [Fact]
+  public void WhenSpotifyRefusesTheStart_OrTheSearch_TheReasonIsSaid_AndTheButtonsAreFree()
+  {
+    _api.Route(HttpMethod.Post, "/api/spotify/play", HttpStatusCode.Conflict, """{"error":"Slow down.","signInNeeded":false}""");
+    var button = Button();
+    button.Find("button").Click();
+    var refused = WaitForMessage();
+    (refused.Severity, refused.Detail).Should().Be((NotificationSeverity.Warning, "Slow down."));
+    button.WaitForAssertion(() => button.Find("button").HasAttribute("aria-disabled").Should().BeFalse());
+
+    _api.Route(HttpMethod.Get, "/api/spotify/search", HttpStatusCode.Conflict, """{"error":"No search today.","signInNeeded":false}""");
+    button.Find("button").Click();
+    Eventually(() => Messages.Count == 2);
+    Messages[1].Detail.Should().Be("No search today.");
+    Count("/api/spotify/play").Should().Be(1);
+  }
+
+  [Fact]
   public void NoAlbumFound_SaysSo()
   {
     Finds(Song("Faith", null, null));

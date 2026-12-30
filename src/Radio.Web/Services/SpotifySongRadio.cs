@@ -154,7 +154,7 @@ public sealed class SpotifySongRadio(
       return false;
     }
 
-    var found = await spotify.SearchAsync($"{title} {artist}", cancellationToken);
+    var found = await spotify.SearchAsync($"{title} {artist}".Trim(), cancellationToken);
     cancellationToken.ThrowIfCancellationRequested();
     if (found.Value is not { } results)
     {
@@ -162,11 +162,14 @@ public sealed class SpotifySongRadio(
       return false;
     }
 
+    // Spotify's own list can hold a song with no artist named.
+    var song = SpotifySongMatch.IsName(artist) ? $"“{title}” by {artist}" : $"“{title}”";
+
     // Every listing of the song counts here, unlike for song radio: each may be on another album.
     var choice = SpotifyAlbumMatch.Choose(title, artist, albumHint ?? track?.Album, results);
     if (choice.Albums.Count == 0)
     {
-      Warn($"Couldn't find an album with “{title}” by {artist} on Spotify.");
+      Warn($"Couldn't find an album with {song} on Spotify.");
       return false;
     }
 
@@ -175,8 +178,8 @@ public sealed class SpotifySongRadio(
     album ??= await ChooseAsync(
       "Play which album?",
       choice.HasTheSong
-        ? $"“{title}” by {artist} is on more than one."
-        : $"No exact match for “{title}” by {artist}. These have songs like it.",
+        ? $"{song} is on more than one."
+        : $"No exact match for {song}. These have songs like it.",
       choice.Albums,
       areAlbums: true);
     if (album is not null)

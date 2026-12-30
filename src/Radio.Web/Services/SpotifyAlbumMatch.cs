@@ -17,8 +17,8 @@ internal static class SpotifyAlbumMatch
 
   /// <summary>
   /// Chooses from <paramref name="found"/>. The album is clear when the console's own name for it
-  /// (<paramref name="albumHint"/>) matches one the song is on, or when the song is on just one album of the best
-  /// kind found: an album before an EP, an EP before a compilation, and any of them before a single holding only
+  /// (<paramref name="albumHint"/>) matches one the song is on (a single holding only that song excepted, while a
+  /// fuller release has it too), or when the song is on just one album of the best kind found: an album before an EP, an EP before a compilation, and any of them before a single holding only
   /// that song.
   /// </summary>
   /// <param name="title">The song's title, as the console has it.</param>
@@ -33,7 +33,10 @@ internal static class SpotifyAlbumMatch
       return new Choice(null, Albums(found.Tracks, found.Albums), HasTheSong: false);
     }
 
-    if (SpotifySongMatch.IsName(albumHint) && own.FirstOrDefault(a => IsSameName(a.Title, albumHint!)) is { } named)
+    // A single is often named after its song, and so is what the console may have stored as the album. Such a
+    // name decides only where no fuller release has the song.
+    if (SpotifySongMatch.IsName(albumHint) && own.FirstOrDefault(a => IsSameName(a.Title, albumHint!)) is { } named
+      && (Rank(named) < OneSongSingle || Rank(own[0]) == OneSongSingle))
     {
       return new Choice(named, own, HasTheSong: true);
     }
@@ -95,14 +98,17 @@ internal static class SpotifyAlbumMatch
     .Select(t => AlbumOf(t, albums))
     .OfType<SpotifyItem>()
     .DistinctBy(a => a.Uri)
-    .DistinctBy(a => (SpotifySongMatch.Normalize(a.Title), Rank(a)))
+    // A name made of signs only ("÷") normalises to nothing, and is then no evidence of a reissue.
+    .DistinctBy(a => (SpotifySongMatch.Normalize(a.Title) is { Length: > 0 } name ? name : a.Uri, Rank(a)))
     .OrderBy(Rank)
     .ToList();
 
   // Lower is likelier to be "the album the song came from". A kind Spotify does not name counts as an album.
+  private const int OneSongSingle = 3;
+
   private static int Rank(SpotifyItem album) => album.AlbumType switch
   {
-    "single" when IsOneSong(album) => 3,
+    "single" when IsOneSong(album) => OneSongSingle,
     "compilation" => 2,
     "single" => 1,
     _ => 0

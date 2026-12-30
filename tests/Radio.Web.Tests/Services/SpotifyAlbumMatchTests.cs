@@ -71,10 +71,31 @@ public class SpotifyAlbumMatchTests
   [InlineData("--", null)]
   [InlineData("", null)]
   public void TheConsolesOwnNameForTheAlbum_Decides_OnlyWhenItNamesOneFound(string hint, string? clear) =>
-    Choose(hint,
+    (Choose(hint,
       Track("Faith", "George Michael", "Faith", "a"),
       Track("Faith", "George Michael", "Ladies & Gentlemen", "b"),
-      Track("Faith", "George Michael", "Now 10", "now", "compilation", 40)).Clear?.Uri.Should().Be(clear);
+      Track("Faith", "George Michael", "Now 10", "now", "compilation", 40)).Clear?.Uri).Should().Be(clear);
+
+  [Fact]
+  public void ASingleNamedAfterItsSong_IsNotTakenOnTheConsolesWord_WhileAnAlbumHasTheSong()
+  {
+    var single = Track("Faith", "George Michael", "Faith", "single", "single", 1);
+
+    Choose("Faith", single, Track("Faith", "George Michael", "Ladies & Gentlemen", "b"), Track("Faith", "George Michael", "Older", "c"))
+      .Clear.Should().BeNull("two albums have it, and the name only matches the single");
+    Choose("Faith", single, Track("Faith", "George Michael", "Faith", "single2", "single", 1) with { Album = "Faith (Live)" })
+      .Clear!.Uri.Should().Be("spotify:album:single", "nothing fuller has the song");
+  }
+
+  [Fact]
+  public void AlbumsNamedInSignsOnly_AreNotTakenForOneAnother()
+  {
+    var choice = SpotifyAlbumMatch.Choose("Shivers", "Ed Sheeran", null, Found(
+      Track("Shivers", "Ed Sheeran", "=", "equals"), Track("Shivers", "Ed Sheeran", "÷", "divide")));
+
+    choice.Albums.Should().HaveCount(2);
+    choice.Clear.Should().BeNull();
+  }
 
   [Fact]
   public void TheSameAlbumListedTwice_IsOneAlbum()

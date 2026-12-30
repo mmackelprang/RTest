@@ -97,7 +97,7 @@ secret store. The Client ID isn't a secret.
   the song's album on Spotify from its first song, in order, whatever source the song was heard on. A song of
   Spotify's own says which album it is on. For any other, one search by title and artist lists the song once per
   release, and the album is taken without asking when the console's own name for it matches one of them (never on
-  the radio, where that name is the band), or when only one is an album: an album is taken before an EP, an EP
+  the radio, where that name may be the band), or when only one is an album: an album is taken before an EP, an EP
   before a compilation, and any of them before a single that holds only that song. Otherwise it asks which album.
   A single with one song is played when it is all there is, and the message says so. The rule is `SpotifyAlbumMatch`.
 - **From the song that is playing.** On Home, *Radio* and *Album* buttons sit to the right of the cover while the
